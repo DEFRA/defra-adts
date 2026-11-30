@@ -12,17 +12,18 @@ Mocks that belong only to one service can remain inside that service test folder
 
 ## Defra ID stub (local sign-in)
 
-`npm run dev` starts DynamoDB and the local application stack, including DEFRA's
-[cdp-defra-id-stub](https://github.com/DEFRA/cdp-defra-id-stub). To start only the
-stub and app services when DynamoDB is already running, use `npm run dev:defra-id-stub`.
-The stub is cloned on first run into the git-ignored `defra-id-stub/.cache` and listens
-on port 3400; the UI uses live mode against it. It requires Node 24 or later.
+`npm run dev` starts DynamoDB and the core application services. The UI is configured
+for live authentication against DEFRA's
+[cdp-defra-id-stub](https://github.com/DEFRA/cdp-defra-id-stub), which runs separately.
+In another terminal, start it with `npm run mock:defra-id`. The stub is cloned on first
+run into the git-ignored `defra-id-stub/.cache` and listens on port 3400. It requires
+Node 24 or later.
 `AUTH_ALLOW_INSECURE_LOCAL=true` permits the local HTTP OIDC URL only for a
 `localhost` public base URL.
 
-Start the LIMS mock in a separate terminal with `PORT=3300 npm run mock:lims`.
-The local submissions service is configured to use its `/LIMSRestAPi/` prefix and
-the `/LIMSRestAPi` client lookup URL.
+The LIMS mock also runs separately. Start it with `npm run mock:lims`; it listens on
+port 8500 by default. The local submissions service is configured to use its
+`/LIMSRestAPi/` prefix and the `/LIMSRestAPi` client lookup URL.
 
 To demonstrate the redirect, open `http://localhost:3000/` in a private window: you are
 redirected to `/auth/defra-id/start`, then to

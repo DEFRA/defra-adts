@@ -1,6 +1,23 @@
 @use "govuk-frontend/dist/govuk" as *;
 
 .app-clinical-signs {
+  .govuk-checkboxes__input:checked + .govuk-checkboxes__label::after {
+    content: none;
+  }
+
+  [data-clinical-sign-rank] {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    line-height: 40px;
+    text-align: center;
+    font-weight: bold;
+    pointer-events: none;
+  }
+
   @media (min-width: 40.0625em) {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

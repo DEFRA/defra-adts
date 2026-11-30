@@ -99,6 +99,55 @@
   <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
 
   <form method="post" action="/submission-03-clinical-history" novalidate>
+    {{ govukDateInput({
+      id: "sampleTakenDate",
+      namePrefix: "sampleTakenDate",
+      fieldset: {
+        legend: { text: "Date the sample was taken", classes: "govuk-fieldset__legend--m" }
+      },
+      hint: { text: "For example, 27 3 2007" },
+      items: [
+        { name: "day", value: values.day, classes: "govuk-input--width-2" },
+        { name: "month", value: values.month, classes: "govuk-input--width-2" },
+        { name: "year", value: values.year, classes: "govuk-input--width-4" }
+      ],
+      errorMessage: { text: errors.sampleTakenDate } if errors.sampleTakenDate
+    }) }}
+
+    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+    {{ govukRadios({
+      idPrefix: "contactedAboutSameCase",
+      name: "contactedAboutSameCase",
+      fieldset: { legend: { text: "Have you contacted us about the same case?", classes: "govuk-fieldset__legend--m" } },
+      items: [
+        { value: "no", text: "No", checked: values.contactedAboutSameCase == "no" },
+        {
+          value: "yes",
+          text: "Yes",
+          checked: values.contactedAboutSameCase == "yes",
+          conditional: { html: contactedDetailsHtml }
+        }
+      ]
+    }) }}
+
+    <div id="contact-method">
+      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+      {{ govukCheckboxes({
+        idPrefix: "contactMethod",
+        name: "contactMethods",
+        classes: "govuk-checkboxes--inline",
+        fieldset: { legend: { text: "How did you get in touch?", classes: "govuk-fieldset__legend--m" } },
+        items: [
+          { value: "phone", text: "By phone", checked: "phone" in values.contactMethods },
+          { value: "farmVisit", text: "During an APHA farm visit", checked: "farmVisit" in values.contactMethods }
+        ]
+      }) }}
+    </div>
+
+    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
     <input type="hidden" id="clinicalSignOrder" name="clinicalSignOrder" value="{{ values.clinicalSigns | join(',') }}">
     {{ govukCheckboxes({
       idPrefix: "clinicalSigns",
@@ -160,55 +209,6 @@
           }) }}
         </div>
       {% endfor %}
-    </div>
-
-    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
-
-    {{ govukDateInput({
-      id: "sampleTakenDate",
-      namePrefix: "sampleTakenDate",
-      fieldset: {
-        legend: { text: "Date the sample was taken", classes: "govuk-fieldset__legend--m" }
-      },
-      hint: { text: "For example, 27 3 2007" },
-      items: [
-        { name: "day", value: values.day, classes: "govuk-input--width-2" },
-        { name: "month", value: values.month, classes: "govuk-input--width-2" },
-        { name: "year", value: values.year, classes: "govuk-input--width-4" }
-      ],
-      errorMessage: { text: errors.sampleTakenDate } if errors.sampleTakenDate
-    }) }}
-
-    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
-
-    {{ govukRadios({
-      idPrefix: "contactedAboutSameCase",
-      name: "contactedAboutSameCase",
-      fieldset: { legend: { text: "Have you contacted us about the same case?", classes: "govuk-fieldset__legend--m" } },
-      items: [
-        { value: "no", text: "No", checked: values.contactedAboutSameCase == "no" },
-        {
-          value: "yes",
-          text: "Yes",
-          checked: values.contactedAboutSameCase == "yes",
-          conditional: { html: contactedDetailsHtml }
-        }
-      ]
-    }) }}
-
-    <div id="contact-method">
-      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
-
-      {{ govukCheckboxes({
-        idPrefix: "contactMethod",
-        name: "contactMethods",
-        classes: "govuk-checkboxes--inline",
-        fieldset: { legend: { text: "How did you get in touch?", classes: "govuk-fieldset__legend--m" } },
-        items: [
-          { value: "phone", text: "By phone", checked: "phone" in values.contactMethods },
-          { value: "farmVisit", text: "During an APHA farm visit", checked: "farmVisit" in values.contactMethods }
-        ]
-      }) }}
     </div>
 
     <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">

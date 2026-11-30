@@ -95,6 +95,10 @@ describe('Submission clinical history page', () => {
     expect(response.payload).not.toContain('type="date"')
     expect(response.payload).not.toContain('max=')
     expect(response.payload).not.toContain('date picker')
+    expect(response.payload.indexOf('Date the sample was taken'))
+      .toBeLessThan(response.payload.indexOf('Have you contacted us about the same case?'))
+    expect(response.payload.indexOf('Have you contacted us about the same case?'))
+      .toBeLessThan(response.payload.indexOf('Select clinical signs in order of importance'))
   })
 
   test('renders clinical signs and a 1000-character history limit', async () => {

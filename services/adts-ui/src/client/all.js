@@ -11,6 +11,59 @@ const createClientAddressLink = document.querySelector('[data-create-client-addr
 const createAnimalAddressLink = document.querySelector('[data-create-animal-address-link]')
 const animalAddressSelection = document.querySelector('#animal-address-selection')
 const cphInputs = document.querySelectorAll('[data-cph-input]')
+const clinicalSignCheckboxes = document.querySelectorAll('.app-clinical-signs input[type="checkbox"]')
+const writtenHistory = document.querySelector('#writtenHistory')
+const writtenHistoryCounter = document.querySelector('#writtenHistory-counter')
+const clinicalSignOrder = document.querySelector('#clinicalSignOrder')
+
+if (clinicalSignCheckboxes.length && clinicalSignOrder) {
+  const maxClinicalSigns = 3
+  let selectedOrder = clinicalSignOrder.value.split(',').filter(Boolean)
+  const syncClinicalSignLimit = () => {
+    const selectedCount = Array.from(clinicalSignCheckboxes).filter(({ checked }) => checked).length
+    clinicalSignCheckboxes.forEach((checkbox) => {
+      checkbox.disabled = !checkbox.checked && selectedCount >= maxClinicalSigns
+      const label = checkbox.closest('.govuk-checkboxes__item')?.querySelector('label')
+      if (!label) {
+        return
+      }
+
+      let rank = label.querySelector('[data-clinical-sign-rank]')
+      if (!rank) {
+        rank = document.createElement('span')
+        rank.dataset.clinicalSignRank = 'true'
+        rank.setAttribute('aria-hidden', 'true')
+        label.prepend(rank)
+      }
+      const index = selectedOrder.indexOf(checkbox.value)
+      rank.textContent = index >= 0 ? `${index + 1} ` : ''
+      rank.hidden = index < 0
+    })
+    clinicalSignOrder.value = selectedOrder.join(',')
+  }
+
+  clinicalSignCheckboxes.forEach((checkbox) => {
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked && !selectedOrder.includes(checkbox.value)) {
+        selectedOrder.push(checkbox.value)
+      } else if (!checkbox.checked) {
+        selectedOrder = selectedOrder.filter((value) => value !== checkbox.value)
+      }
+      syncClinicalSignLimit()
+    })
+  })
+  syncClinicalSignLimit()
+}
+
+if (writtenHistory && writtenHistoryCounter) {
+  const updateWrittenHistoryCounter = () => {
+    const remaining = Number(writtenHistory.getAttribute('maxlength')) - writtenHistory.value.length
+    writtenHistoryCounter.textContent = `${remaining} characters remaining.`
+  }
+
+  writtenHistory.addEventListener('input', updateWrittenHistoryCounter)
+  updateWrittenHistoryCounter()
+}
 
 const submitAddressStart = (form, action, intentValue) => {
   form.action = action

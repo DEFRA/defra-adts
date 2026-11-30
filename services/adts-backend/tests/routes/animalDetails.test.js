@@ -158,6 +158,7 @@ describe('GET /GetAnimalDetails', () => {
       keepingTypes: [{ value: 'OUTDOOR', label: 'Outdoor' }],
       breeds: [{ value: 'HOLSTEIN_FRIESIAN', label: 'Holstein Friesian' }],
       sexes: [{ value: 'FEMALE', label: 'Female' }],
+      clinicalSigns: [],
       organicAccreditationApplicable: true
     })
     expect(docClient.send.mock.calls.some(([command]) =>

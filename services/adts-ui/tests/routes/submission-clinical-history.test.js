@@ -6,6 +6,7 @@ const getCookieHeader = (response) => response.headers['set-cookie']?.[0]?.split
 
 describe('Submission clinical history page', () => {
   let server
+  let clinicalHistoryCookie
 
   beforeAll(async () => {
     process.env.SESSION_SECRET = 'test-session-secret-with-at-least-32-characters'
@@ -13,7 +14,7 @@ describe('Submission clinical history page', () => {
     server = await createServer()
   })
 
-  beforeEach(() => {
+  beforeEach(async () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
@@ -21,10 +22,30 @@ describe('Submission clinical history page', () => {
           revision: 1
         }), { status: 201 })
       }
+      if (requestUrl === 'http://localhost:3200/GetSpecies') {
+        return new Response(JSON.stringify([{ speciesId: 'CHICKEN', name: 'Chicken' }]), { status: 200 })
+      }
+      if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=CHICKEN') {
+        return new Response(JSON.stringify({
+          clinicalSigns: [
+            { value: 'AB_FAEC', label: 'Abnormal faeces' },
+            { value: 'EGG_DROP', label: 'Egg drop' },
+            { value: 'EGG_QUAL', label: 'Egg quality' },
+            { value: 'FNDDEAD', label: 'Found dead' }
+          ]
+        }), { status: 200 })
+      }
       return new Response(JSON.stringify([
         { clientId: 101, name: 'Acme Farm', addressLine1: '1 Farm Road', postcode: 'L20 6EC', cph: '12/123/1234' }
       ]), { status: 200 })
     })
+    const speciesResponse = await server.inject({
+      method: 'POST',
+      url: '/submission-02-species',
+      payload: { species: 'Chicken' }
+    })
+    clinicalHistoryCookie = getCookieHeader(speciesResponse)
+    globalThis.fetch.mockClear()
   })
 
   afterEach(() => {
@@ -35,12 +56,21 @@ describe('Submission clinical history page', () => {
     await server.stop()
   })
 
-  const get = (headers = {}) => server.inject({ method: 'GET', url, headers })
-  const post = (payload, headers = {}) => server.inject({ method: 'POST', url, payload, headers })
+  const get = (headers = {}) => server.inject({
+    method: 'GET',
+    url,
+    headers: { cookie: clinicalHistoryCookie, ...headers }
+  })
+  const post = (payload, headers = {}) => server.inject({
+    method: 'POST',
+    url,
+    payload: { clinicalSigns: ['AB_FAEC'], ...payload },
+    headers: { cookie: clinicalHistoryCookie, ...headers }
+  })
   const getSaved = (response) => server.inject({
     method: 'GET',
     url,
-    headers: { cookie: getCookieHeader(response) }
+    headers: { cookie: getCookieHeader(response) || clinicalHistoryCookie }
   })
 
   const dateFields = (day, month, year) => ({
@@ -65,6 +95,56 @@ describe('Submission clinical history page', () => {
     expect(response.payload).not.toContain('type="date"')
     expect(response.payload).not.toContain('max=')
     expect(response.payload).not.toContain('date picker')
+  })
+
+  test('renders clinical signs and a 1000-character history limit', async () => {
+    const response = await get()
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('Select clinical signs in order of importance')
+    expect(response.payload).toContain('name="clinicalSigns"')
+    expect(response.payload).toContain('Abnormal faeces')
+    expect(response.payload).toContain('name="writtenHistory"')
+    expect(response.payload).toContain('maxlength="1000"')
+    expect(response.payload).toContain('1000 characters remaining.')
+    expect(response.payload).toContain('name="clinicalSignDurationId"')
+    expect(response.payload).toContain('name="herdTotal"')
+  })
+
+  test('requires at least one and rejects more than three clinical signs', async () => {
+    const noneSelected = await post({ clinicalSigns: [] })
+    const tooManySelected = await post({
+      clinicalSigns: ['AB_FAEC', 'EGG_DROP', 'EGG_QUAL', 'FNDDEAD']
+    })
+
+    expect(noneSelected.statusCode).toBe(400)
+    expect(tooManySelected.statusCode).toBe(400)
+    expect(tooManySelected.payload).toContain('Select between 1 and 3 clinical signs')
+    expect(globalThis.fetch.mock.calls.some(([requestUrl]) =>
+      requestUrl === 'http://localhost:3200/drafts'
+    )).toBe(false)
+  })
+
+  test('rejects negative duration and disease impact numbers', async () => {
+    const response = await post({
+      clinicalSignDurationId: '-1',
+      herdAffectedTotal: '-2'
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('Enter a number that is 0 or more')
+  })
+
+  test('saves clinical signs in their selected order of importance', async () => {
+    const response = await post({
+      clinicalSigns: ['AB_FAEC', 'EGG_DROP'],
+      clinicalSignOrder: 'EGG_DROP,AB_FAEC'
+    })
+
+    expect(response.statusCode).toBe(302)
+    const revisit = await getSaved(response)
+    expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory.clinicalSigns)
+      .toEqual(['EGG_DROP', 'AB_FAEC'])
   })
 
   test('renders same-case contact fields conditionally and hides them by default', async () => {
@@ -98,6 +178,16 @@ describe('Submission clinical history page', () => {
           draftId: '123e4567-e89b-12d3-a456-426614174000',
           revision: 1
         }), { status: 201 })
+      }
+      if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=CHICKEN') {
+        return new Response(JSON.stringify({
+          clinicalSigns: [
+            { value: 'AB_FAEC', label: 'Abnormal faeces' },
+            { value: 'EGG_DROP', label: 'Egg drop' },
+            { value: 'EGG_QUAL', label: 'Egg quality' },
+            { value: 'FNDDEAD', label: 'Found dead' }
+          ]
+        }), { status: 200 })
       }
       if (requestUrl === 'http://localhost:3200/submission-references?clientName=Acme+Farm&clientFarm=North+Field') {
         return new Response(JSON.stringify(['SUB-123']), { status: 200 })
@@ -145,6 +235,7 @@ describe('Submission clinical history page', () => {
     const revisit = await getSaved(response)
     expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory)
       .toEqual({
+        clinicalSigns: ['AB_FAEC'],
         contactedAboutSameCase: 'yes',
         previousSubmissionReference: 'ADTS-123',
         contactMethods: ['phone', 'farmVisit']
@@ -172,7 +263,7 @@ describe('Submission clinical history page', () => {
     expect(noResponse.statusCode).toBe(302)
     const revisit = await getSaved(noResponse)
     expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory)
-      .toEqual({ contactedAboutSameCase: 'no' })
+      .toEqual({ clinicalSigns: ['AB_FAEC'], contactedAboutSameCase: 'no' })
     expect(revisit.payload).toContain('value="no" checked')
     expect(revisit.payload).toContain('govuk-radios__conditional--hidden')
   })
@@ -184,7 +275,7 @@ describe('Submission clinical history page', () => {
     expect(response.headers.location).toBe('/submission-04-tests')
     const revisit = await getSaved(response)
     expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory)
-      .toEqual({ sampleTakenDate: '2024-02-29' })
+      .toEqual({ clinicalSigns: ['AB_FAEC'], sampleTakenDate: '2024-02-29' })
     expect(revisit.request.response.source.context.submissionFormState).toMatchObject({
       draftId: '123e4567-e89b-12d3-a456-426614174000',
       draftRevision: 1
@@ -207,7 +298,7 @@ describe('Submission clinical history page', () => {
     expect(response.statusCode).toBe(302)
     const revisit = await getSaved(response)
     expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory)
-      .toEqual({ sampleTakenDate: '2024-03-05' })
+      .toEqual({ clinicalSigns: ['AB_FAEC'], sampleTakenDate: '2024-03-05' })
   })
 
   test.each([
@@ -241,7 +332,7 @@ describe('Submission clinical history page', () => {
     expect(cleared.statusCode).toBe(302)
     const revisit = await getSaved(cleared)
     expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory)
-      .toBeUndefined()
+      .toEqual({ clinicalSigns: ['AB_FAEC'] })
   })
 
   test('rejects a future date even when the form is submitted directly', async () => {
@@ -269,6 +360,16 @@ describe('Submission clinical history page', () => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response('Unavailable', { status: 502 })
       }
+      if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=CHICKEN') {
+        return new Response(JSON.stringify({
+          clinicalSigns: [
+            { value: 'AB_FAEC', label: 'Abnormal faeces' },
+            { value: 'EGG_DROP', label: 'Egg drop' },
+            { value: 'EGG_QUAL', label: 'Egg quality' },
+            { value: 'FNDDEAD', label: 'Found dead' }
+          ]
+        }), { status: 200 })
+      }
       return new Response(JSON.stringify([
         { clientId: 101, name: 'Acme Farm', addressLine1: '1 Farm Road', postcode: 'L20 6EC', cph: '12/123/1234' }
       ]), { status: 200 })
@@ -279,6 +380,7 @@ describe('Submission clinical history page', () => {
     expect(response.statusCode).toBe(502)
     expect(response.headers.location).toBeUndefined()
     expect(response.payload).toContain('We could not save your draft')
-    expect(response.request.response.source.context.submissionFormState.draftId).toBeUndefined()
+    expect(response.request.response.source.context.submissionFormState.draftId)
+      .toBe('123e4567-e89b-12d3-a456-426614174000')
   })
 })

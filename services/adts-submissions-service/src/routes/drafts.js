@@ -6,6 +6,8 @@ const MAX_CLINICIAN_LENGTH = 1000
 
 const legacyString = Joi.string().allow('')
 const nullableLegacyString = legacyString.allow(null)
+const optionalCount = Joi.string().pattern(/^\d*$/).allow('', null).optional()
+const optionalDuration = Joi.string().pattern(/^\d+(?:_\d+)?$/).allow('', null).optional()
 
 const draftAnimal = Joi.object({
   id: Joi.number().integer().min(0).required(),
@@ -76,15 +78,15 @@ export const draftBody = Joi.object({
   previousSubmissionId: legacyString.required(),
   previousSubmissionContactByPhone: Joi.boolean().allow(null).required(),
   previousSubmissionContactByAphaFarmVisit: Joi.boolean().allow(null).required(),
-  herdTotal: nullableLegacyString.required(),
-  herdBreedingTotal: nullableLegacyString.required(),
-  herdAffectedTotal: nullableLegacyString.required(),
-  herdAffectedIncDead: nullableLegacyString.required(),
-  herdDeadTotal: nullableLegacyString.required(),
-  clinicalSign1Id: legacyString.required(),
-  clinicalSign2Id: legacyString.required(),
-  clinicalSign3Id: legacyString.required(),
-  clinicalSignDurationId: legacyString.required(),
+  herdTotal: optionalCount,
+  herdBreedingTotal: optionalCount,
+  herdAffectedTotal: optionalCount,
+  herdAffectedIncDead: optionalCount,
+  herdDeadTotal: optionalCount,
+  clinicalSign1Id: Joi.string().min(1).required(),
+  clinicalSign2Id: legacyString.optional(),
+  clinicalSign3Id: legacyString.optional(),
+  clinicalSignDurationId: optionalDuration,
   clinicalHistory: nullableLegacyString.required(),
   products: Joi.array().items(draftProduct).required(),
   samplesWillSendToSeparateAddresses: Joi.boolean().allow(null).required(),

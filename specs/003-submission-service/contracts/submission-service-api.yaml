@@ -482,15 +482,7 @@ components:
         - previousSubmissionId
         - previousSubmissionContactByPhone
         - previousSubmissionContactByAphaFarmVisit
-        - herdTotal
-        - herdBreedingTotal
-        - herdAffectedTotal
-        - herdAffectedIncDead
-        - herdDeadTotal
         - clinicalSign1Id
-        - clinicalSign2Id
-        - clinicalSign3Id
-        - clinicalSignDurationId
         - clinicalHistory
         - products
         - samplesWillSendToSeparateAddresses
@@ -555,10 +547,10 @@ components:
         herdAffectedTotal: { type: string, nullable: true }
         herdAffectedIncDead: { type: string, nullable: true }
         herdDeadTotal: { type: string, nullable: true }
-        clinicalSign1Id: { type: string }
+        clinicalSign1Id: { type: string, minLength: 1 }
         clinicalSign2Id: { type: string }
         clinicalSign3Id: { type: string }
-        clinicalSignDurationId: { type: string }
+        clinicalSignDurationId: { type: string, nullable: true }
         clinicalHistory: { type: string, nullable: true }
         products:
           type: array

@@ -8,6 +8,8 @@
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
@@ -22,7 +24,7 @@
   }) }}
 {% endset %}
 
-{% block pageTitle %}{% if clientSummaryError or submissionReferencesError or errors.sampleTakenDate or saveError %}Error: {% endif %}Clinical history – ADTS{% endblock %}
+{% block pageTitle %}{% if clientSummaryError or submissionReferencesError or clinicalSignsError or errorList.length or saveError %}Error: {% endif %}Clinical history – ADTS{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="/assets/css/application.css">
@@ -76,6 +78,14 @@
     }) }}
   {% endif %}
 
+  {% if clinicalSignsError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: "Clinical signs could not be loaded. Refresh the page to try again."
+    }) }}
+  {% endif %}
+
   {% if errorList.length %}
     {{ govukErrorSummary({
       titleText: "There is a problem",
@@ -89,6 +99,71 @@
   <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
 
   <form method="post" action="/submission-03-clinical-history" novalidate>
+    <input type="hidden" id="clinicalSignOrder" name="clinicalSignOrder" value="{{ values.clinicalSigns | join(',') }}">
+    {{ govukCheckboxes({
+      idPrefix: "clinicalSigns",
+      name: "clinicalSigns",
+      classes: "app-clinical-signs",
+      fieldset: { legend: { text: "Select clinical signs in order of importance", classes: "govuk-fieldset__legend--m" } },
+      hint: { text: "Select at least 1 and no more than 3 clinical signs." },
+      items: clinicalSignOptions,
+      errorMessage: { text: errors.clinicalSigns } if errors.clinicalSigns
+    }) }}
+
+    {{ govukTextarea({
+      id: "writtenHistory",
+      name: "writtenHistory",
+      label: { text: "Written clinical history (optional)", classes: "govuk-label--m" },
+      value: values.writtenHistory,
+      rows: 6,
+      describedBy: "writtenHistory-counter",
+      attributes: { maxlength: "1000", "data-character-limit": "1000" }
+    }) }}
+    <p id="writtenHistory-counter" class="govuk-hint" aria-live="polite">1000 characters remaining.</p>
+
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-one-half">
+        {{ govukInput({
+          id: "clinicalSignDurationId",
+          name: "clinicalSignDurationId",
+          type: "number",
+          inputmode: "numeric",
+          label: { text: "Duration of clinical signs (optional)", classes: "govuk-label--m" },
+          hint: { text: "Enter a number of days, 0 or more." },
+          value: values.clinicalSignDurationId,
+          attributes: { min: "0", step: "1" },
+          errorMessage: { text: errors.clinicalSignDurationId } if errors.clinicalSignDurationId
+        }) }}
+      </div>
+    </div>
+
+    <h2 class="govuk-heading-m">Disease impact numbers (optional)</h2>
+    <p class="govuk-hint">Enter a number of 0 or more, or leave blank.</p>
+    <div class="govuk-grid-row">
+      {% for field, label in [
+        ["herdTotal", "Total animals in the herd or group"],
+        ["herdBreedingTotal", "Breeding animals"],
+        ["herdAffectedTotal", "Animals affected"],
+        ["herdAffectedIncDead", "Animals affected, including dead"],
+        ["herdDeadTotal", "Animals that have died"]
+      ] %}
+        <div class="govuk-grid-column-one-half">
+          {{ govukInput({
+            id: field,
+            name: field,
+            type: "number",
+            inputmode: "numeric",
+            label: { text: label },
+            value: values[field],
+            attributes: { min: "0", step: "1" },
+            errorMessage: { text: errors[field] } if errors[field]
+          }) }}
+        </div>
+      {% endfor %}
+    </div>
+
+    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
     {{ govukDateInput({
       id: "sampleTakenDate",
       namePrefix: "sampleTakenDate",

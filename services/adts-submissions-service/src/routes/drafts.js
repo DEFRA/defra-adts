@@ -7,7 +7,7 @@ const MAX_CLINICIAN_LENGTH = 1000
 const legacyString = Joi.string().allow('')
 const nullableLegacyString = legacyString.allow(null)
 const optionalCount = Joi.string().pattern(/^\d*$/).allow('', null).optional()
-const optionalDuration = Joi.string().pattern(/^\d+(?:_\d+)?$/).allow('', null).optional()
+const optionalDuration = Joi.string().pattern(/^[A-Za-z0-9_]+$/).allow('', null).optional()
 
 const draftAnimal = Joi.object({
   id: Joi.number().integer().min(0).required(),

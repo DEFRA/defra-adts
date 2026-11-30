@@ -17,6 +17,22 @@ const FUTURE_DATE_ERROR = 'The sample date must be today or in the past'
 const MAX_CLINICAL_SIGNS = 3
 const NUMBER_ERROR = 'Enter a number that is 0 or more'
 
+const DURATION_OPTIONS = [
+  { value: '0_3', text: '0 - 3 days' },
+  { value: '4_14', text: '4 days - 2 weeks' },
+  { value: 'over_2_weeks', text: '> 2 weeks' },
+  { value: 'unknown', text: 'Unknown' }
+]
+const DURATION_ERROR = 'Select a duration of clinical signs from the list'
+const IMPACT_FIELDS = [
+  'herdTotal',
+  'herdBreedingTotal',
+  'herdAffectedTotal',
+  'herdAffectedIncDead',
+  'herdDeadTotal'
+]
+const isSick = (submissionFormState) => submissionFormState.formData?.submissionType !== 'healthy'
+
 const today = () => new Date().toISOString().slice(0, 10)
 
 const savedValues = (submissionFormState) => {
@@ -93,7 +109,7 @@ const submittedValues = (payload) => {
   }
 }
 
-const validate = (values, maxDate, clinicalSignOptions) => {
+const validate = (values, maxDate, clinicalSignOptions, sick) => {
   const { day, month, year } = values
   const errors = {}
   const knownSigns = new Set(clinicalSignOptions.map(({ value }) => value))
@@ -107,16 +123,15 @@ const validate = (values, maxDate, clinicalSignOptions) => {
     errors.clinicalSigns = 'Select between 1 and 3 clinical signs'
   }
 
-  for (const field of [
-    'clinicalSignDurationId',
-    'herdTotal',
-    'herdBreedingTotal',
-    'herdAffectedTotal',
-    'herdAffectedIncDead',
-    'herdDeadTotal'
-  ]) {
-    if (values[field] && !/^\d+$/.test(values[field])) {
-      errors[field] = NUMBER_ERROR
+  if (sick) {
+    if (values.clinicalSignDurationId &&
+      !DURATION_OPTIONS.some(({ value }) => value === values.clinicalSignDurationId)) {
+      errors.clinicalSignDurationId = DURATION_ERROR
+    }
+    for (const field of IMPACT_FIELDS) {
+      if (values[field] && !/^\d+$/.test(values[field])) {
+        errors[field] = NUMBER_ERROR
+      }
     }
   }
 
@@ -163,6 +178,11 @@ const renderPage = async (h, submissionFormState, values, { errors = {}, saveErr
     ...clientSummaryResult,
     values,
     errors,
+    isSick: isSick(submissionFormState),
+    durationItems: DURATION_OPTIONS.map((option) => ({
+      ...option,
+      checked: values.clinicalSignDurationId === option.value
+    })),
     clinicalSignOptions: clinicalSignOptions.map(({ value, label }) => ({
       value,
       text: label,
@@ -211,7 +231,7 @@ const submissionClinicalHistory = (server, submissionFormStateKey) => {
           ? await safeLoad(() => getAnimalDetails(speciesId), 'Error loading clinical signs:')
           : { data: undefined }
         const clinicalSignOptions = animalDetailsResult.data?.clinicalSigns || []
-        const { sampleTakenDate, errors } = validate(values, today(), clinicalSignOptions)
+        const { sampleTakenDate, errors } = validate(values, today(), clinicalSignOptions, isSick(submissionFormState))
 
         if (Object.keys(errors).length) {
           return renderPage(h, submissionFormState, values, { errors })
@@ -220,16 +240,9 @@ const submissionClinicalHistory = (server, submissionFormStateKey) => {
         const formData = submissionFormState.formData || {}
         const clinicalHistory = { ...formData.clinicalHistory }
         clinicalHistory.clinicalSigns = values.clinicalSigns.slice(0, MAX_CLINICAL_SIGNS)
-        for (const field of [
-          'writtenHistory',
-          'clinicalSignDurationId',
-          'herdTotal',
-          'herdBreedingTotal',
-          'herdAffectedTotal',
-          'herdAffectedIncDead',
-          'herdDeadTotal'
-        ]) {
-          if (values[field]) {
+        const sick = isSick(submissionFormState)
+        for (const field of ['writtenHistory', 'clinicalSignDurationId', ...IMPACT_FIELDS]) {
+          if (values[field] && (sick || field === 'writtenHistory')) {
             clinicalHistory[field] = values[field]
           } else {
             delete clinicalHistory[field]

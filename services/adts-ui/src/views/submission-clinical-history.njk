@@ -170,46 +170,59 @@
     }) }}
     <p id="writtenHistory-counter" class="govuk-hint" aria-live="polite">1000 characters remaining.</p>
 
-    <div class="govuk-grid-row">
-      <div class="govuk-grid-column-one-half">
-        {{ govukInput({
-          id: "clinicalSignDurationId",
-          name: "clinicalSignDurationId",
-          type: "number",
-          inputmode: "numeric",
-          label: { text: "Duration of clinical signs (optional)", classes: "govuk-label--m" },
-          hint: { text: "Enter a number of days, 0 or more." },
-          value: values.clinicalSignDurationId,
-          attributes: { min: "0", step: "1" },
-          errorMessage: { text: errors.clinicalSignDurationId } if errors.clinicalSignDurationId
-        }) }}
-      </div>
-    </div>
+    {% if isSick %}
+      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
 
-    <h2 class="govuk-heading-m">Disease impact numbers (optional)</h2>
-    <p class="govuk-hint">Enter a number of 0 or more, or leave blank.</p>
-    <div class="govuk-grid-row">
-      {% for field, label in [
-        ["herdTotal", "Total animals in the herd or group"],
-        ["herdBreedingTotal", "Breeding animals"],
-        ["herdAffectedTotal", "Animals affected"],
-        ["herdAffectedIncDead", "Animals affected, including dead"],
-        ["herdDeadTotal", "Animals that have died"]
-      ] %}
+      {{ govukRadios({
+        idPrefix: "clinicalSignDurationId",
+        name: "clinicalSignDurationId",
+        classes: "govuk-radios--inline",
+        fieldset: { legend: { text: "Duration of clinical signs (optional)", classes: "govuk-fieldset__legend--m" } },
+        items: durationItems,
+        errorMessage: { text: errors.clinicalSignDurationId } if errors.clinicalSignDurationId
+      }) }}
+
+      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+      <h2 class="govuk-heading-m">How has the disease affected the animals (optional)</h2>
+      <div class="govuk-grid-row">
         <div class="govuk-grid-column-one-half">
-          {{ govukInput({
-            id: field,
-            name: field,
-            type: "number",
-            inputmode: "numeric",
-            label: { text: label },
-            value: values[field],
-            attributes: { min: "0", step: "1" },
-            errorMessage: { text: errors[field] } if errors[field]
-          }) }}
+          {% for field, label in {
+            herdTotal: "Total number of animals:",
+            herdBreedingTotal: "Number of breeding animals:",
+            herdAffectedTotal: "Number in affected group:"
+          } %}
+            {{ govukInput({
+              id: field,
+              name: field,
+              inputmode: "numeric",
+              spellcheck: false,
+              classes: "govuk-input--width-10",
+              label: { text: label },
+              value: values[field],
+              errorMessage: { text: errors[field] } if errors[field]
+            }) }}
+          {% endfor %}
         </div>
-      {% endfor %}
-    </div>
+        <div class="govuk-grid-column-one-half">
+          {% for field, label in {
+            herdAffectedIncDead: "Number affected including dead:",
+            herdDeadTotal: "Number dead:"
+          } %}
+            {{ govukInput({
+              id: field,
+              name: field,
+              inputmode: "numeric",
+              spellcheck: false,
+              classes: "govuk-input--width-10",
+              label: { text: label },
+              value: values[field],
+              errorMessage: { text: errors[field] } if errors[field]
+            }) }}
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
 
     <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
 

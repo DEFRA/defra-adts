@@ -1,0 +1,141 @@
+{% extends "govuk/template.njk" %}
+
+{% from "govuk/components/header/macro.njk" import govukHeader %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/submissionProgress.njk" import submissionProgress %}
+{% from "macros/clientSummary.njk" import clientSummaryBar %}
+
+{% block pageTitle %}{% if clientSummaryError or searchError or saveError or errors.searchTerm or errors.advice or errors.product %}Error: {% endif %}Choose tests – ADTS{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="/assets/css/application.css">
+{% endblock %}
+
+{% block header %}
+  {{ govukHeader({
+    serviceName: "Animal Disease Testing Service",
+    serviceUrl: "/",
+    navigation: [
+      { text: "My Account", href: "#" },
+      { text: "Sign out", href: "#" }
+    ]
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-phase-banner app-phase-banner govuk-body-l">
+    <strong class="govuk-tag govuk-phase-banner__content__tag">BETA</strong>
+    <span class="govuk-phase-banner__text">
+      This is a new service – your <a class="govuk-link" href="#">feedback</a> will help us to improve it.
+    </span>
+  </div>
+
+  {{ govukBackLink({ text: "Back", href: "/submission-03-clinical-history" }) }}
+  {{ submissionProgress(4) }}
+  {{ clientSummaryBar(clientSummary) }}
+
+  {% if saveError %}
+    {{ govukNotificationBanner({ type: "important", titleText: "Important", text: saveError }) }}
+  {% endif %}
+
+  {% if clientSummaryError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: "Client details could not be loaded. Refresh the page to try again."
+    }) }}
+  {% endif %}
+
+  {% if searchError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: "Tests could not be loaded. Try again later."
+    }) }}
+  {% endif %}
+
+  {% if errors.searchTerm or errors.advice or errors.product %}
+    <div class="govuk-error-summary" role="alert" aria-labelledby="error-summary-title" tabindex="-1">
+      <h2 class="govuk-error-summary__title" id="error-summary-title">There is a problem</h2>
+      <div class="govuk-error-summary__body">
+        <p class="govuk-body">{{ errors.searchTerm or errors.advice or errors.product }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if successMessage %}
+    {{ govukNotificationBanner({
+      type: "success",
+      titleText: "Success",
+      text: successMessage
+    }) }}
+  {% endif %}
+
+  <h1 class="govuk-heading-l">4. Choose tests</h1>
+  <p class="govuk-body-l">Select the tests that you need.</p>
+
+  <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
+
+  <form method="post" action="/submission-04-tests" id="test-search-form" data-test-search-form data-results-url="/submission-04-tests/results">
+    <fieldset class="govuk-fieldset">
+      <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+        Do you need advice choosing tests?
+      </legend>
+      <p class="govuk-body">Using clinical signs and species you will be able to see a list of tests that are recommended by our Species Experts.</p>
+      <div class="govuk-radios govuk-radios--inline">
+        <div class="govuk-radios__item">
+          <input class="govuk-radios__input" id="advice-no" name="advice" type="radio" value="no"{% if advice == "no" %} checked{% endif %}>
+          <label class="govuk-label govuk-radios__label" for="advice-no">No</label>
+        </div>
+        <div class="govuk-radios__item">
+          <input class="govuk-radios__input" id="advice-yes" name="advice" type="radio" value="yes"{% if advice == "yes" %} checked{% endif %}>
+          <label class="govuk-label govuk-radios__label" for="advice-yes">Yes</label>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="govuk-form-group{% if errors.searchTerm %} govuk-form-group--error{% endif %}">
+      <label class="govuk-label" for="searchTerm">
+        Enter any terms related to the tests you need, for example a test name, type of test, sample type or disease
+      </label>
+      {% if errors.searchTerm %}
+        <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.searchTerm }}</p>
+      {% endif %}
+      <input class="govuk-input govuk-input--width-20" id="searchTerm" name="searchTerm" type="search" value="{{ searchTerm }}" aria-controls="test-results" data-test-search-input>
+    </div>
+
+    <input type="hidden" name="intent" value="search">
+    <button class="govuk-button" type="submit" data-test-search-submit>Search</button>
+  </form>
+
+  <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
+
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% include "submission-test-results.njk" %}
+    </div>
+    <div class="govuk-grid-column-one-third">
+      <div class="govuk-panel govuk-panel--grey">
+        <h2 class="govuk-heading-m">Your basket</h2>
+        {% if basket.length %}
+          <ul class="govuk-list">
+            {% for item in basket %}
+              <li>{{ item.name }} ({{ item.productId }})</li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="govuk-body">No tests in basket</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <h2 class="govuk-heading-m">Please note</h2>
+  <p class="govuk-body-l">If you don’t enter any information for more than 2 hours, your session will time out and you'll need to start again.</p>
+{% endblock %}
+
+{% block bodyEnd %}
+  <script type="module" src="/assets/js/all.js"></script>
+{% endblock %}

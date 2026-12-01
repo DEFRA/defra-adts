@@ -84,6 +84,7 @@ Retrieves animal details or reference data needed for the selected report specie
 
 Retrieves available tests or test kits for the Choose tests stage.
 
+- **Wire contract**: `GET /v1/products?filter=<keyword>&species=<species-id>` through `adts-backend`. The search term is passed to the product search for matching test, disease, or sample terms; species is included when available.
 - **Output**: Current selectable tests/kits and the information needed to build the basket.
 - **Errors**: Backend or downstream lookup failure; the user must not be allowed to submit a kit selection that cannot be confirmed as available.
 

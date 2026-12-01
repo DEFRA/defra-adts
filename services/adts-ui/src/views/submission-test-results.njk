@@ -1,0 +1,40 @@
+<div id="test-results" data-test-results aria-live="polite" aria-atomic="true">
+  {% if adviceError %}
+    <p class="govuk-body">Manual test search is available when you select No.</p>
+  {% elif searchError %}
+    <p class="govuk-error-message">Tests could not be loaded. Try again later.</p>
+  {% elif hasSearched %}
+    <h2 class="govuk-heading-m">Tests</h2>
+    {% if results.length %}
+      <p class="govuk-body">{{ results.length }} tests found</p>
+      {% for test in results %}
+        <section class="govuk-!-margin-bottom-6">
+          <h3 class="govuk-heading-m">{{ test.name or test.label or test.productId }}</h3>
+          <p class="govuk-body">({{ test.productId }})</p>
+          {% if test.productType or test.type %}
+            <p class="govuk-body">Test type: {{ test.productType or test.type }}</p>
+          {% endif %}
+          {% if test.sampleTypes and test.sampleTypes.length %}
+            <p class="govuk-body">Sample type:
+              {% for sample in test.sampleTypes %}
+                {{ sample.sampleName or sample.sampleType or sample.name or sample }}{% if not loop.last %}, {% endif %}
+              {% endfor %}
+            </p>
+          {% endif %}
+          {% if test.price is defined %}
+            <p class="govuk-body">Single price £{{ test.price }}</p>
+          {% endif %}
+          <form method="post" action="/submission-04-tests">
+            <input type="hidden" name="advice" value="no">
+            <input type="hidden" name="intent" value="addToBasket">
+            <input type="hidden" name="searchTerm" value="{{ searchTerm }}">
+            <input type="hidden" name="productId" value="{{ test.productId }}">
+            <button class="govuk-button" type="submit">Add {{ test.productId }} to basket</button>
+          </form>
+        </section>
+      {% endfor %}
+    {% else %}
+      <p class="govuk-body">No tests found. Try a different test, disease or sample term.</p>
+    {% endif %}
+  {% endif %}
+</div>

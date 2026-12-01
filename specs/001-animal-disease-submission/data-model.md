@@ -56,7 +56,19 @@ Open questions: the maximum number of animals per submission and the animal ID f
 |---|---|---|---|---|
 | `clinicalHistory.sampleTakenDate` | Date the sample was taken | Not specified by the ticket; blank is accepted | Use the GOV.UK date input (`govukDateInput`) with separate day, month and year fields. Blank is accepted; a partially completed date reports which parts are missing. Reject invalid or future dates server-side and store accepted values as `yyyy-mm-dd`. | SUB-09 AC1–AC3, supplied screenshot, and user decision to use the standard GOV.UK date input rather than a calendar control. Implemented. |
 
-### Client details collection
+#### Step 4: Choose tests without advice
+
+**Evidence**
+
+- SUB-12 acceptance criteria AC1–AC3 and supplied screenshots: selecting No enables keyword search; results show a count or a no-results state; a selected test can be added to the basket.
+- Product search uses the existing `GET /v1/products` route through `adts-backend` to the LIMS product search.
+
+| Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
+|---|---|---|---|---|
+| `chooseTests.advice` | Do you need advice choosing tests? | Defaulted to No for this manual-search flow | Only No supports keyword search in SUB-12. | SUB-12 screenshot and AC1. Implemented for manual search. |
+| `chooseTests.tests` | Tests in basket | At least one test required before submission | Search term is passed to product search; results include matching products. Adding a product verifies it is still returned by that search and persists its product ID and display name to the draft. | SUB-12 AC1–AC3. Implemented for manual selection. |
+
+## Client details collection
 
 There is no LIMS client create/update operation. The standalone `/create-client`, `/update-client`, and `/edit-client/{clientId}` pages and corresponding home-page actions have been removed. The submission's Step 1 page supports selecting an existing client to prefill the editable form or entering details manually. Values are retained in the report data and used only for that submission; they are not treated as a client-record mutation.
 

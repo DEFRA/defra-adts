@@ -281,3 +281,96 @@ if (sameCaseRadios.length && contactMethod) {
   sameCaseRadios.forEach((radio) => radio.addEventListener('change', syncContactMethod))
   syncContactMethod()
 }
+
+const testSearchForm = document.querySelector('[data-test-search-form]')
+const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
+const testSearchSubmit = testSearchForm?.querySelector('[data-test-search-submit]')
+const testSearchAdviceNo = testSearchForm?.querySelector('input[name="advice"][value="no"]')
+const testSearchAdviceRadios = testSearchForm?.querySelectorAll('input[name="advice"]')
+let testResults = document.querySelector('[data-test-results]')
+
+if (testSearchForm && testSearchInput && testSearchSubmit && testSearchAdviceNo &&
+  testSearchAdviceRadios && testResults &&
+  typeof window.fetch === 'function') {
+  let debounceTimer
+  let requestNumber = 0
+
+  const showSearchError = () => {
+    const message = document.createElement('p')
+    message.className = 'govuk-error-message'
+    message.textContent = 'Tests could not be loaded. Try again later.'
+    testResults.replaceChildren(message)
+    testResults.setAttribute('aria-busy', 'false')
+  }
+
+  const searchTests = async (currentRequest = ++requestNumber) => {
+    const searchTerm = testSearchInput.value.trim()
+
+    if (!testSearchAdviceNo.checked || !searchTerm) {
+      testResults.replaceChildren()
+      testResults.setAttribute('aria-busy', 'false')
+      return
+    }
+
+    testResults.setAttribute('aria-busy', 'true')
+    const searchingMessage = document.createElement('p')
+    searchingMessage.className = 'govuk-body'
+    searchingMessage.textContent = 'Searching tests'
+    testResults.replaceChildren(searchingMessage)
+
+    const query = new URLSearchParams({ searchTerm, advice: 'no' })
+    try {
+      const response = await window.fetch(
+        `${testSearchForm.dataset.resultsUrl}?${query.toString()}`,
+        { headers: { Accept: 'text/html' } }
+      )
+      const html = await response.text()
+      if (currentRequest !== requestNumber) {
+        return
+      }
+
+      const template = document.createElement('template')
+      template.innerHTML = html
+      const updatedResults = template.content.querySelector('[data-test-results]')
+      if (!updatedResults) {
+        throw new Error('Test search returned an invalid response')
+      }
+
+      testResults.replaceWith(updatedResults)
+      testResults = updatedResults
+    } catch (error) {
+      if (currentRequest === requestNumber) {
+        console.error('Error searching tests:', error.message)
+        showSearchError()
+      }
+    } finally {
+      if (currentRequest === requestNumber) {
+        testResults.setAttribute('aria-busy', 'false')
+      }
+    }
+  }
+
+  testSearchSubmit.hidden = true
+  testSearchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer)
+    const currentRequest = ++requestNumber
+    debounceTimer = setTimeout(() => searchTests(currentRequest), 250)
+  })
+  testSearchForm.addEventListener('submit', (event) => {
+    event.preventDefault()
+    clearTimeout(debounceTimer)
+    searchTests(++requestNumber)
+  })
+  testSearchAdviceRadios.forEach((radio) => {
+    radio.addEventListener('change', () => {
+      clearTimeout(debounceTimer)
+      const currentRequest = ++requestNumber
+      if (testSearchAdviceNo.checked && testSearchInput.value.trim()) {
+        searchTests(currentRequest)
+      } else {
+        testResults.replaceChildren()
+        testResults.setAttribute('aria-busy', 'false')
+      }
+    })
+  })
+}

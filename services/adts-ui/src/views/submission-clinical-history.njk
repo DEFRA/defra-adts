@@ -146,42 +146,7 @@
       }) }}
     </div>
 
-    <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
-
-    <input type="hidden" id="clinicalSignOrder" name="clinicalSignOrder" value="{{ values.clinicalSigns | join(',') }}">
-    {{ govukCheckboxes({
-      idPrefix: "clinicalSigns",
-      name: "clinicalSigns",
-      classes: "app-clinical-signs",
-      fieldset: { legend: { text: "Select clinical signs in order of importance", classes: "govuk-fieldset__legend--m" } },
-      hint: { text: "Select at least 1 and no more than 3 clinical signs." },
-      items: clinicalSignOptions,
-      errorMessage: { text: errors.clinicalSigns } if errors.clinicalSigns
-    }) }}
-
-    {{ govukTextarea({
-      id: "writtenHistory",
-      name: "writtenHistory",
-      label: { text: "Written clinical history (optional)", classes: "govuk-label--m" },
-      value: values.writtenHistory,
-      rows: 6,
-      describedBy: "writtenHistory-counter",
-      attributes: { maxlength: "1000", "data-character-limit": "1000" }
-    }) }}
-    <p id="writtenHistory-counter" class="govuk-hint" aria-live="polite">1000 characters remaining.</p>
-
     {% if isSick %}
-      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
-
-      {{ govukRadios({
-        idPrefix: "clinicalSignDurationId",
-        name: "clinicalSignDurationId",
-        classes: "govuk-radios--inline",
-        fieldset: { legend: { text: "Duration of clinical signs (optional)", classes: "govuk-fieldset__legend--m" } },
-        items: durationItems,
-        errorMessage: { text: errors.clinicalSignDurationId } if errors.clinicalSignDurationId
-      }) }}
-
       <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
 
       <h2 class="govuk-heading-m">How has the disease affected the animals (optional)</h2>
@@ -222,9 +187,42 @@
           {% endfor %}
         </div>
       </div>
+
+      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+      {{ govukRadios({
+        idPrefix: "clinicalSignDurationId",
+        name: "clinicalSignDurationId",
+        classes: "govuk-radios--inline",
+        fieldset: { legend: { text: "Duration of clinical signs (optional)", classes: "govuk-fieldset__legend--m" } },
+        items: durationItems,
+        errorMessage: { text: errors.clinicalSignDurationId } if errors.clinicalSignDurationId
+      }) }}
     {% endif %}
 
     <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+    <input type="hidden" id="clinicalSignOrder" name="clinicalSignOrder" value="{{ values.clinicalSigns | join(',') }}">
+    {{ govukCheckboxes({
+      idPrefix: "clinicalSigns",
+      name: "clinicalSigns",
+      classes: "app-clinical-signs",
+      fieldset: { legend: { text: "Select clinical signs in order of importance", classes: "govuk-fieldset__legend--m" } },
+      hint: { text: "A maximum of 3 clinical signs can be selected" },
+      items: clinicalSignOptions,
+      errorMessage: { text: errors.clinicalSigns } if errors.clinicalSigns
+    }) }}
+
+    {{ govukTextarea({
+      id: "writtenHistory",
+      name: "writtenHistory",
+      label: { text: "Written clinical history (optional)", classes: "govuk-label--m" },
+      value: values.writtenHistory,
+      rows: 6,
+      describedBy: "writtenHistory-counter",
+      attributes: { maxlength: "1000", "data-character-limit": "1000" }
+    }) }}
+    <p id="writtenHistory-counter" class="govuk-hint" aria-live="polite">1000 characters remaining.</p>
 
     {{ govukButton({ text: "Continue" }) }}
   </form>

@@ -98,7 +98,13 @@ describe('Submission clinical history page', () => {
     expect(response.payload.indexOf('Date the sample was taken'))
       .toBeLessThan(response.payload.indexOf('Have you contacted us about the same case?'))
     expect(response.payload.indexOf('Have you contacted us about the same case?'))
+      .toBeLessThan(response.payload.indexOf('How has the disease affected the animals (optional)'))
+    expect(response.payload.indexOf('How has the disease affected the animals (optional)'))
+      .toBeLessThan(response.payload.indexOf('Duration of clinical signs (optional)'))
+    expect(response.payload.indexOf('Duration of clinical signs (optional)'))
       .toBeLessThan(response.payload.indexOf('Select clinical signs in order of importance'))
+    expect(response.payload.indexOf('Select clinical signs in order of importance'))
+      .toBeLessThan(response.payload.indexOf('Written clinical history (optional)'))
   })
 
   test('renders clinical signs and a 1000-character history limit', async () => {
@@ -106,6 +112,7 @@ describe('Submission clinical history page', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('Select clinical signs in order of importance')
+    expect(response.payload).toContain('A maximum of 3 clinical signs can be selected')
     expect(response.payload).toContain('name="clinicalSigns"')
     expect(response.payload).toContain('Abnormal faeces')
     expect(response.payload).toContain('name="writtenHistory"')

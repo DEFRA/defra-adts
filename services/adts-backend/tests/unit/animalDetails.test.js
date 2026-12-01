@@ -183,6 +183,9 @@ describe('getAnimalDetails', () => {
 
     expect(details).toEqual({
       speciesId: '123',
+      isAvian: true,
+      isMammal: false,
+      isRuminant: false,
       ageCategories: [{ value: '0-3', label: '0-3 Days' }],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -197,7 +200,8 @@ describe('getAnimalDetails', () => {
         { value: 'BREED-2', label: 'Second breed' }
       ],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
-      organicAccreditationApplicable: false
+      organicAccreditationApplicable: false,
+      clinicalSigns: []
     })
     const speciesLookupCall = docClient.send.mock.calls.find(([command]) =>
       command.input.IndexName === 'ByCode'
@@ -343,6 +347,9 @@ describe('getAnimalDetails', () => {
 
     expect(details).toEqual({
       speciesId: 'CHICKEN',
+      isAvian: true,
+      isMammal: false,
+      isRuminant: false,
       ageCategories: [{ value: '0-3', label: '0-3 Days' }],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -354,7 +361,8 @@ describe('getAnimalDetails', () => {
       keepingTypes: [{ value: 'BARN', label: 'Pen/Barns' }],
       breeds: [{ value: 'BIRD-BREED', label: 'Bird breed' }],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
-      organicAccreditationApplicable: false
+      organicAccreditationApplicable: false,
+      clinicalSigns: []
     })
   })
 
@@ -485,6 +493,9 @@ describe('getAnimalDetails', () => {
 
     await expect(getAnimalDetails(docClient, 'CATTLE')).resolves.toEqual({
       speciesId: 'CATTLE',
+      isAvian: false,
+      isMammal: true,
+      isRuminant: true,
       ageCategories: [],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -496,7 +507,8 @@ describe('getAnimalDetails', () => {
       keepingTypes: [],
       breeds: [],
       sexes: [],
-      organicAccreditationApplicable: false
+      organicAccreditationApplicable: false,
+      clinicalSigns: []
     })
     expect(docClient.pages.get('REF#SPECIES_ANIMAL_BREED')).toBe(1)
     expect(docClient.pages.get('REF#SPECIES_ANIMAL_PURPOSE')).toBe(1)

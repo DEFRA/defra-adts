@@ -285,12 +285,9 @@ if (sameCaseRadios.length && contactMethod) {
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
 const testSearchSubmit = testSearchForm?.querySelector('[data-test-search-submit]')
-const testSearchAdviceNo = testSearchForm?.querySelector('input[name="advice"][value="no"]')
-const testSearchAdviceRadios = testSearchForm?.querySelectorAll('input[name="advice"]')
 let testResults = document.querySelector('[data-test-results]')
 
-if (testSearchForm && testSearchInput && testSearchSubmit && testSearchAdviceNo &&
-  testSearchAdviceRadios && testResults &&
+if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
   typeof window.fetch === 'function') {
   let debounceTimer
   let requestNumber = 0
@@ -306,7 +303,7 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testSearchAdviceNo 
   const searchTests = async (currentRequest = ++requestNumber) => {
     const searchTerm = testSearchInput.value.trim()
 
-    if (!testSearchAdviceNo.checked || !searchTerm) {
+    if (!searchTerm) {
       testResults.replaceChildren()
       testResults.setAttribute('aria-busy', 'false')
       return
@@ -361,16 +358,96 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testSearchAdviceNo 
     clearTimeout(debounceTimer)
     searchTests(++requestNumber)
   })
-  testSearchAdviceRadios.forEach((radio) => {
-    radio.addEventListener('change', () => {
-      clearTimeout(debounceTimer)
-      const currentRequest = ++requestNumber
-      if (testSearchAdviceNo.checked && testSearchInput.value.trim()) {
-        searchTests(currentRequest)
-      } else {
-        testResults.replaceChildren()
+}
+
+const advisorForm = document.querySelector('[data-advisor-form]')
+const advisorCategory = advisorForm?.querySelector('[data-advisor-category]')
+const advisorSampleType = advisorForm?.querySelector('[data-advisor-sample-type]')
+const advisorSubmit = advisorForm?.querySelector('[data-advisor-submit]')
+testResults = document.querySelector('[data-test-results]')
+
+if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
+  testResults && typeof window.fetch === 'function') {
+  let debounceTimer
+  let requestNumber = 0
+
+  const searchRecommendations = async (currentRequest = ++requestNumber) => {
+    if (!advisorCategory.value) {
+      testResults.replaceChildren()
+      testResults.setAttribute('aria-busy', 'false')
+      return
+    }
+
+    testResults.setAttribute('aria-busy', 'true')
+    const searchingMessage = document.createElement('p')
+    searchingMessage.className = 'govuk-body'
+    searchingMessage.textContent = 'Loading recommendations'
+    testResults.replaceChildren(searchingMessage)
+
+    const query = new URLSearchParams({
+      advice: 'yes',
+      clinicalCategory: advisorCategory.value,
+      sampleType: advisorSampleType.value
+    })
+    try {
+      const response = await window.fetch(
+        `${advisorForm.dataset.resultsUrl}?${query.toString()}`,
+        { headers: { Accept: 'text/html' } }
+      )
+      const html = await response.text()
+      if (currentRequest !== requestNumber) {
+        return
+      }
+
+      const template = document.createElement('template')
+      template.innerHTML = html
+      const updatedResults = template.content.querySelector('[data-test-results]')
+      if (!updatedResults) {
+        throw new Error('Advisor search returned an invalid response')
+      }
+
+      const options = Array.from(updatedResults.querySelectorAll('[data-sample-type-option]'))
+        .map((option) => option.dataset.sampleTypeOption)
+      const selectedSampleType = advisorSampleType.value
+      const createOption = (label, value) => {
+        const option = document.createElement('option')
+        option.textContent = label
+        option.value = value
+        return option
+      }
+      advisorSampleType.replaceChildren(createOption('All sample types', ''))
+      options.forEach((option) => {
+        advisorSampleType.add(createOption(option, option))
+      })
+      advisorSampleType.value = options.includes(selectedSampleType) ? selectedSampleType : ''
+      testResults.replaceWith(updatedResults)
+      testResults = updatedResults
+    } catch (error) {
+      if (currentRequest === requestNumber) {
+        console.error('Error loading recommendations:', error.message)
+        const message = document.createElement('p')
+        message.className = 'govuk-error-message'
+        message.textContent = 'Tests could not be loaded. Try again later.'
+        testResults.replaceChildren(message)
+      }
+    } finally {
+      if (currentRequest === requestNumber) {
         testResults.setAttribute('aria-busy', 'false')
       }
-    })
+    }
+  }
+
+  advisorSubmit.hidden = true
+  const scheduleAdvisorSearch = () => {
+    clearTimeout(debounceTimer)
+    const currentRequest = ++requestNumber
+    debounceTimer = setTimeout(() => searchRecommendations(currentRequest), 250)
+  }
+  advisorCategory.addEventListener('change', scheduleAdvisorSearch)
+  advisorSampleType.addEventListener('change', scheduleAdvisorSearch)
+  advisorForm.addEventListener('submit', (event) => {
+    event.preventDefault()
+    clearTimeout(debounceTimer)
+    searchRecommendations(++requestNumber)
   })
 }

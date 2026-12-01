@@ -1,4 +1,5 @@
 import { getProducts } from '../backend/products.js'
+import { getAnimalDetails } from '../backend/animalDetails.js'
 import {
   BAD_GATEWAY_STATUS,
   BAD_REQUEST_STATUS,
@@ -8,16 +9,97 @@ import {
 import { DRAFT_SAVE_ERROR, persistSubmissionDraft } from './submissionDrafts.js'
 
 const pageName = 'submission-04-tests'
+const nextPageName = 'submission-05-basket'
 const viewName = 'submission-tests.njk'
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
+const EMPTY_BASKET_ERROR = 'Please add at least one test to the basket'
 
 const getAdvice = (value, savedAdvice = 'no') =>
   ['no', 'yes'].includes(value) ? value : savedAdvice
 
-const getBasket = (submissionFormState) =>
-  submissionFormState.formData?.chooseTests?.tests || []
+const getAnimalCount = (submissionFormState) => {
+  const count = submissionFormState.formData?.animalDetails?.numberOfAnimals
+  return Number.isInteger(count) && count > 0 ? count : 1
+}
+
+const getBasket = (submissionFormState) => {
+  const tests = submissionFormState.formData?.chooseTests?.tests
+  if (!Array.isArray(tests)) {
+    return []
+  }
+
+  const quantity = getAnimalCount(submissionFormState)
+  return tests.map((item) => ({ ...item, quantity }))
+}
 
 const productName = (product) => text(product.name) || text(product.label) || product.productId
+const AVIAN_CATEGORIES = [
+  { value: 'Enteric', label: 'Enteric' },
+  { value: 'Respiratory', label: 'Respiratory' },
+  { value: 'Waterfowl diseases', label: 'Waterfowl diseases' }
+]
+
+const getSpeciesGroup = (speciesId, speciesName, details) => {
+  const speciesNameLower = text(speciesName).toLowerCase()
+  if (details.isAvian) return 'Avian'
+  if (speciesId === 'CATTLE' || speciesNameLower === 'cattle') return 'Cattle'
+  if (speciesId === 'PIG' || speciesNameLower === 'pig') return 'Pig'
+  if (details.isRuminant) return 'Small ruminant'
+  return undefined
+}
+
+const getAdvisorContext = async (submissionFormState) => {
+  const animalDetails = submissionFormState.formData?.animalDetails || {}
+  const speciesId = animalDetails.speciesId
+  if (!speciesId) {
+    return { data: { speciesGroup: undefined, categories: [] } }
+  }
+
+  const detailsResult = await safeLoad(
+    () => getAnimalDetails(speciesId),
+    'Error loading advisor options:'
+  )
+  if (detailsResult.error) {
+    return detailsResult
+  }
+
+  const details = detailsResult.data
+  const speciesGroup = getSpeciesGroup(speciesId, animalDetails.species, details)
+  const categories = details.isAvian
+    ? AVIAN_CATEGORIES
+    : details.clinicalSigns || []
+
+  return {
+    data: {
+      speciesId,
+      speciesGroup,
+      categories
+    }
+  }
+}
+
+const sampleTypeName = (sampleType) => {
+  if (typeof sampleType === 'string') return sampleType
+  return text(sampleType?.sampleName) ||
+    text(sampleType?.testSampleName) ||
+    text(sampleType?.sampleType) ||
+    text(sampleType?.name) ||
+    text(sampleType?.sampleId)
+}
+
+const getSampleTypeOptions = (products) =>
+  [...new Set(products.flatMap((product) =>
+    (Array.isArray(product.sampleTypes) ? product.sampleTypes : [])
+      .map(sampleTypeName)
+      .filter(Boolean)
+  ))]
+
+const filterBySampleType = (products, sampleType) => !sampleType
+  ? products
+  : products.filter((product) =>
+    (Array.isArray(product.sampleTypes) ? product.sampleTypes : [])
+      .some((sample) => sampleTypeName(sample).toLowerCase() === sampleType.toLowerCase())
+  )
 
 const renderPage = async (
   h,
@@ -30,13 +112,23 @@ const renderPage = async (
     errors = {},
     searchError = false,
     saveError,
-    successMessage
+    successMessage,
+    clinicalCategory = '',
+    sampleType = '',
+    sampleTypeOptions = []
   } = {}
 ) => {
-  const clientSummaryResult = await loadClientSummary(submissionFormState)
+  const [clientSummaryResult, advisorContextResult] = await Promise.all([
+    loadClientSummary(submissionFormState),
+    advice === 'yes'
+      ? getAdvisorContext(submissionFormState)
+      : Promise.resolve({ data: undefined })
+  ])
+  const advisorContext = advisorContextResult.data
   const view = h.view(viewName, {
     submissionFormState,
     ...clientSummaryResult,
+    mode: advice === 'yes' ? 'advisor' : 'manual',
     advice,
     searchTerm,
     results,
@@ -45,10 +137,15 @@ const renderPage = async (
     searchError,
     saveError,
     successMessage,
+    clinicalCategory,
+    sampleType,
+    sampleTypeOptions,
+    advisorContext,
+    advisorUnavailable: advice === 'yes' && !advisorContext?.speciesGroup,
     basket: getBasket(submissionFormState)
   })
 
-  if (clientSummaryResult.clientSummaryError || searchError || saveError) {
+  if (clientSummaryResult.clientSummaryError || advisorContextResult.error || searchError || saveError) {
     return view.code(BAD_GATEWAY_STATUS)
   }
 
@@ -62,6 +159,55 @@ const renderPage = async (
 const searchProducts = async (submissionFormState, searchTerm) => {
   const species = submissionFormState.formData?.animalDetails?.speciesId
   return getProducts({ filter: searchTerm, species })
+}
+
+const saveBasketItem = async (
+  request,
+  submissionFormStateKey,
+  submissionFormState,
+  advice,
+  product
+) => {
+  const basket = getBasket(submissionFormState)
+  if (basket.some((item) => item.productId === product.productId)) {
+    return {
+      submissionFormState,
+      successMessage: `${productName(product)} is already in your basket.`
+    }
+  }
+
+  const updatedFormData = {
+    ...(submissionFormState.formData || {}),
+    chooseTests: {
+      advice,
+      tests: [
+        ...basket,
+        {
+          productId: product.productId,
+          name: productName(product),
+          quantity: getAnimalCount(submissionFormState)
+        }
+      ]
+    }
+  }
+  const saved = await persistSubmissionDraft(
+    request,
+    submissionFormStateKey,
+    'chooseTests',
+    updatedFormData
+  )
+
+  if (!saved) {
+    return {
+      submissionFormState,
+      saveError: DRAFT_SAVE_ERROR
+    }
+  }
+
+  return {
+    submissionFormState: request.yar.get(submissionFormStateKey),
+    successMessage: `${productName(product)} has been added to your basket.`
+  }
 }
 
 const renderSearchResults = async (h, submissionFormState, searchTerm, advice) => {
@@ -96,6 +242,86 @@ const renderSearchResults = async (h, submissionFormState, searchTerm, advice) =
   return productsResult.error ? view.code(BAD_GATEWAY_STATUS) : view
 }
 
+const renderAdvisorResults = async (
+  h,
+  submissionFormState,
+  clinicalCategory,
+  sampleType = ''
+) => {
+  const productsResult = await loadAdvisorProducts(
+    submissionFormState,
+    clinicalCategory,
+    sampleType
+  )
+
+  if (productsResult.error) {
+    return h.view('submission-test-results.njk', {
+      mode: 'advisor',
+      clinicalCategory,
+      searchError: true
+    }).code(BAD_GATEWAY_STATUS)
+  }
+
+  if (productsResult.validationError) {
+    return h.view('submission-test-results.njk', {
+      mode: 'advisor',
+      advisorError: productsResult.validationError
+    }).code(BAD_REQUEST_STATUS)
+  }
+  if (productsResult.data.unavailable) {
+    return h.view('submission-test-results.njk', {
+      mode: 'advisor',
+      advisorUnavailable: true
+    })
+  }
+
+  return h.view('submission-test-results.njk', {
+    mode: 'advisor',
+    clinicalCategory,
+    sampleType,
+    sampleTypeOptions: productsResult.data.sampleTypeOptions,
+    results: productsResult.data.results,
+    hasSearched: true
+  })
+}
+
+const loadAdvisorProducts = async (
+  submissionFormState,
+  clinicalCategory,
+  sampleType = ''
+) => {
+  const advisorResult = await getAdvisorContext(submissionFormState)
+  if (advisorResult.error) {
+    return advisorResult
+  }
+
+  const advisorContext = advisorResult.data
+  if (!advisorContext.speciesGroup) {
+    return { data: { unavailable: true } }
+  }
+
+  const category = advisorContext.categories.find(({ value }) => value === clinicalCategory)
+  if (!category) {
+    return { validationError: 'Select a clinical sign or disease category' }
+  }
+
+  const productsResult = await safeLoad(
+    () => searchProducts(submissionFormState, category.label),
+    'Error searching advisor tests:'
+  )
+  if (productsResult.error) {
+    return productsResult
+  }
+
+  const products = productsResult.data
+  return {
+    data: {
+      sampleTypeOptions: getSampleTypeOptions(products),
+      results: filterBySampleType(products, sampleType)
+    }
+  }
+}
+
 const submissionTests = (server, submissionFormStateKey) => {
   server.route([
     {
@@ -103,6 +329,15 @@ const submissionTests = (server, submissionFormStateKey) => {
       path: `/${pageName}/results`,
       handler: (request, h) => {
         const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
+        if (request.query.advice === 'yes') {
+          return renderAdvisorResults(
+            h,
+            submissionFormState,
+            text(request.query.clinicalCategory),
+            text(request.query.sampleType)
+          )
+        }
+
         return renderSearchResults(
           h,
           submissionFormState,
@@ -129,21 +364,140 @@ const submissionTests = (server, submissionFormStateKey) => {
       handler: async (request, h) => {
         const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
         const payload = request.payload || {}
+        const intent = text(payload.intent)
         const advice = getAdvice(
           text(payload.advice),
           submissionFormState.formData?.chooseTests?.advice || 'no'
         )
         const searchTerm = text(payload.searchTerm)
-        const errors = {}
+        const clinicalCategory = text(payload.clinicalCategory)
+        const sampleType = text(payload.sampleType)
+
+        if (intent === 'continue') {
+          const basket = getBasket(submissionFormState)
+          if (!basket.length) {
+            return renderPage(h, submissionFormState, {
+              advice,
+              errors: { basket: EMPTY_BASKET_ERROR }
+            })
+          }
+
+          const updatedFormData = {
+            ...(submissionFormState.formData || {}),
+            chooseTests: {
+              ...submissionFormState.formData?.chooseTests,
+              advice,
+              tests: basket
+            }
+          }
+          const saved = await persistSubmissionDraft(
+            request,
+            submissionFormStateKey,
+            'chooseTests',
+            updatedFormData
+          )
+          if (!saved) {
+            return renderPage(h, submissionFormState, {
+              advice,
+              saveError: DRAFT_SAVE_ERROR
+            })
+          }
+
+          return h.redirect(`/${nextPageName}`)
+        }
+
+        if (intent === 'selectAdvice') {
+          const updatedState = {
+            ...submissionFormState,
+            formData: {
+              ...(submissionFormState.formData || {}),
+              chooseTests: {
+                ...submissionFormState.formData?.chooseTests,
+                advice,
+                tests: getBasket(submissionFormState)
+              }
+            }
+          }
+          request.yar.set(submissionFormStateKey, updatedState)
+          return renderPage(h, updatedState, { advice })
+        }
 
         if (advice === 'yes') {
-          return renderPage(h, submissionFormState, {
+          const productsResult = await loadAdvisorProducts(
+            submissionFormState,
+            clinicalCategory,
+            sampleType
+          )
+          if (productsResult.error) {
+            return renderPage(h, submissionFormState, {
+              advice,
+              clinicalCategory,
+              sampleType,
+              searchError: true
+            })
+          }
+          if (productsResult.validationError) {
+            return renderPage(h, submissionFormState, {
+              advice,
+              clinicalCategory,
+              sampleType,
+              errors: { clinicalCategory: productsResult.validationError }
+            })
+          }
+          if (productsResult.data.unavailable) {
+            return renderPage(h, submissionFormState, {
+              advice,
+              clinicalCategory,
+              sampleType
+            })
+          }
+
+          const results = productsResult.data.results
+          if (intent !== 'addToBasket') {
+            return renderPage(h, submissionFormState, {
+              advice,
+              clinicalCategory,
+              sampleType,
+              sampleTypeOptions: productsResult.data.sampleTypeOptions,
+              results,
+              hasSearched: true
+            })
+          }
+
+          const productId = text(payload.productId)
+          const product = results.find((result) => result.productId === productId)
+          if (!product) {
+            return renderPage(h, submissionFormState, {
+              advice,
+              clinicalCategory,
+              sampleType,
+              sampleTypeOptions: productsResult.data.sampleTypeOptions,
+              results,
+              hasSearched: true,
+              errors: { product: 'This test is no longer available. Search again to refresh the results.' }
+            })
+          }
+
+          const basketResult = await saveBasketItem(
+            request,
+            submissionFormStateKey,
+            submissionFormState,
             advice,
-            searchTerm,
-            errors: { advice: 'Select No to search for tests manually' }
+            product
+          )
+          return renderPage(h, basketResult.submissionFormState, {
+            advice,
+            clinicalCategory,
+            sampleType,
+            sampleTypeOptions: productsResult.data.sampleTypeOptions,
+            results,
+            hasSearched: true,
+            successMessage: basketResult.successMessage,
+            saveError: basketResult.saveError
           })
         }
 
+        const errors = {}
         if (!searchTerm) {
           errors.searchTerm = 'Enter a test, disease or sample term'
           return renderPage(h, submissionFormState, { advice, searchTerm, errors })
@@ -162,7 +516,7 @@ const submissionTests = (server, submissionFormStateKey) => {
         }
 
         const results = productsResult.data
-        if (text(payload.intent) !== 'addToBasket') {
+        if (intent !== 'addToBasket') {
           return renderPage(h, submissionFormState, {
             advice,
             searchTerm,
@@ -183,57 +537,21 @@ const submissionTests = (server, submissionFormStateKey) => {
           })
         }
 
-        const basket = getBasket(submissionFormState)
-        if (basket.some((item) => item.productId === product.productId)) {
-          return renderPage(h, submissionFormState, {
-            advice,
-            searchTerm,
-            results,
-            hasSearched: true,
-            successMessage: `${productName(product)} is already in your basket.`
-          })
-        }
-
-        const updatedFormData = {
-          ...(submissionFormState.formData || {}),
-          chooseTests: {
-            advice: 'no',
-            tests: [
-              ...basket,
-              {
-                productId: product.productId,
-                name: productName(product)
-              }
-            ]
-          }
-        }
-        const saved = await persistSubmissionDraft(
+        const basketResult = await saveBasketItem(
           request,
           submissionFormStateKey,
-          'chooseTests',
-          updatedFormData
+          submissionFormState,
+          advice,
+          product
         )
-        if (!saved) {
-          return renderPage(h, submissionFormState, {
-            advice,
-            searchTerm,
-            results,
-            hasSearched: true,
-            saveError: DRAFT_SAVE_ERROR
-          })
-        }
-
-        return renderPage(
-          h,
-          request.yar.get(submissionFormStateKey),
-          {
-            advice,
-            searchTerm,
-            results,
-            hasSearched: true,
-            successMessage: `${productName(product)} has been added to your basket.`
-          }
-        )
+        return renderPage(h, basketResult.submissionFormState, {
+          advice,
+          searchTerm,
+          results,
+          hasSearched: true,
+          successMessage: basketResult.successMessage,
+          saveError: basketResult.saveError
+        })
       }
     }
   ])

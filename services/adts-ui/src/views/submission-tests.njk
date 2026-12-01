@@ -7,7 +7,7 @@
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
 
-{% block pageTitle %}{% if clientSummaryError or searchError or saveError or errors.searchTerm or errors.advice or errors.product %}Error: {% endif %}Choose tests – ADTS{% endblock %}
+{% block pageTitle %}{% if clientSummaryError or searchError or saveError or errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product or errors.basket %}Error: {% endif %}Choose tests – ADTS{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="/assets/css/application.css">
@@ -56,11 +56,11 @@
     }) }}
   {% endif %}
 
-  {% if errors.searchTerm or errors.advice or errors.product %}
+  {% if errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product %}
     <div class="govuk-error-summary" role="alert" aria-labelledby="error-summary-title" tabindex="-1">
       <h2 class="govuk-error-summary__title" id="error-summary-title">There is a problem</h2>
       <div class="govuk-error-summary__body">
-        <p class="govuk-body">{{ errors.searchTerm or errors.advice or errors.product }}</p>
+        <p class="govuk-body">{{ errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product }}</p>
       </div>
     </div>
   {% endif %}
@@ -78,7 +78,16 @@
 
   <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
 
-  <form method="post" action="/submission-04-tests" id="test-search-form" data-test-search-form data-results-url="/submission-04-tests/results">
+  {% if errors.basket %}
+    <div class="govuk-error-summary" role="alert" aria-labelledby="basket-error-summary-title" tabindex="-1">
+      <h2 class="govuk-error-summary__title" id="basket-error-summary-title">There is a problem</h2>
+      <div class="govuk-error-summary__body">
+        <p class="govuk-body">{{ errors.basket }}</p>
+      </div>
+    </div>
+  {% endif %}
+
+  <form method="post" action="/submission-04-tests" id="advice-form">
     <fieldset class="govuk-fieldset">
       <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
         Do you need advice choosing tests?
@@ -95,20 +104,61 @@
         </div>
       </div>
     </fieldset>
-
-    <div class="govuk-form-group{% if errors.searchTerm %} govuk-form-group--error{% endif %}">
-      <label class="govuk-label" for="searchTerm">
-        Enter any terms related to the tests you need, for example a test name, type of test, sample type or disease
-      </label>
-      {% if errors.searchTerm %}
-        <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.searchTerm }}</p>
-      {% endif %}
-      <input class="govuk-input govuk-input--width-20" id="searchTerm" name="searchTerm" type="search" value="{{ searchTerm }}" aria-controls="test-results" data-test-search-input>
-    </div>
-
-    <input type="hidden" name="intent" value="search">
-    <button class="govuk-button" type="submit" data-test-search-submit>Search</button>
+    <input type="hidden" name="intent" value="selectAdvice">
+    <button class="govuk-button" type="submit">Update advice choice</button>
   </form>
+
+  {% if advice == "no" %}
+    <form method="post" action="/submission-04-tests" id="test-search-form" data-test-search-form data-results-url="/submission-04-tests/results">
+      <input type="hidden" name="advice" value="no">
+      <div class="govuk-form-group{% if errors.searchTerm %} govuk-form-group--error{% endif %}">
+        <label class="govuk-label" for="searchTerm">
+          Enter any terms related to the tests you need, for example a test name, type of test, sample type or disease
+        </label>
+        {% if errors.searchTerm %}
+          <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.searchTerm }}</p>
+        {% endif %}
+        <input class="govuk-input govuk-input--width-20" id="searchTerm" name="searchTerm" type="search" value="{{ searchTerm }}" aria-controls="test-results" data-test-search-input>
+      </div>
+
+      <input type="hidden" name="intent" value="search">
+      <button class="govuk-button" type="submit" data-test-search-submit>Search</button>
+    </form>
+  {% else %}
+    {% if advisorUnavailable %}
+      <p class="govuk-body">Advisor recommendations are not available for the selected species.</p>
+    {% else %}
+      <div class="govuk-inset-text">
+        Please note that test advice is for farmed livestock (cattle, small ruminants, pigs) and farmed birds only.
+      </div>
+      <form method="post" action="/submission-04-tests" id="advisor-form" data-advisor-form data-results-url="/submission-04-tests/results">
+        <input type="hidden" name="advice" value="yes">
+        <input type="hidden" name="intent" value="advisorSearch">
+        <div class="govuk-form-group{% if errors.clinicalCategory %} govuk-form-group--error{% endif %}">
+          <label class="govuk-label" for="clinicalCategory">Clinical sign or disease category</label>
+          {% if errors.clinicalCategory %}
+            <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.clinicalCategory }}</p>
+          {% endif %}
+          <select class="govuk-select" id="clinicalCategory" name="clinicalCategory" data-advisor-category>
+            <option value="">Select a category</option>
+            {% for category in advisorContext.categories %}
+              <option value="{{ category.value }}"{% if clinicalCategory == category.value %} selected{% endif %}>{{ category.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="govuk-form-group">
+          <label class="govuk-label" for="sampleType">Filter by sample type</label>
+          <select class="govuk-select" id="sampleType" name="sampleType" data-advisor-sample-type>
+            <option value="">All sample types</option>
+            {% for option in sampleTypeOptions %}
+              <option value="{{ option }}"{% if sampleType == option %} selected{% endif %}>{{ option }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="govuk-button" type="submit" data-advisor-submit>Get recommendations</button>
+      </form>
+    {% endif %}
+  {% endif %}
 
   <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
 
@@ -122,7 +172,7 @@
         {% if basket.length %}
           <ul class="govuk-list">
             {% for item in basket %}
-              <li>{{ item.name }} ({{ item.productId }})</li>
+              <li>{{ item.name }} ({{ item.productId }}) - Quantity: {{ item.quantity }}</li>
             {% endfor %}
           </ul>
         {% else %}
@@ -131,6 +181,12 @@
       </div>
     </div>
   </div>
+
+  <form method="post" action="/submission-04-tests">
+    <input type="hidden" name="advice" value="{{ advice }}">
+    <input type="hidden" name="intent" value="continue">
+    <button class="govuk-button" type="submit">Continue</button>
+  </form>
 
   <h2 class="govuk-heading-m">Please note</h2>
   <p class="govuk-body-l">If you don’t enter any information for more than 2 hours, your session will time out and you'll need to start again.</p>

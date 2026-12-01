@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  DeleteCommand,
   GetCommand,
   PutCommand,
   UpdateCommand
@@ -190,6 +191,34 @@ export const updateDraft = async (docClient, {
   }
 
   return toDraft(result.Attributes)
+}
+
+export const deleteDraft = async (docClient, { draftId, ownerId }) => {
+  validateDraftId(draftId)
+  validateOwnerId(ownerId)
+
+  const existing = await getDraft(docClient, { draftId, ownerId })
+  if (typeof existing.status !== 'string' || existing.status.toLowerCase() !== 'draft') {
+    throw new DraftConflictError()
+  }
+
+  try {
+    await docClient.send(new DeleteCommand({
+      TableName: submissionsTable(),
+      Key: { PK: `DRAFT#${draftId}` },
+      ConditionExpression: 'ownerId = :ownerId AND #status = :status',
+      ExpressionAttributeNames: { '#status': 'status' },
+      ExpressionAttributeValues: {
+        ':ownerId': ownerId,
+        ':status': existing.status
+      }
+    }))
+  } catch (error) {
+    if (error.name === 'ConditionalCheckFailedException') {
+      throw new DraftConflictError()
+    }
+    throw error
+  }
 }
 
 export const createUpdateDraft = async (docClient, values) => {

@@ -46,3 +46,20 @@ export const getDraft = async (draftId) => {
 
   return response.json()
 }
+
+export const deleteDraft = async (draftId) => {
+  const backendBaseUrl = process.env.BACKEND_SERVICE_URL
+  const headers = process.env.NODE_ENV === 'development' && process.env.LOCAL_DRAFT_OWNER_ID
+    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
+    : undefined
+  const response = await fetch(
+    `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
+    { method: 'DELETE', headers }
+  )
+
+  if (!response.ok) {
+    const error = new Error(`Draft cancellation failed with status ${response.status}`)
+    error.statusCode = response.status
+    throw error
+  }
+}

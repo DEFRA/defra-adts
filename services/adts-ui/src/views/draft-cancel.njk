@@ -1,0 +1,38 @@
+{% extends "govuk/template.njk" %}
+
+{% from "govuk/components/header/macro.njk" import govukHeader %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+
+{% block pageTitle %}Cancel submission – ADTS{% endblock %}
+
+{% block header %}
+  {{ govukHeader({
+    serviceName: "Animal Disease Testing Service",
+    serviceUrl: "/"
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <a class="govuk-back-link" href="/results?status=draft">Back to draft submissions</a>
+      <h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>
+      <p class="govuk-body">All submission details will be lost.</p>
+      <p class="govuk-body">Are you sure you want to cancel?</p>
+
+      <form method="post" action="/drafts/{{ draftId | urlencode }}/cancel">
+        {{ govukButton({
+          text: "Yes, cancel this submission",
+          classes: "govuk-button--warning"
+        }) }}
+      </form>
+
+      <p class="govuk-body">
+        <a class="govuk-link" href="/drafts/{{ draftId | urlencode }}/continue">No, continue with submission</a>
+      </p>
+      <p class="govuk-body">
+        <a class="govuk-link" href="/results?status=draft">Close</a>
+      </p>
+    </div>
+  </div>
+{% endblock %}

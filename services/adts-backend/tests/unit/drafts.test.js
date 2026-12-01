@@ -2,6 +2,7 @@ import { describe, expect, jest, test } from '@jest/globals'
 import {
   createDraft,
   createUpdateDraft,
+  deleteDraft,
   DraftConflictError,
   DraftNotFoundError,
   DraftValidationError,
@@ -215,6 +216,39 @@ describe('draft persistence', () => {
       revision: 1
     })
     expect(updated.revision).toBe(2)
+  })
+
+  test('deletes only an owned draft and conditions the delete on its current status', async () => {
+    const docClient = clientReturning(
+      { Item: existingDraft({ status: 'Draft' }) },
+      {}
+    )
+
+    await deleteDraft(docClient, { draftId: 'draft-123', ownerId: 'user-123' })
+
+    expect(docClient.send.mock.calls[1][0].input).toMatchObject({
+      TableName: 'adts-submissions',
+      Key: { PK: 'DRAFT#draft-123' },
+      ConditionExpression: 'ownerId = :ownerId AND #status = :status',
+      ExpressionAttributeValues: {
+        ':ownerId': 'user-123',
+        ':status': 'Draft'
+      }
+    })
+  })
+
+  test('does not delete another user’s draft or a non-draft submission', async () => {
+    await expect(deleteDraft(clientReturning({ Item: existingDraft({ ownerId: 'user-999' }) }), {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBeInstanceOf(DraftNotFoundError)
+
+    const nonDraft = clientReturning({ Item: existingDraft({ status: 'submitted' }) })
+    await expect(deleteDraft(nonDraft, {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBeInstanceOf(DraftConflictError)
+    expect(nonDraft.send).toHaveBeenCalledTimes(1)
   })
 })
 

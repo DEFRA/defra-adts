@@ -139,6 +139,66 @@ describe('Continue draft route', () => {
     })
   })
 
+  test('shows an interruption page with cancellation and continue choices without deleting the draft', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      draftId: 'draft-001',
+      status: 'Draft',
+      revision: 1,
+      lastSavedPage: 'clientDetails',
+      formData: {}
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-001/cancel'
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('<h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>')
+    expect(response.payload).toContain('All submission details will be lost.')
+    expect(response.payload).toContain('Are you sure you want to cancel?')
+    expect(response.payload).toContain('Yes, cancel this submission')
+    expect(response.payload).toContain('No, continue with submission')
+    expect(response.payload).toContain('href="/results?status=draft">Close</a>')
+    expect(fetchMock.mock.calls).toHaveLength(1)
+    expect(fetchMock.mock.calls[0][1].method).toBeUndefined()
+  })
+
+  test('deletes the draft only after confirmation and returns to draft submissions', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, {
+      status: 204
+    }))
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/drafts/draft-001/cancel'
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/results?status=draft')
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3200/drafts/draft-001',
+      { method: 'DELETE', headers: { 'x-local-draft-owner-id': 'user-456' } }
+    )
+  })
+
+  test('keeps the draft and reports an error when cancellation fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(
+      JSON.stringify({ error: 'Unable to cancel draft' }),
+      { status: 502, headers: { 'Content-Type': 'application/json' } }
+    ))
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/drafts/draft-001/cancel'
+    })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('Unable to cancel draft')
+    expect(response.payload).toContain('We could not cancel this draft. Try again later.')
+  })
+
   test('does not send a draft with an unknown saved page to the beginning of the journey', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       draftId: 'draft-001',

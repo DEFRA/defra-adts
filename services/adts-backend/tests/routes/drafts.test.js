@@ -50,6 +50,10 @@ describe('Draft save route', () => {
   })
 
   const post = (payload) => server.inject({ method: 'POST', url: '/drafts', payload })
+  const remove = (draftId) => server.inject({
+    method: 'DELETE',
+    url: `/drafts/${draftId}`
+  })
 
   test('creates a DynamoDB draft using the local development owner', async () => {
     docClient.send.mockResolvedValue({})
@@ -141,5 +145,35 @@ describe('Draft save route', () => {
     expect(response.statusCode).toBe(502)
     expect(response.result).toEqual({ error: 'Unable to save draft' })
     expect(console.error).toHaveBeenCalledWith('Error saving draft:', 'DynamoDB unavailable')
+  })
+
+  test('deletes an owned draft after confirmation', async () => {
+    docClient.send
+      .mockResolvedValueOnce({ Item: existingDraft })
+      .mockResolvedValueOnce({})
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(204)
+    expect(docClient.send).toHaveBeenCalledTimes(2)
+    expect(docClient.send.mock.calls[1][0].input).toMatchObject({
+      Key: { PK: `DRAFT#${existingDraft.draftId}` },
+      ExpressionAttributeValues: {
+        ':ownerId': 'local-test-owner',
+        ':status': 'draft'
+      }
+    })
+  })
+
+  test('requires an authenticated owner and reports failures when deleting drafts', async () => {
+    process.env.NODE_ENV = 'production'
+    const unauthenticated = await remove(existingDraft.draftId)
+    expect(unauthenticated.statusCode).toBe(401)
+    expect(docClient.send).not.toHaveBeenCalled()
+
+    process.env.NODE_ENV = 'development'
+    docClient.send.mockResolvedValueOnce({})
+    const missing = await remove(existingDraft.draftId)
+    expect(missing.statusCode).toBe(404)
   })
 })

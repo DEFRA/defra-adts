@@ -60,8 +60,9 @@ Open questions: the maximum number of animals per submission and the animal ID f
 
 **Evidence**
 
-- SUB-16 acceptance criteria AC1–AC3.
+- SUB-16 acceptance criteria AC1–AC3 and SUB-17 acceptance criteria AC1–AC3.
 - Screenshot supplied for “Your basket”: selected test name/code, item price, subtotal, VAT, total, and a remove action.
+- SUB-17 screenshots show a sample type selector for products with multiple choices and a test-specific error in the basket error summary when no choice is made.
 
 | Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
 |---|---|---|---|---|
@@ -69,6 +70,7 @@ Open questions: the maximum number of animals per submission and the animal ID f
 | `basket.subtotal` | Subtotal | Derived | Sum of item prices, rounded to pence. | Screenshot supplied for SUB-16. |
 | `basket.vat` | VAT | Derived | 20% of subtotal, rounded to pence; this rate follows the supplied screenshot. | Screenshot supplied for SUB-16. |
 | `basket.total` | Total | Derived | Subtotal plus VAT. | Screenshot supplied for SUB-16. |
+| `basket.items[].sampleType` | Sample type | Required only when multiple sample types are available | A single available sample type is auto-selected; no selector/value is shown or saved when the product has no sample type options. With multiple options, require a valid option before continuing and identify the product in the error summary. | SUB-17 AC1–AC3. Implemented. |
 
 ### Client details collection
 

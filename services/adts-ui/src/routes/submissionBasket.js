@@ -14,6 +14,25 @@ const formatPrice = (pence) => new Intl.NumberFormat('en-GB', {
   currency: 'GBP'
 }).format(pence / 100)
 
+const normalizeSampleTypes = (item) => {
+  if (item.sampleTypes === undefined) {
+    return []
+  }
+  if (!Array.isArray(item.sampleTypes)) {
+    return undefined
+  }
+
+  return item.sampleTypes.map((sampleType) => {
+    const value = sampleType?.sampleId ?? sampleType?.value
+    const label = sampleType?.sampleName ?? sampleType?.label ?? sampleType?.testSampleName
+    if (value === undefined || !text(String(value)) || !text(label)) {
+      return undefined
+    }
+
+    return { value: String(value), label: text(label) }
+  })
+}
+
 const buildBasket = (basket) => {
   if (basket !== undefined &&
     (basket === null || typeof basket !== 'object' || Array.isArray(basket))) {
@@ -25,21 +44,31 @@ const buildBasket = (basket) => {
     return { error: 'The selected tests could not be loaded. Return to Choose tests and try again.' }
   }
 
-  const items = (sourceItems ?? []).map((item) => {
+  const items = (sourceItems ?? []).map((item, index) => {
     const productId = item?.productId === undefined ? '' : String(item.productId)
     const name = text(item?.name)
     const code = text(item?.testCode) || productId
     const price = item?.price
+    const sampleTypes = normalizeSampleTypes(item ?? {})
 
-    if (!productId || !name || !code || typeof price !== 'number' || !Number.isFinite(price) || price < 0) {
+    if (!productId || !name || !code || typeof price !== 'number' ||
+      !Number.isFinite(price) || price < 0 || !sampleTypes ||
+      sampleTypes.some((sampleType) => !sampleType)) {
       return undefined
     }
 
+    const selectedSampleType = sampleTypes.length === 1
+      ? sampleTypes[0].value
+      : text(item.sampleType)
     const pricePence = Math.round(price * 100)
     return {
       productId,
       name,
       code,
+      index,
+      sampleTypes,
+      selectedSampleType,
+      selectedSampleTypeName: sampleTypes.find(({ value }) => value === selectedSampleType)?.label,
       price: formatPrice(pricePence),
       pricePence
     }
@@ -63,13 +92,26 @@ const buildBasket = (basket) => {
 
 const renderPage = async (h, submissionFormState, {
   errors = [],
-  saveError
+  saveError,
+  submittedSampleTypes = {}
 } = {}) => {
   const clientSummaryResult = await loadClientSummary(
     submissionFormState,
     'Error loading client summary:'
   )
   const basketResult = buildBasket(submissionFormState.formData?.basket)
+  if (!basketResult.error) {
+    basketResult.items = basketResult.items.map((item) => {
+      const submittedSampleType = text(submittedSampleTypes[`sampleType${item.index}`])
+      const selectedSampleType = submittedSampleType || item.selectedSampleType
+      return {
+        ...item,
+        selectedSampleType,
+        selectedSampleTypeName: item.sampleTypes.find(({ value }) => value === selectedSampleType)?.label,
+        error: errors.find(({ itemIndex }) => itemIndex === item.index)?.text
+      }
+    })
+  }
   const view = h.view('submission-basket.njk', {
     submissionFormState,
     ...clientSummaryResult,
@@ -113,8 +155,10 @@ const submissionBasket = (server, submissionFormStateKey) => {
         }
 
         const action = text(request.payload?.action)
-        if (action === 'remove') {
-          const productId = text(request.payload?.productId)
+        const removeProductId = text(request.payload?.removeProductId) ||
+          (action === 'remove' ? text(request.payload?.productId) : '')
+        if (removeProductId) {
+          const productId = removeProductId
           const remainingItems = (formData.basket?.items ?? []).filter((item) =>
             String(item.productId) !== productId)
 
@@ -152,21 +196,59 @@ const submissionBasket = (server, submissionFormStateKey) => {
             })
           }
 
+          const errors = []
+          const updatedItems = basket.items.map((item) => {
+            const selectedSampleType = text(request.payload?.[`sampleType${item.index}`]) ||
+              item.selectedSampleType
+
+            if (item.sampleTypes.length > 1 &&
+              !item.sampleTypes.some(({ value }) => value === selectedSampleType)) {
+              const errorText = `Product ${item.code} is in basket but no sample type is selected`
+              errors.push({
+                text: errorText,
+                href: `#sampleType-${item.index}`,
+                itemIndex: item.index
+              })
+              return item
+            }
+
+            const savedItem = { ...formData.basket.items[item.index] }
+            delete savedItem.sampleType
+            return item.sampleTypes.length
+              ? { ...savedItem, sampleType: selectedSampleType }
+              : savedItem
+          })
+
+          if (errors.length) {
+            return renderPage(h, submissionFormState, {
+              errors,
+              submittedSampleTypes: request.payload || {}
+            })
+          }
+
+          const updatedFormData = {
+            ...formData,
+            basket: { ...formData.basket, items: updatedItems }
+          }
           const saved = await persistSubmissionDraft(
             request,
             submissionFormStateKey,
             'basket',
-            formData
+            updatedFormData
           )
           if (!saved) {
-            return renderPage(h, submissionFormState, { saveError: DRAFT_SAVE_ERROR })
+            return renderPage(h, submissionFormState, {
+              saveError: DRAFT_SAVE_ERROR,
+              submittedSampleTypes: request.payload || {}
+            })
           }
 
           return h.redirect(`/${nextPageName}`)
         }
 
         return renderPage(h, submissionFormState, {
-          errors: [{ text: 'Choose an action to update your basket.' }]
+          errors: [{ text: 'Choose an action to update your basket.' }],
+          submittedSampleTypes: request.payload || {}
         })
       }
     }

@@ -71,6 +71,7 @@
   <h1 class="govuk-heading-l">5. Your basket</h1>
   <p class="govuk-body-l">View your selected items.</p>
 
+  <form method="post" action="/submission-05-basket">
   {% if basket.items and basket.items.length %}
     <div class="govuk-grid-row">
       <div class="govuk-grid-column-two-thirds">
@@ -88,11 +89,29 @@
                 <td class="govuk-table__cell">
                   <h2 class="govuk-heading-m">{{ item.name }}</h2>
                   <p class="govuk-body">{{ item.code }}</p>
-                  <form method="post" action="/submission-05-basket">
-                    <input type="hidden" name="action" value="remove">
-                    <input type="hidden" name="productId" value="{{ item.productId }}">
-                    <button class="govuk-link app-basket-remove" type="submit">Remove {{ item.code }} from basket</button>
-                  </form>
+                  {% if item.sampleTypes.length == 1 %}
+                    <input type="hidden" name="sampleType{{ item.index }}" value="{{ item.sampleTypes[0].value }}">
+                    <p class="govuk-body"><span class="govuk-label">Sample type</span>{{ item.sampleTypes[0].label }}</p>
+                  {% elif item.sampleTypes.length > 1 %}
+                    <div class="govuk-form-group{% if item.error %} govuk-form-group--error{% endif %}">
+                      <label class="govuk-label" for="sampleType-{{ item.index }}">Sample type</label>
+                      {% if item.error %}
+                        <p class="govuk-error-message" id="sampleType-{{ item.index }}-error">
+                          <span class="govuk-visually-hidden">Error:</span> {{ item.error }}
+                        </p>
+                      {% endif %}
+                      <select class="govuk-select{% if item.error %} govuk-select--error{% endif %}"
+                        id="sampleType-{{ item.index }}" name="sampleType{{ item.index }}"
+                        {% if item.error %}aria-describedby="sampleType-{{ item.index }}-error"{% endif %}>
+                        <option value="">Select a sample type</option>
+                        {% for sampleType in item.sampleTypes %}
+                          <option value="{{ sampleType.value }}"{% if sampleType.value == item.selectedSampleType %} selected{% endif %}>{{ sampleType.label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  {% endif %}
+                  <button class="govuk-link app-basket-remove" type="submit"
+                    name="removeProductId" value="{{ item.productId }}">Remove {{ item.code }} from basket</button>
                 </td>
                 <td class="govuk-table__cell">{{ item.price }}</td>
               </tr>
@@ -125,9 +144,7 @@
     <p class="govuk-body">Your basket is empty. Go back to Choose tests to add a test.</p>
   {% endif %}
 
-  <form method="post" action="/submission-05-basket">
-    <input type="hidden" name="action" value="continue">
-    {{ govukButton({ text: "Continue" }) }}
+    {{ govukButton({ text: "Continue", name: "action", value: "continue" }) }}
   </form>
 
   <h2 class="govuk-heading-m">Please note</h2>

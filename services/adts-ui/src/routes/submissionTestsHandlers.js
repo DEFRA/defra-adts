@@ -106,10 +106,7 @@ const handleAdvisorSubmission = async (
   h,
   submissionFormStateKey,
   submissionFormState,
-  advice,
-  payload,
-  clinicalCategory,
-  sampleType
+  { advice, payload, clinicalCategory, sampleType }
 ) => {
   const advisorResult = await loadAdvisorProducts(
     submissionFormState,
@@ -220,10 +217,7 @@ export const handleSubmissionTestsPost = async (request, h, submissionFormStateK
       h,
       submissionFormStateKey,
       submissionFormState,
-      advice,
-      payload,
-      clinicalCategory,
-      sampleType
+      { advice, payload, clinicalCategory, sampleType }
     )
   }
 

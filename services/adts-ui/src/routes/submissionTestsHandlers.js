@@ -74,14 +74,15 @@ const renderOrAddProduct = async (
   submissionFormState,
   { advice, intent, productId, ...options }
 ) => {
+  const pageOptions = { ...options, advice }
   if (intent !== 'addToBasket') {
-    return renderPage(request, h, submissionFormState, options)
+    return renderPage(request, h, submissionFormState, pageOptions)
   }
 
   const product = options.results.find((result) => result.productId === productId)
   if (!product) {
     return renderPage(request, h, submissionFormState, {
-      ...options,
+      ...pageOptions,
       errors: { product: 'This test is no longer available. Search again to refresh the results.' }
     })
   }
@@ -94,7 +95,7 @@ const renderOrAddProduct = async (
     product
   )
   return renderPage(request, h, basketResult.submissionFormState, {
-    ...options,
+    ...pageOptions,
     successMessage: basketResult.successMessage,
     saveError: basketResult.saveError
   })

@@ -82,13 +82,14 @@ export const getAnimalDetails = async (docClient, speciesId) => {
   }
 
   const isAvian = species.isAvian === true
-  const [breedItems, purposeItems, keepingTypes, sexes, ageCategories, organicOptions] = await Promise.all([
+  const [breedItems, purposeItems, keepingTypes, sexes, ageCategories, organicOptions, clinicalSigns] = await Promise.all([
     queryItems(docClient, 'REF#SPECIES_ANIMAL_BREED'),
     queryItems(docClient, 'REF#SPECIES_ANIMAL_PURPOSE'),
     queryItems(docClient, 'REF#SPECIES_HOUSING'),
     queryItems(docClient, 'REF#SEX_GROUP'),
     queryItems(docClient, 'REF#AGE_CATEGORY'),
-    queryItems(docClient, 'REF#ORGANIC_ENVIRONMENT')
+    queryItems(docClient, 'REF#ORGANIC_ENVIRONMENT'),
+    queryItems(docClient, 'REF#CLINICAL_SIGN')
   ])
 
   return {
@@ -99,6 +100,7 @@ export const getAnimalDetails = async (docClient, speciesId) => {
     keepingTypes: applicableOptions(keepingTypes, speciesId, isAvian),
     breeds: applicableOptions(speciesOptions(breedItems, speciesId), speciesId, isAvian),
     sexes: applicableOptions(sexes, speciesId, isAvian),
+    clinicalSigns: applicableOptions(clinicalSigns, speciesId, isAvian),
     organicAccreditationApplicable: applicableOptions(organicOptions, speciesId, isAvian).length > 0
   }
 }

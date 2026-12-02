@@ -176,6 +176,26 @@ describe('getAnimalDetails', () => {
           index: 0,
           forAvianSpecies: false
         })]
+      },
+      'REF#CLINICAL_SIGN': {
+        Items: [
+          referenceItem({
+            type: 'CLINICAL_SIGN',
+            code: 'AB_FAEC',
+            description: 'Abnormal faeces',
+            order: '0001',
+            index: 22,
+            isAvian: true
+          }),
+          referenceItem({
+            type: 'CLINICAL_SIGN',
+            code: 'MALAISE',
+            description: 'Malaise',
+            order: '0002',
+            index: 2,
+            isAvian: false
+          })
+        ]
       }
     })
 
@@ -197,6 +217,7 @@ describe('getAnimalDetails', () => {
         { value: 'BREED-2', label: 'Second breed' }
       ],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
+      clinicalSigns: [{ value: 'AB_FAEC', label: 'Abnormal faeces' }],
       organicAccreditationApplicable: false
     })
     const speciesLookupCall = docClient.send.mock.calls.find(([command]) =>
@@ -354,6 +375,7 @@ describe('getAnimalDetails', () => {
       keepingTypes: [{ value: 'BARN', label: 'Pen/Barns' }],
       breeds: [{ value: 'BIRD-BREED', label: 'Bird breed' }],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
+      clinicalSigns: [],
       organicAccreditationApplicable: false
     })
   })
@@ -496,6 +518,7 @@ describe('getAnimalDetails', () => {
       keepingTypes: [],
       breeds: [],
       sexes: [],
+      clinicalSigns: [],
       organicAccreditationApplicable: false
     })
     expect(docClient.pages.get('REF#SPECIES_ANIMAL_BREED')).toBe(1)

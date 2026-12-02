@@ -344,10 +344,12 @@ if (sameCaseRadios.length) {
   syncContactDetails()
 }
 
+const testResultsSelector = '[data-test-results]'
+const testSearchDebounceMs = 250
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
 const testSearchSubmit = testSearchForm?.querySelector('[data-test-search-submit]')
-let testResults = document.querySelector('[data-test-results]')
+let testResults = document.querySelector(testResultsSelector)
 
 if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
   typeof window.fetch === 'function') {
@@ -362,7 +364,12 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
     testResults.setAttribute('aria-busy', 'false')
   }
 
-  const searchTests = async (currentRequest = ++requestNumber) => {
+  const nextRequestNumber = () => {
+    requestNumber += 1
+    return requestNumber
+  }
+
+  const searchTests = async (currentRequest) => {
     const searchTerm = testSearchInput.value.trim()
 
     if (!searchTerm) {
@@ -390,7 +397,7 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
 
       const template = document.createElement('template')
       template.innerHTML = html
-      const updatedResults = template.content.querySelector('[data-test-results]')
+      const updatedResults = template.content.querySelector(testResultsSelector)
       if (!updatedResults) {
         throw new Error('Test search returned an invalid response')
       }
@@ -412,13 +419,14 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
   testSearchSubmit.hidden = true
   testSearchInput.addEventListener('input', () => {
     clearTimeout(debounceTimer)
-    const currentRequest = ++requestNumber
-    debounceTimer = setTimeout(() => searchTests(currentRequest), 250)
+    const currentRequest = nextRequestNumber()
+    debounceTimer = setTimeout(() => { void searchTests(currentRequest) }, testSearchDebounceMs)
   })
   testSearchForm.addEventListener('submit', (event) => {
     event.preventDefault()
     clearTimeout(debounceTimer)
-    searchTests(++requestNumber)
+    const currentRequest = nextRequestNumber()
+    void searchTests(currentRequest)
   })
 }
 
@@ -426,14 +434,19 @@ const advisorForm = document.querySelector('[data-advisor-form]')
 const advisorCategory = advisorForm?.querySelector('[data-advisor-category]')
 const advisorSampleType = advisorForm?.querySelector('[data-advisor-sample-type]')
 const advisorSubmit = advisorForm?.querySelector('[data-advisor-submit]')
-testResults = document.querySelector('[data-test-results]')
+testResults = document.querySelector(testResultsSelector)
 
 if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
   testResults && typeof window.fetch === 'function') {
   let debounceTimer
   let requestNumber = 0
 
-  const searchRecommendations = async (currentRequest = ++requestNumber) => {
+  const nextRequestNumber = () => {
+    requestNumber += 1
+    return requestNumber
+  }
+
+  const searchRecommendations = async (currentRequest) => {
     if (!advisorCategory.value) {
       testResults.replaceChildren()
       testResults.setAttribute('aria-busy', 'false')
@@ -463,7 +476,7 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
 
       const template = document.createElement('template')
       template.innerHTML = html
-      const updatedResults = template.content.querySelector('[data-test-results]')
+      const updatedResults = template.content.querySelector(testResultsSelector)
       if (!updatedResults) {
         throw new Error('Advisor search returned an invalid response')
       }
@@ -502,14 +515,15 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
   advisorSubmit.hidden = true
   const scheduleAdvisorSearch = () => {
     clearTimeout(debounceTimer)
-    const currentRequest = ++requestNumber
-    debounceTimer = setTimeout(() => searchRecommendations(currentRequest), 250)
+    const currentRequest = nextRequestNumber()
+    debounceTimer = setTimeout(() => { void searchRecommendations(currentRequest) }, testSearchDebounceMs)
   }
   advisorCategory.addEventListener('change', scheduleAdvisorSearch)
   advisorSampleType.addEventListener('change', scheduleAdvisorSearch)
   advisorForm.addEventListener('submit', (event) => {
     event.preventDefault()
     clearTimeout(debounceTimer)
-    searchRecommendations(++requestNumber)
+    const currentRequest = nextRequestNumber()
+    void searchRecommendations(currentRequest)
   })
 }

@@ -1,0 +1,238 @@
+import { DRAFT_SAVE_ERROR, persistSubmissionDraft } from './submissionDrafts.js'
+import { safeLoad } from './submissionViewHelpers.js'
+import {
+  EMPTY_BASKET_ERROR,
+  getAdvice,
+  getBasket,
+  loadAdvisorProducts,
+  nextPageName,
+  renderPage,
+  saveBasketItem,
+  searchProducts,
+  text
+} from './submissionTestsHelpers.js'
+
+const handleContinue = async (
+  request,
+  h,
+  submissionFormStateKey,
+  submissionFormState,
+  advice
+) => {
+  const basket = getBasket(submissionFormState)
+  if (!basket.length) {
+    return renderPage(request, h, submissionFormState, {
+      advice,
+      errors: { basket: EMPTY_BASKET_ERROR }
+    })
+  }
+
+  const updatedFormData = {
+    ...submissionFormState.formData,
+    chooseTests: {
+      ...submissionFormState.formData?.chooseTests,
+      advice,
+      tests: basket
+    }
+  }
+  const saved = await persistSubmissionDraft(
+    request,
+    submissionFormStateKey,
+    'chooseTests',
+    updatedFormData
+  )
+  if (!saved) {
+    return renderPage(request, h, submissionFormState, {
+      advice,
+      saveError: DRAFT_SAVE_ERROR
+    })
+  }
+
+  return h.redirect(`/${nextPageName}`)
+}
+
+const handleAdviceSelection = (request, h, submissionFormStateKey, state, advice) => {
+  const updatedState = {
+    ...state,
+    formData: {
+      ...state.formData,
+      chooseTests: {
+        ...state.formData?.chooseTests,
+        advice,
+        tests: getBasket(state)
+      }
+    }
+  }
+  request.yar.set(submissionFormStateKey, updatedState)
+  return renderPage(request, h, updatedState, { advice })
+}
+
+const renderOrAddProduct = async (
+  request,
+  h,
+  submissionFormStateKey,
+  submissionFormState,
+  { advice, intent, productId, ...options }
+) => {
+  if (intent !== 'addToBasket') {
+    return renderPage(request, h, submissionFormState, options)
+  }
+
+  const product = options.results.find((result) => result.productId === productId)
+  if (!product) {
+    return renderPage(request, h, submissionFormState, {
+      ...options,
+      errors: { product: 'This test is no longer available. Search again to refresh the results.' }
+    })
+  }
+
+  const basketResult = await saveBasketItem(
+    request,
+    submissionFormStateKey,
+    submissionFormState,
+    advice,
+    product
+  )
+  return renderPage(request, h, basketResult.submissionFormState, {
+    ...options,
+    successMessage: basketResult.successMessage,
+    saveError: basketResult.saveError
+  })
+}
+
+const handleAdvisorSubmission = async (
+  request,
+  h,
+  submissionFormStateKey,
+  submissionFormState,
+  advice,
+  payload,
+  clinicalCategory,
+  sampleType
+) => {
+  const advisorResult = await loadAdvisorProducts(
+    submissionFormState,
+    clinicalCategory,
+    request,
+    sampleType
+  )
+  const displayState = { advice, clinicalCategory, sampleType }
+
+  if (advisorResult.error) {
+    return renderPage(request, h, submissionFormState, {
+      ...displayState,
+      searchError: true
+    })
+  }
+  if (advisorResult.validationError) {
+    return renderPage(request, h, submissionFormState, {
+      ...displayState,
+      errors: { clinicalCategory: advisorResult.validationError }
+    })
+  }
+  if (advisorResult.data.unavailable) {
+    return renderPage(request, h, submissionFormState, displayState)
+  }
+
+  return renderOrAddProduct(
+    request,
+    h,
+    submissionFormStateKey,
+    submissionFormState,
+    {
+      ...displayState,
+      intent: text(payload.intent),
+      productId: text(payload.productId),
+      sampleTypeOptions: advisorResult.data.sampleTypeOptions,
+      results: advisorResult.data.results,
+      hasSearched: true
+    }
+  )
+}
+
+const handleManualSubmission = async (
+  request,
+  h,
+  submissionFormStateKey,
+  submissionFormState,
+  advice,
+  payload,
+  searchTerm
+) => {
+  if (!searchTerm) {
+    return renderPage(request, h, submissionFormState, {
+      advice,
+      searchTerm,
+      errors: { searchTerm: 'Enter a test, disease or sample term' }
+    })
+  }
+
+  const productsResult = await safeLoad(
+    () => searchProducts(submissionFormState, searchTerm, request),
+    'Error searching tests:'
+  )
+  if (productsResult.error) {
+    return renderPage(request, h, submissionFormState, {
+      advice,
+      searchTerm,
+      searchError: true
+    })
+  }
+
+  return renderOrAddProduct(
+    request,
+    h,
+    submissionFormStateKey,
+    submissionFormState,
+    {
+      advice,
+      intent: text(payload.intent),
+      productId: text(payload.productId),
+      searchTerm,
+      results: productsResult.data,
+      hasSearched: true
+    }
+  )
+}
+
+export const handleSubmissionTestsPost = async (request, h, submissionFormStateKey) => {
+  const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
+  const payload = request.payload || {}
+  const intent = text(payload.intent)
+  const advice = getAdvice(
+    text(payload.advice),
+    submissionFormState.formData?.chooseTests?.advice || 'no'
+  )
+
+  if (intent === 'continue') {
+    return handleContinue(request, h, submissionFormStateKey, submissionFormState, advice)
+  }
+  if (intent === 'selectAdvice') {
+    return handleAdviceSelection(request, h, submissionFormStateKey, submissionFormState, advice)
+  }
+
+  const clinicalCategory = text(payload.clinicalCategory)
+  const sampleType = text(payload.sampleType)
+  if (advice === 'yes') {
+    return handleAdvisorSubmission(
+      request,
+      h,
+      submissionFormStateKey,
+      submissionFormState,
+      advice,
+      payload,
+      clinicalCategory,
+      sampleType
+    )
+  }
+
+  return handleManualSubmission(
+    request,
+    h,
+    submissionFormStateKey,
+    submissionFormState,
+    advice,
+    payload,
+    text(payload.searchTerm)
+  )
+}

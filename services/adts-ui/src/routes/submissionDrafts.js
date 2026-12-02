@@ -11,7 +11,7 @@ export const persistSubmissionDraft = async (
   const submissionFormState = request.yar.get(submissionFormStateKey) || {}
 
   try {
-    const draft = await createUpdateDraft({
+    const draft = await createUpdateDraft(request, {
       ...(submissionFormState.draftId && {
         draftId: submissionFormState.draftId,
         revision: submissionFormState.draftRevision

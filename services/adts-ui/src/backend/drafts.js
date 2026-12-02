@@ -1,20 +1,27 @@
-export const createUpdateDraft = async ({
+import { fetchFromBackend } from './auth.js'
+
+export const createUpdateDraft = async (request, {
   draftId,
   revision,
   lastSavedPage,
   formData
 }) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const response = await fetch(`${backendBaseUrl}/drafts`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...(draftId && { draftId }),
-      ...(revision && { revision }),
-      lastSavedPage,
-      formData
-    })
-  })
+  const response = await fetchFromBackend(
+    `${backendBaseUrl}/drafts`,
+    request,
+    {},
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(draftId && { draftId }),
+        ...(revision && { revision }),
+        lastSavedPage,
+        formData
+      })
+    }
+  )
 
   if (!response.ok) {
     throw new Error(`Saving draft failed with status ${response.status}`)
@@ -28,14 +35,15 @@ export const createUpdateDraft = async ({
   return draft
 }
 
-export const getDraft = async (draftId) => {
+export const getDraft = async (draftId, request) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const headers = process.env.NODE_ENV === 'development' && process.env.LOCAL_DRAFT_OWNER_ID
+  const headers = request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
     ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
-    : undefined
-  const response = await fetch(
+    : {}
+  const response = await fetchFromBackend(
     `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
-    { headers }
+    request,
+    headers
   )
 
   if (!response.ok) {
@@ -47,14 +55,16 @@ export const getDraft = async (draftId) => {
   return response.json()
 }
 
-export const deleteDraft = async (draftId) => {
+export const deleteDraft = async (draftId, request) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const headers = process.env.NODE_ENV === 'development' && process.env.LOCAL_DRAFT_OWNER_ID
+  const headers = request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
     ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
-    : undefined
-  const response = await fetch(
+    : {}
+  const response = await fetchFromBackend(
     `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
-    { method: 'DELETE', headers }
+    request,
+    headers,
+    { method: 'DELETE' }
   )
 
   if (!response.ok) {

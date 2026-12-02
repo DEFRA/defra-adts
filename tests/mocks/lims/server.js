@@ -102,13 +102,48 @@ const sampleRecord = (overrides) => ({
   ...overrides
 })
 
+// Varied client, clinician, species and date combinations for exercising search and filtering.
+const variedSubmissions = () => {
+  const rows = [
+    ['900006', 'Hillside Dairy Ltd', 'Hillside Farm', 'Dr Alice Hartley', '2026-01-12', {}],
+    ['900007', 'Hillside Dairy Ltd', 'Hillside Farm', 'Dr Alice Hartley', '2026-03-04', { resultsAvailable: true, animalSpeciesId: 'CATTLE' }],
+    ['900008', 'Willow Brook Livestock', 'Willow Brook', 'Dr Ben Okafor', '2026-02-18', { isDigital: false, animalSpeciesId: 'SHEEP', numberSamples: 10 }],
+    ['900009', 'Willow Brook Livestock', 'Willow Brook', 'Dr Ben Okafor', '2026-04-22', { samplesOverdue: true, animalSpeciesId: 'SHEEP', numberSamples: 6 }],
+    ['900010', 'Oakfield Estates', 'Oakfield Home Farm', 'Dr Catherine Moss', '2026-05-09', { status: 'Cancelled', animalSpeciesId: 'PIGS' }],
+    ['900011', 'Oakfield Estates', 'Oakfield Home Farm', 'Dr Catherine Moss', '2026-06-30', { animalSpeciesId: 'PIGS', numberSamples: 8 }],
+    ['900012', 'Second Example Farm', '', 'Dr Dev Patel', '2026-07-15', { isDigital: false, numberSamples: 1 }],
+    ['900013', 'Second Example Farm', '', 'Dr Dev Patel', '2026-08-01', { resultsAvailable: true, numberSamples: 12 }],
+    ['900014', 'Example Farm', 'South Field', 'Dr Eleanor Whitfield', '2026-08-19', { animalSpeciesId: 'GOATS', numberSamples: 4 }],
+    ['900015', 'Example Farm', 'South Field', 'Dr Eleanor Whitfield', '2026-09-03', { samplesOverdue: true }],
+    ['900016', 'Brambleton Poultry', 'Brambleton Sheds', 'Dr Frank O\'Neill', '2026-09-21', { animalSpeciesId: 'POULTRY', numberSamples: 20 }],
+    ['900017', 'Brambleton Poultry', 'Brambleton Sheds', 'Dr Frank O\'Neill', '2026-10-05', { isDigital: false, animalSpeciesId: 'POULTRY', numberSamples: 15 }],
+    ['900018', 'Castle Rise Stud', 'Castle Rise', 'Dr Grace Lindqvist', '2026-10-17', { animalSpeciesId: 'HORSES', numberSamples: 2 }],
+    ['900019', 'Castle Rise Stud', 'Castle Rise', 'Dr Grace Lindqvist', '2026-10-28', { status: 'Cancelled', animalSpeciesId: 'HORSES' }],
+    ['900020', 'Hillside Dairy Ltd', 'Hillside Farm', 'Dr Ben Okafor', '2026-11-08', { resultsAvailable: true }],
+    ['900021', 'Oakfield Estates', 'Oakfield Home Farm', 'Dr Alice Hartley', '2026-11-14', {}],
+    ['900022', 'Willow Brook Livestock', 'Willow Brook', 'Dr Dev Patel', '2026-11-27', { isDigital: false }]
+  ]
+  return rows.map(([id, clientName, clientFarm, clinician, date, overrides]) =>
+    sampleRecord({
+      submissionId: `VI-26-${id}`,
+      clientName,
+      clientFarm,
+      clinician,
+      submittedDate: `${date}T09:00:00.000Z`,
+      changedStatusDate: `${date}T15:00:00.000Z`,
+      ...overrides
+    })
+  )
+}
+
 const seedSubmissions = () => {
   const seeded = [
     sampleRecord({ submissionId: 'VI-26-900001', isDigital: false }), // In progress
     sampleRecord({ submissionId: 'VI-26-900002' }), // Submitted
     sampleRecord({ submissionId: 'VI-26-900003', status: 'Cancelled' }),
     sampleRecord({ submissionId: 'VI-26-900004', samplesOverdue: true }),
-    sampleRecord({ submissionId: 'VI-26-900005', resultsAvailable: true }) // All tests complete
+    sampleRecord({ submissionId: 'VI-26-900005', resultsAvailable: true }), // All tests complete
+    ...variedSubmissions()
   ]
   for (const record of seeded) {
     submissions.set(record.submissionId, record)

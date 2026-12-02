@@ -61,6 +61,22 @@ test.describe('Interactive accessibility states', () => {
     await checkAccessibility(page)
   })
 
+  test('Client autocomplete supports keyboard selection', async ({ page }) => {
+    const clientAutocomplete = page.getByLabel('Client')
+    const matchingClient = 'Example Farm, North Field, 1 Test Lane, Teston, Dorset, ZZ1 1ZZ, 12/345/6789'
+
+    await page.goto('/submission-01-client-details')
+    await clientAutocomplete.fill('1 Test Lane')
+    await expect(page.getByRole('option', { name: matchingClient, exact: true })).toBeVisible()
+
+    await clientAutocomplete.press('ArrowDown')
+    await expect(page.getByRole('status').filter({ hasText: '1 of 1 is highlighted' })).toBeVisible()
+    await clientAutocomplete.press('Enter')
+
+    await expect(clientAutocomplete).toHaveValue(matchingClient)
+    await expect(page.locator('[data-client-edit-button]')).toBeVisible()
+  })
+
   test('Species autocomplete suggestions have no critical or serious axe violations', async ({ page }) => {
     await page.goto('/submission-02-species')
     await page.getByLabel('Species').fill('Cattle')

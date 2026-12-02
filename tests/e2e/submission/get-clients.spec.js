@@ -20,6 +20,29 @@ test.describe('Client lookup via LIMS', () => {
     expect(limsRequests).toContainEqual({ pvsId: 'PVS001', filter: '' })
   })
 
+  test('finds an existing client by address or CPH', async ({ page }) => {
+    const exampleFarm = 'Example Farm, North Field, 1 Test Lane, Teston, Dorset, ZZ1 1ZZ, 12/345/6789'
+
+    for (const searchTerm of ['1 Test Lane', '12/345/6789']) {
+      await page.goto('/submission-01-client-details')
+      await clientAutocomplete(page).fill(searchTerm)
+
+      const matchingClient = page.getByRole('option', { name: exampleFarm, exact: true })
+      await expect(matchingClient).toBeVisible()
+      await matchingClient.click()
+      await expect(clientAutocomplete(page)).toHaveValue(exampleFarm)
+    }
+  })
+
+  test('shows an empty state and manual-entry option when no client matches', async ({ page }) => {
+    await page.goto('/submission-01-client-details')
+    await clientAutocomplete(page).fill('No matching client 999')
+
+    await expect(page.getByRole('option', { name: 'No results found' })).toBeVisible()
+    await expect(page.getByRole('option', { name: 'No results found' })).toBeDisabled()
+    await expect(page.getByRole('link', { name: /create a new client/i })).toBeVisible()
+  })
+
   test('creates a manual client, returns to client details, and continues to species', async ({ page }) => {
     await page.goto('/submission-01-client-details')
     await page.getByRole('link', { name: /create a new client/i }).click()

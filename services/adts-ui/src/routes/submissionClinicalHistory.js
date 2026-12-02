@@ -211,11 +211,7 @@ const updateClinicalHistory = (formData, values, sampleTakenDate, sick) => {
     }
   }
 
-  if (sampleTakenDate) {
-    clinicalHistory.sampleTakenDate = sampleTakenDate
-  } else {
-    delete clinicalHistory.sampleTakenDate
-  }
+  clinicalHistory.sampleTakenDate = sampleTakenDate
 
   if (values.contactedAboutSameCase === 'yes') {
     clinicalHistory.contactedAboutSameCase = 'yes'
@@ -227,16 +223,6 @@ const updateClinicalHistory = (formData, values, sampleTakenDate, sick) => {
     delete clinicalHistory.contactMethods
   }
   return clinicalHistory
-}
-
-const updateFormDataWithClinicalHistory = (formData, clinicalHistory) => {
-  const updatedFormData = { ...formData }
-  if (Object.keys(clinicalHistory).length) {
-    updatedFormData.clinicalHistory = clinicalHistory
-  } else {
-    delete updatedFormData.clinicalHistory
-  }
-  return updatedFormData
 }
 
 const saveClinicalHistory = async (
@@ -290,7 +276,7 @@ const handleClinicalHistoryPost = async (request, h, submissionFormStateKey) => 
     sampleTakenDate,
     isSick(submissionFormState)
   )
-  const updatedFormData = updateFormDataWithClinicalHistory(formData, clinicalHistory)
+  const updatedFormData = { ...formData, clinicalHistory }
   return saveClinicalHistory(
     request,
     h,

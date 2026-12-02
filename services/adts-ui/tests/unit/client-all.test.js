@@ -191,6 +191,97 @@ describe('client initialization', () => {
     expect(previousSubmissionReference.hidden).toBe(false)
   })
 
+  test('tracks clinical-sign priority and disables choices after three are selected', async () => {
+    const makeRank = () => ({
+      dataset: {},
+      setAttribute: jest.fn(),
+      hidden: false,
+      textContent: ''
+    })
+    const makeCheckbox = (value, checked, existingRank, hasLabel = true) => {
+      let rank = existingRank
+      const label = {
+        querySelector: jest.fn(() => rank),
+        prepend: jest.fn((newRank) => { rank = newRank })
+      }
+      const checkbox = {
+        value,
+        checked,
+        disabled: false,
+        closest: jest.fn(() => hasLabel
+          ? { querySelector: jest.fn(() => label) }
+          : null),
+        addEventListener: jest.fn()
+      }
+      return { checkbox, getRank: () => rank }
+    }
+
+    const first = makeCheckbox('sign-a', true, makeRank())
+    const second = makeCheckbox('sign-b', true)
+    const third = makeCheckbox('sign-c', false)
+    const noLabel = makeCheckbox('sign-d', false, null, false)
+    const checkboxes = [first, second, third, noLabel].map(({ checkbox }) => checkbox)
+    const clinicalSignOrder = { value: 'sign-b,sign-a' }
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn((selector) =>
+        selector === '#clinicalSignOrder' ? clinicalSignOrder : null
+      ),
+      querySelectorAll: jest.fn((selector) =>
+        selector === '.app-clinical-signs input[type="checkbox"]' ? checkboxes : []
+      ),
+      createElement: jest.fn(makeRank)
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(first.getRank().textContent).toBe('2 ')
+    expect(second.getRank().textContent).toBe('1 ')
+    expect(third.getRank().hidden).toBe(true)
+    expect(noLabel.checkbox.closest).toHaveBeenCalled()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a')
+
+    third.checkbox.checked = true
+    third.checkbox.addEventListener.mock.calls[0][1]()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a,sign-c')
+    expect(third.getRank().textContent).toBe('3 ')
+    expect(noLabel.checkbox.disabled).toBe(true)
+
+    first.checkbox.addEventListener.mock.calls[0][1]()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a,sign-c')
+
+    third.checkbox.checked = false
+    third.checkbox.addEventListener.mock.calls[0][1]()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a')
+    expect(third.getRank().hidden).toBe(true)
+    expect(noLabel.checkbox.disabled).toBe(false)
+  })
+
+  test('updates the written-history character counter on input', async () => {
+    const writtenHistory = {
+      value: '',
+      getAttribute: jest.fn(() => '1000'),
+      addEventListener: jest.fn()
+    }
+    const counter = { textContent: '' }
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn((selector) => {
+        if (selector === '#writtenHistory') return writtenHistory
+        if (selector === '#writtenHistory-counter') return counter
+        return null
+      }),
+      querySelectorAll: jest.fn().mockReturnValue([])
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(counter.textContent).toBe('1000 characters remaining.')
+    writtenHistory.value = 'some clinical history'
+    writtenHistory.addEventListener.mock.calls[0][1]()
+    expect(counter.textContent).toBe('979 characters remaining.')
+  })
+
   test('formats CPH input while typing and preserves deletion at separators', async () => {
     const createCphInput = () => {
       const listeners = {}
@@ -427,8 +518,13 @@ describe('client initialization', () => {
     const yesRadio = { checked: false, value: 'yes', addEventListener: jest.fn() }
     const noRadio = { checked: false, value: 'no', addEventListener: jest.fn() }
     const contactMethod = { hidden: false }
+    const previousSubmissionReference = { hidden: false }
     globalThis.document = {
-      querySelector: jest.fn((selector) => selector === '#contact-method' ? contactMethod : null),
+      querySelector: jest.fn((selector) => {
+        if (selector === '#contact-method') return contactMethod
+        if (selector === '#previous-submission-reference') return previousSubmissionReference
+        return null
+      }),
       querySelectorAll: jest.fn((selector) => selector === 'input[name="contactedAboutSameCase"]'
         ? [noRadio, yesRadio]
         : [])
@@ -437,14 +533,17 @@ describe('client initialization', () => {
     await import('../../src/client/all.js')
 
     expect(contactMethod.hidden).toBe(true)
+    expect(previousSubmissionReference.hidden).toBe(true)
     yesRadio.checked = true
     yesRadio.addEventListener.mock.calls[0][1]()
     expect(contactMethod.hidden).toBe(false)
+    expect(previousSubmissionReference.hidden).toBe(false)
 
     yesRadio.checked = false
     noRadio.checked = true
     noRadio.addEventListener.mock.calls[0][1]()
     expect(contactMethod.hidden).toBe(true)
+    expect(previousSubmissionReference.hidden).toBe(true)
   })
 
   test('enhances each county select using its own default value', async () => {

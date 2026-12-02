@@ -153,6 +153,25 @@ describe('Submission clinical history page', () => {
     expect(response.payload).toContain('Enter a number that is 0 or more')
   })
 
+  test('saves valid optional duration, animal impact and written history', async () => {
+    const response = await post({
+      clinicalSignDurationId: '0_3',
+      herdTotal: '25',
+      herdAffectedTotal: '3',
+      writtenHistory: 'Reduced appetite and egg production.'
+    })
+
+    expect(response.statusCode).toBe(302)
+    const revisit = await getSaved(response)
+    expect(revisit.request.response.source.context.submissionFormState.formData.clinicalHistory)
+      .toMatchObject({
+        clinicalSignDurationId: '0_3',
+        herdTotal: '25',
+        herdAffectedTotal: '3',
+        writtenHistory: 'Reduced appetite and egg production.'
+      })
+  })
+
   test('saves clinical signs in their selected order of importance', async () => {
     const response = await post({
       clinicalSigns: ['AB_FAEC', 'EGG_DROP'],
@@ -434,5 +453,22 @@ describe('Submission clinical history page', () => {
     expect(response.payload).toContain('We could not save your draft')
     expect(response.request.response.source.context.submissionFormState.draftId)
       .toBe('123e4567-e89b-12d3-a456-426614174000')
+  })
+
+  test('returns an error when clinical signs cannot be loaded', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    globalThis.fetch.mockImplementation(async (requestUrl) => {
+      if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=CHICKEN') {
+        return new Response('Unavailable', { status: 502 })
+      }
+      return new Response(JSON.stringify([
+        { clientId: 101, name: 'Acme Farm', addressLine1: '1 Farm Road', postcode: 'L20 6EC', cph: '12/123/1234' }
+      ]), { status: 200 })
+    })
+
+    const response = await get()
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('Clinical signs could not be loaded')
   })
 })

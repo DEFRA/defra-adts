@@ -162,16 +162,20 @@ const validate = (values, maxDate, clinicalSignOptions, sick) => {
   return { values, sampleTakenDate, errors }
 }
 
-const renderPage = async (h, submissionFormState, values, { errors = {}, saveError } = {}) => {
+const renderPage = async (request, h, submissionFormState, values, { errors = {}, saveError } = {}) => {
   const speciesId = submissionFormState.formData?.animalDetails?.speciesId
   const [clientSummaryResult, referencesResult, animalDetailsResult] = await Promise.all([
-    loadClientSummary(submissionFormState),
+    loadClientSummary(
+      submissionFormState,
+      request,
+      'Error loading client summary:'
+    ),
     safeLoad(
       () => getSubmissionReferences(submissionFormState.formData?.clientDetails),
       'Error loading previous submission references:'
     ),
     speciesId
-      ? safeLoad(() => getAnimalDetails(speciesId), 'Error loading clinical signs:')
+      ? safeLoad(() => getAnimalDetails(speciesId, request), 'Error loading clinical signs:')
       : Promise.resolve({ data: undefined })
   ])
   const references = referencesResult.data || []
@@ -228,7 +232,7 @@ const submissionClinicalHistory = (server, submissionFormStateKey) => {
       path: `/${pageName}`,
       handler: (request, h) => {
         const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
-        return renderPage(h, submissionFormState, savedValues(submissionFormState))
+        return renderPage(request, h, submissionFormState, savedValues(submissionFormState))
       }
     },
     {
@@ -239,13 +243,13 @@ const submissionClinicalHistory = (server, submissionFormStateKey) => {
         const values = submittedValues(request.payload || {})
         const speciesId = submissionFormState.formData?.animalDetails?.speciesId
         const animalDetailsResult = speciesId
-          ? await safeLoad(() => getAnimalDetails(speciesId), 'Error loading clinical signs:')
+          ? await safeLoad(() => getAnimalDetails(speciesId, request), 'Error loading clinical signs:')
           : { data: undefined }
         const clinicalSignOptions = animalDetailsResult.data?.clinicalSigns || []
         const { sampleTakenDate, errors } = validate(values, today(), clinicalSignOptions, isSick(submissionFormState))
 
         if (Object.keys(errors).length) {
-          return renderPage(h, submissionFormState, values, { errors })
+          return renderPage(request, h, submissionFormState, values, { errors })
         }
 
         const formData = submissionFormState.formData || {}
@@ -294,6 +298,7 @@ const submissionClinicalHistory = (server, submissionFormStateKey) => {
         )
         if (!saved) {
           return renderPage(
+            request,
             h,
             { ...submissionFormState, formData: updatedFormData },
             values,

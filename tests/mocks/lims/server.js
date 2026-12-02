@@ -113,12 +113,6 @@ const seedSubmissions = () => {
   for (const record of seeded) {
     submissions.set(record.submissionId, record)
   }
-
-  drafts.set('900', sampleRecord({
-    draftSubmissionId: '900',
-    status: 'Draft',
-    submittedDate: null
-  }))
 }
 
 const resetState = () => {

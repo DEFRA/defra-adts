@@ -8,9 +8,17 @@ export const getBackendHeaders = (request) => {
   return session.token ? { Authorization: `Bearer ${session.token}` } : {}
 }
 
-export const fetchFromBackend = (url, request, additionalHeaders = {}) => {
-  const headers = { ...getBackendHeaders(request), ...additionalHeaders }
-  return Object.keys(headers).length
-    ? fetch(url, { headers })
+export const fetchFromBackend = (url, request, additionalHeaders = {}, options = {}) => {
+  const headers = {
+    ...options.headers,
+    ...getBackendHeaders(request),
+    ...additionalHeaders
+  }
+  const fetchOptions = { ...options }
+  if (Object.keys(headers).length) {
+    fetchOptions.headers = headers
+  }
+  return Object.keys(fetchOptions).length
+    ? fetch(url, fetchOptions)
     : fetch(url)
 }

@@ -1,22 +1,27 @@
 import { fetchFromBackend } from './auth.js'
 
-export const createUpdateDraft = async ({
+export const createUpdateDraft = async (request, {
   draftId,
   revision,
   lastSavedPage,
   formData
 }) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const response = await fetch(`${backendBaseUrl}/drafts`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...(draftId && { draftId }),
-      ...(revision && { revision }),
-      lastSavedPage,
-      formData
-    })
-  })
+  const response = await fetchFromBackend(
+    `${backendBaseUrl}/drafts`,
+    request,
+    {},
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(draftId && { draftId }),
+        ...(revision && { revision }),
+        lastSavedPage,
+        formData
+      })
+    }
+  )
 
   if (!response.ok) {
     throw new Error(`Saving draft failed with status ${response.status}`)
@@ -48,4 +53,23 @@ export const getDraft = async (draftId, request) => {
   }
 
   return response.json()
+}
+
+export const deleteDraft = async (draftId, request) => {
+  const backendBaseUrl = process.env.BACKEND_SERVICE_URL
+  const headers = request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
+    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
+    : {}
+  const response = await fetchFromBackend(
+    `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
+    request,
+    headers,
+    { method: 'DELETE' }
+  )
+
+  if (!response.ok) {
+    const error = new Error(`Draft cancellation failed with status ${response.status}`)
+    error.statusCode = response.status
+    throw error
+  }
 }

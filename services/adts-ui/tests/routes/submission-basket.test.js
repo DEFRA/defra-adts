@@ -39,19 +39,41 @@ describe('Submission basket page', () => {
       path: '/test-seed-basket',
       handler: (request, h) => {
         let items = selectedItems
+        let basket = { items }
         if (request.query.empty === 'true') {
           items = []
+          basket = { items }
         } else if (request.query.type === 'single') {
           items = [{
             ...selectedItems[0],
             sampleTypes: [{ sampleId: 'FAECES', sampleName: 'Faeces' }]
           }]
+          basket = { items }
         } else if (request.query.type === 'saved') {
           items = [{ ...selectedItems[0], sampleType: 'CAECAL' }, selectedItems[1]]
+          basket = { items }
         } else if (request.query.type === 'none') {
           items = [{ ...selectedItems[0], sampleTypes: undefined, sampleType: 'STALE' }]
+          basket = { items }
+        } else if (request.query.type === 'sample-types-not-array') {
+          basket = { items: [{ ...selectedItems[0], sampleTypes: 'invalid' }] }
+        } else if (request.query.type === 'sample-type-incomplete') {
+          basket = { items: [{ ...selectedItems[0], sampleTypes: [{ sampleId: '', sampleName: '' }] }] }
+        } else if (request.query.type === 'invalid-item') {
+          basket = { items: [null] }
+        } else if (request.query.type === 'missing-item-details') {
+          basket = { items: [{ ...selectedItems[0], productId: '', name: '' }] }
+        } else if (request.query.type === 'invalid-price') {
+          basket = { items: [{ ...selectedItems[0], price: '37.20' }] }
+        } else if (request.query.type === 'invalid-basket') {
+          basket = null
+        } else if (request.query.type === 'invalid-items') {
+          basket = { items: 'invalid' }
         }
-        request.yar.set('submissionFormState', basketState(items))
+        request.yar.set('submissionFormState', {
+          ...basketState(items),
+          formData: { ...basketState(items).formData, basket }
+        })
         return h.response('Basket seeded')
       }
     })
@@ -202,6 +224,78 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('Product TC0331 is in basket but no sample type is selected')
     expect(response.payload).toMatch(/<option value="" selected>Select a sample type<\/option>/)
     expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    'sample-types-not-array',
+    'sample-type-incomplete',
+    'invalid-item',
+    'missing-item-details',
+    'invalid-price',
+    'invalid-basket',
+    'invalid-items'
+  ])('rejects invalid basket data: %s', async (type) => {
+    const cookie = await seed(`type=${type}`)
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('The selected tests could not be loaded')
+  })
+
+  test('does not process actions when the saved basket is invalid', async () => {
+    const cookie = await seed('type=invalid-basket')
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'continue' }
+    })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('The selected tests could not be loaded')
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  test('shows an error when the requested basket item cannot be removed', async () => {
+    const cookie = await seed()
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { removeProductId: 'UNKNOWN' }
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('Select a test that is in your basket to remove it.')
+  })
+
+  test('shows an error when the basket action is not supported', async () => {
+    const cookie = await seed()
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'invalid' }
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('Choose an action to update your basket.')
+  })
+
+  test('does not redirect when saving the basket fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    globalThis.fetch.mockImplementation(async () => new Response('Unavailable', { status: 502 }))
+    const cookie = await seed()
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'remove', productId: 'TC0452' }
+    })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.headers.location).toBeUndefined()
+    expect(response.payload).toContain('We could not save your draft')
   })
 
   test('AC1: auto-selects a single sample type and omits the selector', async () => {

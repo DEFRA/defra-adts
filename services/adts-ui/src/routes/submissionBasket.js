@@ -37,7 +37,7 @@ const normalizeSampleTypes = (item) => {
   })
 }
 
-const buildBasketItem = (item, index) => {
+const getBasketItemDetails = (item) => {
   if (!item || typeof item !== 'object' || Array.isArray(item)) {
     return undefined
   }
@@ -45,31 +45,39 @@ const buildBasketItem = (item, index) => {
   const productId = item.productId === undefined ? '' : String(item.productId)
   const name = text(item.name)
   const code = text(item.testCode) || productId
-  const sampleTypes = normalizeSampleTypes(item)
 
-  if (!productId || !name || !code) {
+  if (!productId || !name || !code || !isValidPrice(item.price)) {
     return undefined
   }
-  if (!isValidPrice(item.price) || !sampleTypes) {
+
+  return { productId, name, code }
+}
+
+const buildBasketItem = (item, index) => {
+  const details = getBasketItemDetails(item)
+  if (!details) {
+    return undefined
+  }
+
+  const sampleTypes = normalizeSampleTypes(item)
+  if (!sampleTypes) {
     return undefined
   }
   if (sampleTypes.some((sampleType) => !sampleType)) {
     return undefined
   }
 
-  const selectedSampleType = sampleTypes.length === 1
+  const selectedType = sampleTypes.length === 1
     ? sampleTypes[0].value
     : text(item.sampleType)
   const pricePence = Math.round(item.price * 100)
 
   return {
-    productId,
-    name,
-    code,
+    ...details,
     index,
     sampleTypes,
-    selectedSampleType,
-    selectedSampleTypeName: sampleTypes.find(({ value }) => value === selectedSampleType)?.label,
+    selectedSampleType: selectedType,
+    selectedSampleTypeName: sampleTypes.find(({ value }) => value === selectedType)?.label,
     price: formatPrice(pricePence),
     pricePence
   }
@@ -104,7 +112,7 @@ const buildBasket = (basket) => {
   }
 }
 
-const selectedSampleType = (payload, item) => {
+const getSelectedSampleType = (payload, item) => {
   const fieldName = `sampleType${item.index}`
   if (Object.hasOwn(payload, fieldName)) {
     return text(payload[fieldName])
@@ -125,7 +133,7 @@ const renderPage = async (h, submissionFormState, {
   const basketResult = buildBasket(submissionFormState.formData?.basket)
   if (!basketResult.error) {
     basketResult.items = basketResult.items.map((item) => {
-      const selectedType = selectedSampleType(submittedSampleTypes, item)
+      const selectedType = getSelectedSampleType(submittedSampleTypes, item)
       return {
         ...item,
         selectedSampleType: selectedType,
@@ -198,7 +206,7 @@ const removeBasketItem = async (request, h, submissionFormStateKey, submissionFo
 const buildUpdatedItems = (basketItems, formItems, payload) => {
   const errors = []
   const items = basketItems.map((item) => {
-    const sampleType = selectedSampleType(payload, item)
+    const sampleType = getSelectedSampleType(payload, item)
     const isRequired = item.sampleTypes.length > 1
     const isValid = item.sampleTypes.some(({ value }) => value === sampleType)
 

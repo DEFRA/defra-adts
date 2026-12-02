@@ -536,4 +536,132 @@ describe('getAnimalDetails', () => {
     expect(docClient.pages.get('REF#SEX_GROUP')).toBe(1)
     expect(docClient.pages.get('REF#AGE_CATEGORY')).toBe(1)
   })
+
+  test('uses fallback labels and filters options by species applicability', async () => {
+    const docClient = createDocClient({
+      HORSE: {
+        Items: [referenceItem({
+          type: 'SPECIES',
+          code: 'HORSE',
+          description: 'Horse',
+          order: '0001',
+          index: 0,
+          isAvian: false,
+          isMammal: true,
+          isRuminant: false
+        })]
+      },
+      'REF#AGE_CATEGORY': {
+        Items: [
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'NAMED',
+            description: null,
+            name: 'Named option',
+            order: '0001',
+            index: 1
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'OTHER_SPECIES',
+            description: 'Other species excluded',
+            order: '0002',
+            index: 2,
+            excludeSpeciesLimsCodes: ['CATTLE']
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'EXCLUDED_SPECIES',
+            description: 'Horse excluded',
+            order: '0003',
+            index: 3,
+            excludeSpeciesLimsCodes: ['HORSE']
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'AVIAN',
+            description: 'Avian only',
+            order: '0004',
+            index: 4,
+            isAvian: true
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'MAMMAL',
+            description: 'Mammal',
+            order: '0005',
+            index: 5,
+            isAvian: false
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'EXCLUDE_AVIAN',
+            description: 'Excluded for avian',
+            order: '0006',
+            index: 6,
+            excludeAvian: true
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'AVIAN_ONLY_FLAG',
+            description: 'Avian species only',
+            order: '0007',
+            index: 7,
+            forAvianSpecies: true
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'MAMMAL_ONLY_FLAG',
+            description: 'Non-avian species only',
+            order: '0008',
+            index: 8,
+            forAvianSpecies: false
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'NO_LABEL',
+            description: null,
+            order: '0009',
+            index: 9
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'NON_STRING_LABEL',
+            description: null,
+            name: 10,
+            order: '0010',
+            index: 10
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: undefined,
+            description: 'Missing code',
+            order: '0011',
+            index: 11
+          })
+        ]
+      },
+      'REF#ORGANIC_ENVIRONMENT': {
+        Items: [referenceItem({
+          type: 'ORGANIC_ENVIRONMENT',
+          code: 'ORGANIC',
+          description: 'Organic',
+          order: '0001',
+          index: 1,
+          forAvianSpecies: false
+        })]
+      }
+    })
+
+    const details = await getAnimalDetails(docClient, 'HORSE')
+
+    expect(details.ageCategories).toEqual([
+      { value: 'NAMED', label: 'Named option' },
+      { value: 'OTHER_SPECIES', label: 'Other species excluded' },
+      { value: 'MAMMAL', label: 'Mammal' },
+      { value: 'EXCLUDE_AVIAN', label: 'Excluded for avian' },
+      { value: 'MAMMAL_ONLY_FLAG', label: 'Non-avian species only' }
+    ])
+    expect(details.organicAccreditationApplicable).toBe(true)
+  })
 })

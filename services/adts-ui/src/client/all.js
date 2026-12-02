@@ -44,9 +44,11 @@ if (clinicalSignCheckboxes.length && clinicalSignOrder) {
 
   clinicalSignCheckboxes.forEach((checkbox) => {
     checkbox.addEventListener('change', () => {
-      if (checkbox.checked && !selectedOrder.includes(checkbox.value)) {
-        selectedOrder.push(checkbox.value)
-      } else if (!checkbox.checked) {
+      if (checkbox.checked) {
+        if (!selectedOrder.includes(checkbox.value)) {
+          selectedOrder.push(checkbox.value)
+        }
+      } else {
         selectedOrder = selectedOrder.filter((value) => value !== checkbox.value)
       }
       syncClinicalSignLimit()

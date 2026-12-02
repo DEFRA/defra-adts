@@ -19,6 +19,8 @@ const CONTACTED_ERROR = 'Select whether you have contacted us about the same cas
 const CONTACT_METHOD_ERROR = 'Select how you got in touch'
 const MAX_CLINICAL_SIGNS = 3
 const NUMBER_ERROR = 'Enter a number that is 0 or more'
+const asArray = (value) => Array.isArray(value) ? value : [value]
+const asArrayOrEmpty = (value) => Array.isArray(value) ? value : []
 
 const DURATION_OPTIONS = [
   { value: '0_3', text: '0 - 3 days' },
@@ -39,23 +41,37 @@ const isSick = (submissionFormState) => submissionFormState.formData?.submission
 const today = () => new Date().toISOString().slice(0, 10)
 
 const savedValues = (submissionFormState) => {
-  const clinicalHistory = submissionFormState.formData?.clinicalHistory || {}
-  const [year = '', month = '', day = ''] = (clinicalHistory.sampleTakenDate || '').split('-')
+  const clinicalHistory = submissionFormState.formData?.clinicalHistory ?? {}
+  const {
+    sampleTakenDate = '',
+    contactedAboutSameCase = '',
+    previousSubmissionReference = '',
+    contactMethods,
+    clinicalSigns,
+    writtenHistory = '',
+    clinicalSignDurationId = '',
+    herdTotal = '',
+    herdBreedingTotal = '',
+    herdAffectedTotal = '',
+    herdAffectedIncDead = '',
+    herdDeadTotal = ''
+  } = clinicalHistory
+  const [year = '', month = '', day = ''] = sampleTakenDate.split('-')
   return {
     day,
     month,
     year,
-    contactedAboutSameCase: clinicalHistory.contactedAboutSameCase || '',
-    previousSubmissionReference: clinicalHistory.previousSubmissionReference || '',
-    contactMethods: clinicalHistory.contactMethods || [],
-    clinicalSigns: clinicalHistory.clinicalSigns || [],
-    writtenHistory: clinicalHistory.writtenHistory || '',
-    clinicalSignDurationId: clinicalHistory.clinicalSignDurationId || '',
-    herdTotal: clinicalHistory.herdTotal || '',
-    herdBreedingTotal: clinicalHistory.herdBreedingTotal || '',
-    herdAffectedTotal: clinicalHistory.herdAffectedTotal || '',
-    herdAffectedIncDead: clinicalHistory.herdAffectedIncDead || '',
-    herdDeadTotal: clinicalHistory.herdDeadTotal || ''
+    contactedAboutSameCase,
+    previousSubmissionReference,
+    contactMethods: asArrayOrEmpty(contactMethods),
+    clinicalSigns: asArrayOrEmpty(clinicalSigns),
+    writtenHistory,
+    clinicalSignDurationId,
+    herdTotal,
+    herdBreedingTotal,
+    herdAffectedTotal,
+    herdAffectedIncDead,
+    herdDeadTotal
   }
 }
 
@@ -77,89 +93,212 @@ const submissionReferenceItems = (references, selectedReference) => {
   ]
 }
 
-const submittedValues = (payload) => {
-  const selectedSigns = (Array.isArray(payload.clinicalSigns)
-    ? payload.clinicalSigns
-    : [payload.clinicalSigns])
+const selectedClinicalSigns = (payload) => {
+  const selectedSigns = asArray(payload.clinicalSigns)
     .filter((sign) => typeof sign === 'string' && sign)
   const priorityOrder = text(payload.clinicalSignOrder).split(',').filter(Boolean)
 
-  return {
-    day: text(payload['sampleTakenDate-day']),
-    month: text(payload['sampleTakenDate-month']),
-    year: text(payload['sampleTakenDate-year']),
-    contactedAboutSameCase: ['yes', 'no'].includes(payload.contactedAboutSameCase)
-      ? payload.contactedAboutSameCase
-      : '',
-    previousSubmissionReference: text(payload.previousSubmissionReference),
-    contactMethods: (Array.isArray(payload.contactMethods)
-      ? payload.contactMethods
-      : [payload.contactMethods])
-      .filter((method) => contactMethodOptions.includes(method)),
-    clinicalSigns: priorityOrder.length
-      ? [
-          ...priorityOrder.filter((sign) => selectedSigns.includes(sign)),
-          ...selectedSigns.filter((sign) => !priorityOrder.includes(sign))
-        ]
-      : selectedSigns,
-    writtenHistory: typeof payload.writtenHistory === 'string' ? payload.writtenHistory : '',
-    clinicalSignDurationId: text(payload.clinicalSignDurationId),
-    herdTotal: text(payload.herdTotal),
-    herdBreedingTotal: text(payload.herdBreedingTotal),
-    herdAffectedTotal: text(payload.herdAffectedTotal),
-    herdAffectedIncDead: text(payload.herdAffectedIncDead),
-    herdDeadTotal: text(payload.herdDeadTotal)
+  if (!priorityOrder.length) {
+    return selectedSigns
+  }
+
+  return [
+    ...priorityOrder.filter((sign) => selectedSigns.includes(sign)),
+    ...selectedSigns.filter((sign) => !priorityOrder.includes(sign))
+  ]
+}
+
+const submittedContactMethods = (payload) => asArray(payload.contactMethods)
+  .filter((method) => contactMethodOptions.includes(method))
+
+const submittedValues = (payload) => ({
+  day: text(payload['sampleTakenDate-day']),
+  month: text(payload['sampleTakenDate-month']),
+  year: text(payload['sampleTakenDate-year']),
+  contactedAboutSameCase: ['yes', 'no'].includes(payload.contactedAboutSameCase)
+    ? payload.contactedAboutSameCase
+    : '',
+  previousSubmissionReference: text(payload.previousSubmissionReference),
+  contactMethods: submittedContactMethods(payload),
+  clinicalSigns: selectedClinicalSigns(payload),
+  writtenHistory: typeof payload.writtenHistory === 'string' ? payload.writtenHistory : '',
+  clinicalSignDurationId: text(payload.clinicalSignDurationId),
+  herdTotal: text(payload.herdTotal),
+  herdBreedingTotal: text(payload.herdBreedingTotal),
+  herdAffectedTotal: text(payload.herdAffectedTotal),
+  herdAffectedIncDead: text(payload.herdAffectedIncDead),
+  herdDeadTotal: text(payload.herdDeadTotal)
+})
+
+const getSampleTakenDate = (values, maxDate, errors) => {
+  const { day, month, year } = values
+  if (!day && !month && !year) {
+    errors.sampleTakenDate = REQUIRED_DATE_ERROR
+    return ''
+  }
+
+  const dateString = `${year}-${month}-${day}`
+  if (!day || !month || !year || !isValidDate(dateString, 'YYYY-M-D')) {
+    errors.sampleTakenDate = DATE_ERROR
+    return ''
+  }
+
+  const sampleTakenDate = format(parse(dateString, 'YYYY-M-D'), 'YYYY-MM-DD')
+  if (sampleTakenDate > maxDate) {
+    errors.sampleTakenDate = FUTURE_DATE_ERROR
+  }
+  return sampleTakenDate
+}
+
+const validateContactDetails = (values, errors) => {
+  if (!values.contactedAboutSameCase) {
+    errors.contactedAboutSameCase = CONTACTED_ERROR
+  }
+  if (values.contactedAboutSameCase === 'yes' && !values.contactMethods.length) {
+    errors.contactMethods = CONTACT_METHOD_ERROR
+  }
+}
+
+const validateClinicalSigns = (values, knownSigns, errors) => {
+  const hasInvalidSigns = values.clinicalSigns.length < 1 ||
+    values.clinicalSigns.length > MAX_CLINICAL_SIGNS ||
+    values.clinicalSigns.length !== new Set(values.clinicalSigns).size ||
+    values.clinicalSigns.some((sign) => !knownSigns.has(sign))
+
+  if (hasInvalidSigns) {
+    errors.clinicalSigns = 'Select between 1 and 3 clinical signs'
+  }
+}
+
+const validateSickFields = (values, errors) => {
+  const hasInvalidDuration = values.clinicalSignDurationId &&
+    !DURATION_OPTIONS.some(({ value }) => value === values.clinicalSignDurationId)
+  if (hasInvalidDuration) {
+    errors.clinicalSignDurationId = DURATION_ERROR
+  }
+  for (const field of IMPACT_FIELDS) {
+    if (values[field] && !/^\d+$/.test(values[field])) {
+      errors[field] = NUMBER_ERROR
+    }
   }
 }
 
 const validate = (values, maxDate, clinicalSignOptions, sick) => {
-  const { day, month, year } = values
   const errors = {}
   const knownSigns = new Set(clinicalSignOptions.map(({ value }) => value))
-  let sampleTakenDate = ''
-
-  if (!day && !month && !year) {
-    errors.sampleTakenDate = REQUIRED_DATE_ERROR
-  } else {
-    const dateString = `${year}-${month}-${day}`
-    if (!day || !month || !year || !isValidDate(dateString, 'YYYY-M-D')) {
-      errors.sampleTakenDate = DATE_ERROR
-    } else {
-      sampleTakenDate = format(parse(dateString, 'YYYY-M-D'), 'YYYY-MM-DD')
-      if (sampleTakenDate > maxDate) {
-        errors.sampleTakenDate = FUTURE_DATE_ERROR
-      }
-    }
-  }
-
-  if (!values.contactedAboutSameCase) {
-    errors.contactedAboutSameCase = CONTACTED_ERROR
-  } else if (values.contactedAboutSameCase === 'yes' && !values.contactMethods.length) {
-    errors.contactMethods = CONTACT_METHOD_ERROR
-  }
-
-  if (
-    values.clinicalSigns.length < 1 ||
-    values.clinicalSigns.length > MAX_CLINICAL_SIGNS ||
-    values.clinicalSigns.length !== new Set(values.clinicalSigns).size ||
-    values.clinicalSigns.some((sign) => !knownSigns.has(sign))
-  ) {
-    errors.clinicalSigns = 'Select between 1 and 3 clinical signs'
-  }
-
+  const sampleTakenDate = getSampleTakenDate(values, maxDate, errors)
+  validateContactDetails(values, errors)
+  validateClinicalSigns(values, knownSigns, errors)
   if (sick) {
-    if (values.clinicalSignDurationId &&
-      !DURATION_OPTIONS.some(({ value }) => value === values.clinicalSignDurationId)) {
-      errors.clinicalSignDurationId = DURATION_ERROR
-    }
-    for (const field of IMPACT_FIELDS) {
-      if (values[field] && !/^\d+$/.test(values[field])) {
-        errors[field] = NUMBER_ERROR
-      }
+    validateSickFields(values, errors)
+  }
+  return { values, sampleTakenDate, errors }
+}
+
+const loadAnimalDetails = (speciesId, request) => speciesId
+  ? safeLoad(() => getAnimalDetails(speciesId, request), 'Error loading clinical signs:')
+  : Promise.resolve({ data: null })
+
+const updateClinicalHistory = (formData, values, sampleTakenDate, sick) => {
+  const clinicalHistory = { ...formData.clinicalHistory }
+  clinicalHistory.clinicalSigns = values.clinicalSigns.slice(0, MAX_CLINICAL_SIGNS)
+
+  for (const field of ['writtenHistory', 'clinicalSignDurationId', ...IMPACT_FIELDS]) {
+    if (values[field] && (sick || field === 'writtenHistory')) {
+      clinicalHistory[field] = values[field]
+    } else {
+      delete clinicalHistory[field]
     }
   }
 
-  return { values, sampleTakenDate, errors }
+  if (sampleTakenDate) {
+    clinicalHistory.sampleTakenDate = sampleTakenDate
+  } else {
+    delete clinicalHistory.sampleTakenDate
+  }
+
+  if (values.contactedAboutSameCase === 'yes') {
+    clinicalHistory.contactedAboutSameCase = 'yes'
+    clinicalHistory.previousSubmissionReference = values.previousSubmissionReference
+    clinicalHistory.contactMethods = values.contactMethods
+  } else {
+    clinicalHistory.contactedAboutSameCase = 'no'
+    delete clinicalHistory.previousSubmissionReference
+    delete clinicalHistory.contactMethods
+  }
+  return clinicalHistory
+}
+
+const updateFormDataWithClinicalHistory = (formData, clinicalHistory) => {
+  const updatedFormData = { ...formData }
+  if (Object.keys(clinicalHistory).length) {
+    updatedFormData.clinicalHistory = clinicalHistory
+  } else {
+    delete updatedFormData.clinicalHistory
+  }
+  return updatedFormData
+}
+
+const saveClinicalHistory = async (
+  request,
+  h,
+  submissionFormStateKey,
+  submissionFormState,
+  values,
+  updatedFormData
+) => {
+  const saved = await persistSubmissionDraft(
+    request,
+    submissionFormStateKey,
+    'clinicalHistory',
+    updatedFormData
+  )
+
+  if (!saved) {
+    return renderPage(
+      request,
+      h,
+      { ...submissionFormState, formData: updatedFormData },
+      values,
+      { saveError: DRAFT_SAVE_ERROR }
+    )
+  }
+  return h.redirect(`/${nextPageName}`)
+}
+
+const handleClinicalHistoryPost = async (request, h, submissionFormStateKey) => {
+  const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
+  const values = submittedValues(request.payload || {})
+  const speciesId = submissionFormState.formData?.animalDetails?.speciesId
+  const animalDetailsResult = await loadAnimalDetails(speciesId, request)
+  const clinicalSignOptions = animalDetailsResult.data?.clinicalSigns || []
+  const { sampleTakenDate, errors } = validate(
+    values,
+    today(),
+    clinicalSignOptions,
+    isSick(submissionFormState)
+  )
+
+  if (Object.keys(errors).length) {
+    return renderPage(request, h, submissionFormState, values, { errors })
+  }
+
+  const formData = submissionFormState.formData || {}
+  const clinicalHistory = updateClinicalHistory(
+    formData,
+    values,
+    sampleTakenDate,
+    isSick(submissionFormState)
+  )
+  const updatedFormData = updateFormDataWithClinicalHistory(formData, clinicalHistory)
+  return saveClinicalHistory(
+    request,
+    h,
+    submissionFormStateKey,
+    submissionFormState,
+    values,
+    updatedFormData
+  )
 }
 
 const renderPage = async (request, h, submissionFormState, values, { errors = {}, saveError } = {}) => {
@@ -174,14 +313,12 @@ const renderPage = async (request, h, submissionFormState, values, { errors = {}
       () => getSubmissionReferences(submissionFormState.formData?.clientDetails),
       'Error loading previous submission references:'
     ),
-    speciesId
-      ? safeLoad(() => getAnimalDetails(speciesId, request), 'Error loading clinical signs:')
-      : Promise.resolve({ data: undefined })
+    loadAnimalDetails(speciesId, request)
   ])
   const references = referencesResult.data || []
   const clinicalSignOptions = animalDetailsResult.data?.clinicalSigns || []
-  const errorList = Object.entries(errors).map(([field, text]) => ({
-    text,
+  const errorList = Object.entries(errors).map(([field, message]) => ({
+    text: message,
     href: `#${{
       sampleTakenDate: 'sampleTakenDate-day',
       contactMethods: 'contactMethod'
@@ -238,76 +375,7 @@ const submissionClinicalHistory = (server, submissionFormStateKey) => {
     {
       method: 'POST',
       path: `/${pageName}`,
-      handler: async (request, h) => {
-        const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
-        const values = submittedValues(request.payload || {})
-        const speciesId = submissionFormState.formData?.animalDetails?.speciesId
-        const animalDetailsResult = speciesId
-          ? await safeLoad(() => getAnimalDetails(speciesId, request), 'Error loading clinical signs:')
-          : { data: undefined }
-        const clinicalSignOptions = animalDetailsResult.data?.clinicalSigns || []
-        const { sampleTakenDate, errors } = validate(values, today(), clinicalSignOptions, isSick(submissionFormState))
-
-        if (Object.keys(errors).length) {
-          return renderPage(request, h, submissionFormState, values, { errors })
-        }
-
-        const formData = submissionFormState.formData || {}
-        const clinicalHistory = { ...formData.clinicalHistory }
-        clinicalHistory.clinicalSigns = values.clinicalSigns.slice(0, MAX_CLINICAL_SIGNS)
-        const sick = isSick(submissionFormState)
-        for (const field of ['writtenHistory', 'clinicalSignDurationId', ...IMPACT_FIELDS]) {
-          if (values[field] && (sick || field === 'writtenHistory')) {
-            clinicalHistory[field] = values[field]
-          } else {
-            delete clinicalHistory[field]
-          }
-        }
-        if (sampleTakenDate) {
-          clinicalHistory.sampleTakenDate = sampleTakenDate
-        } else {
-          delete clinicalHistory.sampleTakenDate
-        }
-
-        if (values.contactedAboutSameCase === 'yes') {
-          clinicalHistory.contactedAboutSameCase = 'yes'
-          clinicalHistory.previousSubmissionReference = values.previousSubmissionReference
-          clinicalHistory.contactMethods = values.contactMethods
-        } else if (values.contactedAboutSameCase === 'no') {
-          clinicalHistory.contactedAboutSameCase = 'no'
-          delete clinicalHistory.previousSubmissionReference
-          delete clinicalHistory.contactMethods
-        } else {
-          delete clinicalHistory.contactedAboutSameCase
-          delete clinicalHistory.previousSubmissionReference
-          delete clinicalHistory.contactMethods
-        }
-
-        const updatedFormData = { ...formData }
-        if (Object.keys(clinicalHistory).length) {
-          updatedFormData.clinicalHistory = clinicalHistory
-        } else {
-          delete updatedFormData.clinicalHistory
-        }
-
-        const saved = await persistSubmissionDraft(
-          request,
-          submissionFormStateKey,
-          'clinicalHistory',
-          updatedFormData
-        )
-        if (!saved) {
-          return renderPage(
-            request,
-            h,
-            { ...submissionFormState, formData: updatedFormData },
-            values,
-            { saveError: DRAFT_SAVE_ERROR }
-          )
-        }
-
-        return h.redirect(`/${nextPageName}`)
-      }
+      handler: (request, h) => handleClinicalHistoryPost(request, h, submissionFormStateKey)
     }
   ])
 }

@@ -1,5 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals'
 import createServer from '../../src/app.js'
+import {
+  DraftConflictError,
+  DraftNotFoundError,
+  DraftValidationError
+} from '../../src/client/drafts.js'
 
 const existingDraft = {
   PK: 'DRAFT#123e4567-e89b-12d3-a456-426614174000',
@@ -161,6 +166,22 @@ describe('Draft save route', () => {
     expect(console.error).toHaveBeenCalledWith('Error saving draft:', 'DynamoDB unavailable')
   })
 
+  test.each([
+    [new DraftValidationError('Invalid draft'), 400],
+    [new DraftNotFoundError(), 404],
+    [new DraftConflictError(), 409]
+  ])('maps draft save errors to HTTP status %s', async (error, expectedStatus) => {
+    mockMappingThen(error)
+
+    const response = await post({
+      lastSavedPage: 'clientDetails',
+      formData: {}
+    })
+
+    expect(response.statusCode).toBe(expectedStatus)
+    expect(response.result.error).toBe(error.message)
+  })
+
   test('deletes an owned draft after confirmation', async () => {
     mockMappingThen({ Item: existingDraft }, {})
 
@@ -175,6 +196,37 @@ describe('Draft save route', () => {
         ':status': 'draft'
       }
     })
+  })
+
+  test('returns not found when the draft does not exist', async () => {
+    mockMappingThen({})
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(404)
+    expect(response.result).toEqual({ error: 'Draft not found' })
+  })
+
+  test('returns conflict when the record is no longer a draft', async () => {
+    mockMappingThen({ Item: { ...existingDraft, status: 'submitted' } })
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(409)
+    expect(response.result).toEqual({
+      error: 'Draft has changed or can no longer be updated'
+    })
+  })
+
+  test('reports an unexpected storage error when deleting a draft', async () => {
+    mockMappingThen({ Item: existingDraft }, new Error('DynamoDB unavailable'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(502)
+    expect(response.result).toEqual({ error: 'Unable to cancel draft' })
+    expect(console.error).toHaveBeenCalledWith('Error cancelling draft:', 'DynamoDB unavailable')
   })
 
   test('requires an authenticated owner and reports failures when deleting drafts', async () => {

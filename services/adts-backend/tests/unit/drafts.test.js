@@ -250,6 +250,28 @@ describe('draft persistence', () => {
     })).rejects.toBeInstanceOf(DraftConflictError)
     expect(nonDraft.send).toHaveBeenCalledTimes(1)
   })
+
+  test('converts a conditional delete race into a draft conflict', async () => {
+    const conditionalError = Object.assign(new Error('conditional check failed'), {
+      name: 'ConditionalCheckFailedException'
+    })
+    const docClient = clientReturning({ Item: existingDraft() }, conditionalError)
+
+    await expect(deleteDraft(docClient, {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBeInstanceOf(DraftConflictError)
+  })
+
+  test('propagates unexpected delete storage failures', async () => {
+    const storageError = new Error('DynamoDB unavailable')
+    const docClient = clientReturning({ Item: existingDraft() }, storageError)
+
+    await expect(deleteDraft(docClient, {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBe(storageError)
+  })
 })
 
 describe('getDraft', () => {

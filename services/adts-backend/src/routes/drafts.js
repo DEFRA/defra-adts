@@ -33,6 +33,24 @@ const getOwnerId = (request) => {
   return localOwnerId || undefined
 }
 
+const handleDraftError = (error, h, {
+  logMessage,
+  failureMessage
+}) => {
+  if (error instanceof DraftValidationError) {
+    return h.response({ error: error.message }).code(constants.HTTP_STATUS_BAD_REQUEST)
+  }
+  if (error instanceof DraftNotFoundError) {
+    return h.response({ error: error.message }).code(constants.HTTP_STATUS_NOT_FOUND)
+  }
+  if (error instanceof DraftConflictError) {
+    return h.response({ error: error.message }).code(constants.HTTP_STATUS_CONFLICT)
+  }
+
+  console.error(logMessage, error.message)
+  return h.response({ error: failureMessage }).code(constants.HTTP_STATUS_BAD_GATEWAY)
+}
+
 const registerDraftRoutes = (server, getDynamoClient) => {
   server.route([
     {
@@ -80,19 +98,10 @@ const registerDraftRoutes = (server, getDynamoClient) => {
             ? constants.HTTP_STATUS_OK
             : constants.HTTP_STATUS_CREATED)
         } catch (error) {
-          if (error instanceof DraftValidationError) {
-            return h.response({ error: error.message }).code(constants.HTTP_STATUS_BAD_REQUEST)
-          }
-          if (error instanceof DraftNotFoundError) {
-            return h.response({ error: error.message }).code(constants.HTTP_STATUS_NOT_FOUND)
-          }
-          if (error instanceof DraftConflictError) {
-            return h.response({ error: error.message }).code(constants.HTTP_STATUS_CONFLICT)
-          }
-
-          console.error('Error saving draft:', error.message)
-          return h.response({ error: 'Unable to save draft' })
-            .code(constants.HTTP_STATUS_BAD_GATEWAY)
+          return handleDraftError(error, h, {
+            logMessage: 'Error saving draft:',
+            failureMessage: 'Unable to save draft'
+          })
         }
       }
     },
@@ -116,19 +125,10 @@ const registerDraftRoutes = (server, getDynamoClient) => {
           })
           return h.response().code(constants.HTTP_STATUS_NO_CONTENT)
         } catch (error) {
-          if (error instanceof DraftValidationError) {
-            return h.response({ error: error.message }).code(constants.HTTP_STATUS_BAD_REQUEST)
-          }
-          if (error instanceof DraftNotFoundError) {
-            return h.response({ error: error.message }).code(constants.HTTP_STATUS_NOT_FOUND)
-          }
-          if (error instanceof DraftConflictError) {
-            return h.response({ error: error.message }).code(constants.HTTP_STATUS_CONFLICT)
-          }
-
-          console.error('Error cancelling draft:', error.message)
-          return h.response({ error: 'Unable to cancel draft' })
-            .code(constants.HTTP_STATUS_BAD_GATEWAY)
+          return handleDraftError(error, h, {
+            logMessage: 'Error cancelling draft:',
+            failureMessage: 'Unable to cancel draft'
+          })
         }
       }
     }

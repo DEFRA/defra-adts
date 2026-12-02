@@ -176,6 +176,26 @@ describe('getAnimalDetails', () => {
           index: 0,
           forAvianSpecies: false
         })]
+      },
+      'REF#CLINICAL_SIGN': {
+        Items: [
+          referenceItem({
+            type: 'CLINICAL_SIGN',
+            code: 'AB_FAEC',
+            description: 'Abnormal faeces',
+            order: '0001',
+            index: 22,
+            isAvian: true
+          }),
+          referenceItem({
+            type: 'CLINICAL_SIGN',
+            code: 'MALAISE',
+            description: 'Malaise',
+            order: '0002',
+            index: 2,
+            isAvian: false
+          })
+        ]
       }
     })
 
@@ -201,7 +221,7 @@ describe('getAnimalDetails', () => {
       ],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
       organicAccreditationApplicable: false,
-      clinicalSigns: []
+      clinicalSigns: [{ value: 'AB_FAEC', label: 'Abnormal faeces' }]
     })
     const speciesLookupCall = docClient.send.mock.calls.find(([command]) =>
       command.input.IndexName === 'ByCode'

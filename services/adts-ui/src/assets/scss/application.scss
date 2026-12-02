@@ -1,5 +1,29 @@
 @use "govuk-frontend/dist/govuk" as *;
 
+.app-clinical-signs {
+  .govuk-checkboxes__input:checked + .govuk-checkboxes__label::after {
+    content: none;
+  }
+
+  [data-clinical-sign-rank] {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    z-index: 2;
+    width: 40px;
+    height: 40px;
+    line-height: 40px;
+    text-align: center;
+    font-weight: bold;
+    pointer-events: none;
+  }
+
+  @media (min-width: 40.0625em) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .app-submission-filters {
 	.govuk-select,
 	.govuk-input {
@@ -27,7 +51,7 @@
 .app-button--sick {
   background-color: $govuk-brand-colour;
   color: govuk-colour("white");
-  box-shadow: 0 $govuk-border-width-form-element 0 govuk-shade($govuk-brand-colour, 60%);
+  box-shadow: 0 $govuk-border-width-form-element 0 #0b2c49;
 
   &:link,
   &:visited,
@@ -36,8 +60,27 @@
   }
 
   &:hover {
-    background-color: govuk-shade($govuk-brand-colour, 20%);
+    background-color: #175a93;
   }
+}
+
+.app-sign-out {
+  margin: 0;
+
+  button {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: $govuk-link-colour;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+}
+
+// GOV.UK Frontend 6 makes the header brand blue; keep the original black header.
+.govuk-header {
+  background-color: govuk-colour("black");
 }
 
 .app-button-stack {

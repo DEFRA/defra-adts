@@ -1,6 +1,6 @@
 {% extends "govuk/template.njk" %}
 
-{% from "govuk/components/header/macro.njk" import govukHeader %}
+{% from "macros/serviceHeader.njk" import appServiceHeader %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
@@ -8,6 +8,8 @@
 {% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
 {% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/textarea/macro.njk" import govukTextarea %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
@@ -22,7 +24,7 @@
   }) }}
 {% endset %}
 
-{% block pageTitle %}{% if clientSummaryError or submissionReferencesError or errors.sampleTakenDate or saveError %}Error: {% endif %}Clinical history – ADTS{% endblock %}
+{% block pageTitle %}{% if clientSummaryError or submissionReferencesError or clinicalSignsError or errorList.length or saveError %}Error: {% endif %}Clinical history – ADTS{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="/assets/css/application.css">
@@ -30,14 +32,7 @@
 {% endblock %}
 
 {% block header %}
-  {{ govukHeader({
-    serviceName: "Animal Disease Testing Service",
-    serviceUrl: "/",
-    navigation: [
-      { text: "My Account", href: "#" },
-      { text: "Sign out", href: "#" }
-    ]
-  }) }}
+  {{ appServiceHeader() }}
 {% endblock %}
 
 {% block content %}
@@ -76,6 +71,14 @@
     }) }}
   {% endif %}
 
+  {% if clinicalSignsError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: "Clinical signs could not be loaded. Refresh the page to try again."
+    }) }}
+  {% endif %}
+
   {% if errorList.length %}
     {{ govukErrorSummary({
       titleText: "There is a problem",
@@ -110,16 +113,20 @@
       idPrefix: "contactedAboutSameCase",
       name: "contactedAboutSameCase",
       fieldset: { legend: { text: "Have you contacted us about the same case?", classes: "govuk-fieldset__legend--m" } },
+      errorMessage: { text: errors.contactedAboutSameCase } if errors.contactedAboutSameCase,
       items: [
         { value: "no", text: "No", checked: values.contactedAboutSameCase == "no" },
         {
           value: "yes",
           text: "Yes",
-          checked: values.contactedAboutSameCase == "yes",
-          conditional: { html: contactedDetailsHtml }
+          checked: values.contactedAboutSameCase == "yes"
         }
       ]
     }) }}
+
+    <div id="previous-submission-reference" class="govuk-radios__conditional"{% if values.contactedAboutSameCase != "yes" %} hidden{% endif %}>
+      {{ contactedDetailsHtml | safe }}
+    </div>
 
     <div id="contact-method">
       <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
@@ -129,6 +136,7 @@
         name: "contactMethods",
         classes: "govuk-checkboxes--inline",
         fieldset: { legend: { text: "How did you get in touch?", classes: "govuk-fieldset__legend--m" } },
+        errorMessage: { text: errors.contactMethods } if errors.contactMethods,
         items: [
           { value: "phone", text: "By phone", checked: "phone" in values.contactMethods },
           { value: "farmVisit", text: "During an APHA farm visit", checked: "farmVisit" in values.contactMethods }
@@ -136,10 +144,89 @@
       }) }}
     </div>
 
+    {% if isSick %}
+      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+      <h2 class="govuk-heading-m">How has the disease affected the animals (optional)</h2>
+      <div class="govuk-grid-row">
+        <div class="govuk-grid-column-one-half">
+          {% for field, label in {
+            herdTotal: "Total number of animals:",
+            herdBreedingTotal: "Number of breeding animals:",
+            herdAffectedTotal: "Number in affected group:"
+          } %}
+            {{ govukInput({
+              id: field,
+              name: field,
+              inputmode: "numeric",
+              spellcheck: false,
+              classes: "govuk-input--width-10",
+              label: { text: label },
+              value: values[field],
+              errorMessage: { text: errors[field] } if errors[field]
+            }) }}
+          {% endfor %}
+        </div>
+        <div class="govuk-grid-column-one-half">
+          {% for field, label in {
+            herdAffectedIncDead: "Number affected including dead:",
+            herdDeadTotal: "Number dead:"
+          } %}
+            {{ govukInput({
+              id: field,
+              name: field,
+              inputmode: "numeric",
+              spellcheck: false,
+              classes: "govuk-input--width-10",
+              label: { text: label },
+              value: values[field],
+              errorMessage: { text: errors[field] } if errors[field]
+            }) }}
+          {% endfor %}
+        </div>
+      </div>
+
+      <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+      {{ govukRadios({
+        idPrefix: "clinicalSignDurationId",
+        name: "clinicalSignDurationId",
+        classes: "govuk-radios--inline",
+        fieldset: { legend: { text: "Duration of clinical signs (optional)", classes: "govuk-fieldset__legend--m" } },
+        items: durationItems,
+        errorMessage: { text: errors.clinicalSignDurationId } if errors.clinicalSignDurationId
+      }) }}
+    {% endif %}
+
     <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
+
+    <input type="hidden" id="clinicalSignOrder" name="clinicalSignOrder" value="{{ values.clinicalSigns | join(',') }}">
+    {{ govukCheckboxes({
+      idPrefix: "clinicalSigns",
+      name: "clinicalSigns",
+      classes: "app-clinical-signs",
+      fieldset: { legend: { text: "Select clinical signs in order of importance", classes: "govuk-fieldset__legend--m" } },
+      hint: { text: "A maximum of 3 clinical signs can be selected" },
+      items: clinicalSignOptions,
+      errorMessage: { text: errors.clinicalSigns } if errors.clinicalSigns
+    }) }}
+
+    {{ govukTextarea({
+      id: "writtenHistory",
+      name: "writtenHistory",
+      label: { text: "Written clinical history (optional)", classes: "govuk-label--m" },
+      value: values.writtenHistory,
+      rows: 6,
+      describedBy: "writtenHistory-counter",
+      attributes: { maxlength: "1000", "data-character-limit": "1000" }
+    }) }}
+    <p id="writtenHistory-counter" class="govuk-hint" aria-live="polite">1000 characters remaining.</p>
 
     {{ govukButton({ text: "Continue" }) }}
   </form>
+
+  <h2 class="govuk-heading-m">Please note</h2>
+  <p class="govuk-body-l">If you don’t enter any information for more than 2 hours, your session will time out and you'll need to start again.</p>
 {% endblock %}
 
 {% block bodyEnd %}

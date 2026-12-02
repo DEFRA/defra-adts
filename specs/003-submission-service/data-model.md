@@ -102,16 +102,16 @@ The legacy serializer emits exactly these 52 top-level keys. Nullability below f
 | 33 | `previousSubmissionId` | String; empty when none. |
 | 34 | `previousSubmissionContactByPhone` | Boolean or null. |
 | 35 | `previousSubmissionContactByAphaFarmVisit` | Boolean or null. |
-| 36 | `herdTotal` | String or null. |
-| 37 | `herdBreedingTotal` | String or null. |
-| 38 | `herdAffectedTotal` | String or null. |
-| 39 | `herdAffectedIncDead` | String or null. |
-| 40 | `herdDeadTotal` | String or null. |
-| 41 | `clinicalSign1Id` | String; empty if not selected. |
-| 42 | `clinicalSign2Id` | String; empty if not selected. |
-| 43 | `clinicalSign3Id` | String; empty if not selected. |
+| 36 | `herdTotal` | Optional non-negative integer string or null. |
+| 37 | `herdBreedingTotal` | Optional non-negative integer string or null. |
+| 38 | `herdAffectedTotal` | Optional non-negative integer string or null. |
+| 39 | `herdAffectedIncDead` | Optional non-negative integer string or null. |
+| 40 | `herdDeadTotal` | Optional non-negative integer string or null. |
+| 41 | `clinicalSign1Id` | Required clinical sign code. At least one sign must be selected. |
+| 42 | `clinicalSign2Id` | Optional clinical sign code; empty or omitted when not selected. |
+| 43 | `clinicalSign3Id` | Optional clinical sign code; empty or omitted when not selected. |
 | 44 | `clinicalSignDurationId` | String; empty if not selected. |
-| 45 | `clinicalHistory` | String or null. |
+| 45 | `clinicalHistory` | String or null; the UI limits written history to 1000 characters. |
 | 46 | `products` | Array of serialized basket products described below. |
 | 47 | `samplesWillSendToSeparateAddresses` | Boolean or null when unanswered. |
 | 48 | `canUseSurveillance` | Boolean. |

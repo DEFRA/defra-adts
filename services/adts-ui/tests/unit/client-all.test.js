@@ -156,6 +156,41 @@ describe('client initialization', () => {
     expect(enhanceSelectElement).not.toHaveBeenCalled()
   })
 
+  test('shows same-case details only when Yes is selected', async () => {
+    const listeners = new Map()
+    const radios = ['no', 'yes'].map((value) => ({
+      value,
+      checked: value === 'no',
+      addEventListener: jest.fn((type, listener) => listeners.set(value, listener))
+    }))
+    const contactMethod = { hidden: false }
+    const previousSubmissionReference = { hidden: true }
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn((selector) => {
+        if (selector === '#contact-method') return contactMethod
+        if (selector === '#previous-submission-reference') return previousSubmissionReference
+        return null
+      }),
+      querySelectorAll: jest.fn((selector) => {
+        if (selector === 'input[name="contactedAboutSameCase"]') return radios
+        return []
+      })
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(contactMethod.hidden).toBe(true)
+    expect(previousSubmissionReference.hidden).toBe(true)
+
+    radios[0].checked = false
+    radios[1].checked = true
+    listeners.get('yes')()
+
+    expect(contactMethod.hidden).toBe(false)
+    expect(previousSubmissionReference.hidden).toBe(false)
+  })
+
   test('formats CPH input while typing and preserves deletion at separators', async () => {
     const createCphInput = () => {
       const listeners = {}

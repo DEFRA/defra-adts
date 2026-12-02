@@ -324,13 +324,20 @@ if (ageCategoryRadios.length && ageDetail) {
 // Without JavaScript the contact method is always shown; it is only saved when the answer is Yes.
 const sameCaseRadios = document.querySelectorAll('input[name="contactedAboutSameCase"]')
 const contactMethod = document.querySelector('#contact-method')
+const previousSubmissionReferenceGroup = document.querySelector('#previous-submission-reference')
 
-if (sameCaseRadios.length && contactMethod) {
-  const syncContactMethod = () => {
+if (sameCaseRadios.length) {
+  const syncContactDetails = () => {
     const selected = Array.from(sameCaseRadios).find((radio) => radio.checked)
-    contactMethod.hidden = selected?.value !== 'yes'
+    const showDetails = selected?.value === 'yes'
+    if (contactMethod) {
+      contactMethod.hidden = !showDetails
+    }
+    if (previousSubmissionReferenceGroup) {
+      previousSubmissionReferenceGroup.hidden = !showDetails
+    }
   }
 
-  sameCaseRadios.forEach((radio) => radio.addEventListener('change', syncContactMethod))
-  syncContactMethod()
+  sameCaseRadios.forEach((radio) => radio.addEventListener('change', syncContactDetails))
+  syncContactDetails()
 }

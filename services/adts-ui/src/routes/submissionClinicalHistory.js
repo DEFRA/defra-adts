@@ -13,7 +13,10 @@ const pageName = 'submission-03-clinical-history'
 const nextPageName = 'submission-04-tests'
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const DATE_ERROR = 'Enter a real date for when the sample was taken'
+const REQUIRED_DATE_ERROR = 'Enter the date the sample was taken'
 const FUTURE_DATE_ERROR = 'The sample date must be today or in the past'
+const CONTACTED_ERROR = 'Select whether you have contacted us about the same case'
+const CONTACT_METHOD_ERROR = 'Select how you got in touch'
 const MAX_CLINICAL_SIGNS = 3
 const NUMBER_ERROR = 'Enter a number that is 0 or more'
 
@@ -113,6 +116,27 @@ const validate = (values, maxDate, clinicalSignOptions, sick) => {
   const { day, month, year } = values
   const errors = {}
   const knownSigns = new Set(clinicalSignOptions.map(({ value }) => value))
+  let sampleTakenDate = ''
+
+  if (!day && !month && !year) {
+    errors.sampleTakenDate = REQUIRED_DATE_ERROR
+  } else {
+    const dateString = `${year}-${month}-${day}`
+    if (!day || !month || !year || !isValidDate(dateString, 'YYYY-M-D')) {
+      errors.sampleTakenDate = DATE_ERROR
+    } else {
+      sampleTakenDate = format(parse(dateString, 'YYYY-M-D'), 'YYYY-MM-DD')
+      if (sampleTakenDate > maxDate) {
+        errors.sampleTakenDate = FUTURE_DATE_ERROR
+      }
+    }
+  }
+
+  if (!values.contactedAboutSameCase) {
+    errors.contactedAboutSameCase = CONTACTED_ERROR
+  } else if (values.contactedAboutSameCase === 'yes' && !values.contactMethods.length) {
+    errors.contactMethods = CONTACT_METHOD_ERROR
+  }
 
   if (
     values.clinicalSigns.length < 1 ||
@@ -135,22 +159,6 @@ const validate = (values, maxDate, clinicalSignOptions, sick) => {
     }
   }
 
-  if (!day && !month && !year) {
-    return { values, sampleTakenDate: '', errors }
-  }
-
-  const dateString = `${year}-${month}-${day}`
-  if (!day || !month || !year || !isValidDate(dateString, 'YYYY-M-D')) {
-    errors.sampleTakenDate = DATE_ERROR
-    return { values, sampleTakenDate: '', errors }
-  }
-
-  const sampleTakenDate = format(parse(dateString, 'YYYY-M-D'), 'YYYY-MM-DD')
-  if (sampleTakenDate > maxDate) {
-    errors.sampleTakenDate = FUTURE_DATE_ERROR
-    return { values, sampleTakenDate: '', errors }
-  }
-
   return { values, sampleTakenDate, errors }
 }
 
@@ -170,7 +178,10 @@ const renderPage = async (h, submissionFormState, values, { errors = {}, saveErr
   const clinicalSignOptions = animalDetailsResult.data?.clinicalSigns || []
   const errorList = Object.entries(errors).map(([field, text]) => ({
     text,
-    href: `#${field === 'sampleTakenDate' ? 'sampleTakenDate-day' : field}`
+    href: `#${{
+      sampleTakenDate: 'sampleTakenDate-day',
+      contactMethods: 'contactMethod'
+    }[field] || field}`
   }))
 
   const view = h.view('submission-clinical-history.njk', {

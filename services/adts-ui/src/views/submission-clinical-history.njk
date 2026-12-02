@@ -120,16 +120,20 @@
       idPrefix: "contactedAboutSameCase",
       name: "contactedAboutSameCase",
       fieldset: { legend: { text: "Have you contacted us about the same case?", classes: "govuk-fieldset__legend--m" } },
+      errorMessage: { text: errors.contactedAboutSameCase } if errors.contactedAboutSameCase,
       items: [
         { value: "no", text: "No", checked: values.contactedAboutSameCase == "no" },
         {
           value: "yes",
           text: "Yes",
-          checked: values.contactedAboutSameCase == "yes",
-          conditional: { html: contactedDetailsHtml }
+          checked: values.contactedAboutSameCase == "yes"
         }
       ]
     }) }}
+
+    <div id="previous-submission-reference" class="govuk-radios__conditional"{% if values.contactedAboutSameCase != "yes" %} hidden{% endif %}>
+      {{ contactedDetailsHtml | safe }}
+    </div>
 
     <div id="contact-method">
       <hr class="govuk-section-break govuk-section-break--l govuk-section-break--visible">
@@ -139,6 +143,7 @@
         name: "contactMethods",
         classes: "govuk-checkboxes--inline",
         fieldset: { legend: { text: "How did you get in touch?", classes: "govuk-fieldset__legend--m" } },
+        errorMessage: { text: errors.contactMethods } if errors.contactMethods,
         items: [
           { value: "phone", text: "By phone", checked: "phone" in values.contactMethods },
           { value: "farmVisit", text: "During an APHA farm visit", checked: "farmVisit" in values.contactMethods }
@@ -226,6 +231,9 @@
 
     {{ govukButton({ text: "Continue" }) }}
   </form>
+
+  <h2 class="govuk-heading-m">Please note</h2>
+  <p class="govuk-body-l">If you don’t enter any information for more than 2 hours, your session will time out and you'll need to start again.</p>
 {% endblock %}
 
 {% block bodyEnd %}

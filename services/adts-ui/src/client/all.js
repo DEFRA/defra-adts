@@ -346,6 +346,7 @@ if (sameCaseRadios.length) {
 
 const testResultsSelector = '[data-test-results]'
 const testSearchDebounceMs = 250
+const testLoadErrorClass = 'govuk-error-message'
 const testLoadErrorMessage = 'Tests could not be loaded. Try again later.'
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
@@ -359,7 +360,7 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
 
   const showSearchError = () => {
     const message = document.createElement('p')
-    message.className = 'govuk-error-message'
+    message.className = testLoadErrorClass
     message.textContent = testLoadErrorMessage
     testResults.replaceChildren(message)
     testResults.setAttribute('aria-busy', 'false')
@@ -511,7 +512,7 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
       if (currentRequest === requestNumber) {
         console.error('Error loading recommendations:', error.message)
         const message = document.createElement('p')
-        message.className = 'govuk-error-message'
+        message.className = testLoadErrorClass
         message.textContent = testLoadErrorMessage
         testResults.replaceChildren(message)
       }
@@ -527,7 +528,7 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
       if (currentRequest === requestNumber) {
         console.error('Unexpected error loading recommendations:', error.message)
         const message = document.createElement('p')
-        message.className = 'govuk-error-message'
+        message.className = testLoadErrorClass
         message.textContent = testLoadErrorMessage
         testResults.replaceChildren(message)
         testResults.setAttribute('aria-busy', 'false')

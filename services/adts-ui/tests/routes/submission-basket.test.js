@@ -46,6 +46,8 @@ describe('Submission basket page', () => {
             ...selectedItems[0],
             sampleTypes: [{ sampleId: 'FAECES', sampleName: 'Faeces' }]
           }]
+        } else if (request.query.type === 'saved') {
+          items = [{ ...selectedItems[0], sampleType: 'CAECAL' }, selectedItems[1]]
         } else if (request.query.type === 'none') {
           items = [{ ...selectedItems[0], sampleTypes: undefined, sampleType: 'STALE' }]
         }
@@ -185,6 +187,21 @@ describe('Submission basket page', () => {
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body).formData.basket.items[0].sampleType).toBe('FAECES')
+  })
+
+  test('does not reuse a saved sample type when the user clears the selection', async () => {
+    const cookie = await seed('type=saved')
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'continue', sampleType0: '' }
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('Product TC0331 is in basket but no sample type is selected')
+    expect(response.payload).toMatch(/<option value="" selected>Select a sample type<\/option>/)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
   })
 
   test('AC1: auto-selects a single sample type and omits the selector', async () => {

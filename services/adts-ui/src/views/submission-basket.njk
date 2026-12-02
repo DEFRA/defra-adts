@@ -103,7 +103,7 @@
                       <select class="govuk-select{% if item.error %} govuk-select--error{% endif %}"
                         id="sampleType-{{ item.index }}" name="sampleType{{ item.index }}"
                         {% if item.error %}aria-describedby="sampleType-{{ item.index }}-error"{% endif %}>
-                        <option value="">Select a sample type</option>
+                        <option value=""{% if not item.selectedSampleType %} selected{% endif %}>Select a sample type</option>
                         {% for sampleType in item.sampleTypes %}
                           <option value="{{ sampleType.value }}"{% if sampleType.value == item.selectedSampleType %} selected{% endif %}>{{ sampleType.label }}</option>
                         {% endfor %}

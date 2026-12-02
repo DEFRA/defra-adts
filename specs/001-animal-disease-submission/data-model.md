@@ -56,6 +56,22 @@ Open questions: the maximum number of animals per submission and the animal ID f
 |---|---|---|---|---|
 | `clinicalHistory.sampleTakenDate` | Date the sample was taken | Not specified by the ticket; blank is accepted | Use the GOV.UK date input (`govukDateInput`) with separate day, month and year fields. Blank is accepted; a partially completed date reports which parts are missing. Reject invalid or future dates server-side and store accepted values as `yyyy-mm-dd`. | SUB-09 AC1–AC3, supplied screenshot, and user decision to use the standard GOV.UK date input rather than a calendar control. Implemented. |
 
+### Step 5: Your basket
+
+**Evidence**
+
+- SUB-16 acceptance criteria AC1–AC3 and SUB-17 acceptance criteria AC1–AC3.
+- Screenshot supplied for “Your basket”: selected test name/code, item price, subtotal, VAT, total, and a remove action.
+- SUB-17 screenshots show a sample type selector for products with multiple choices and a test-specific error in the basket error summary when no choice is made.
+
+| Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
+|---|---|---|---|---|
+| `basket.items` | Tests selected | At least one item to continue | Each item has a `productId`, display `name`, optional `testCode` (falls back to `productId`), and numeric `price` in pounds. Removing an item updates the saved basket and all totals. | SUB-16 AC1–AC3. Basket display and removal implemented; population is owned by the Choose tests stage. |
+| `basket.subtotal` | Subtotal | Derived | Sum of item prices, rounded to pence. | Screenshot supplied for SUB-16. |
+| `basket.vat` | VAT | Derived | 20% of subtotal, rounded to pence; this rate follows the supplied screenshot. | Screenshot supplied for SUB-16. |
+| `basket.total` | Total | Derived | Subtotal plus VAT. | Screenshot supplied for SUB-16. |
+| `basket.items[].sampleType` | Sample type | Required only when multiple sample types are available | A single available sample type is auto-selected; no selector/value is shown or saved when the product has no sample type options. With multiple options, require a valid option before continuing and identify the product in the error summary. | SUB-17 AC1–AC3. Implemented. |
+
 ### Client details collection
 
 There is no LIMS client create/update operation. The standalone `/create-client`, `/update-client`, and `/edit-client/{clientId}` pages and corresponding home-page actions have been removed. The submission's Step 1 page supports selecting an existing client to prefill the editable form or entering details manually. Values are retained in the report data and used only for that submission; they are not treated as a client-record mutation.

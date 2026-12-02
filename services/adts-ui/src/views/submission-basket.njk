@@ -1,0 +1,154 @@
+{% extends "govuk/template.njk" %}
+
+{% from "govuk/components/header/macro.njk" import govukHeader %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/submissionProgress.njk" import submissionProgress %}
+{% from "macros/clientSummary.njk" import clientSummaryBar %}
+
+{% block pageTitle %}{% if clientSummaryError or basketError or errors.length or saveError %}Error: {% endif %}Your basket – ADTS{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="/assets/css/application.css">
+{% endblock %}
+
+{% block header %}
+  {{ govukHeader({
+    serviceName: "Animal Disease Testing Service",
+    serviceUrl: "/",
+    navigation: [
+      { text: "My Account", href: "#" },
+      { text: "Sign out", href: "#" }
+    ]
+  }) }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-phase-banner app-phase-banner govuk-body-l">
+    <strong class="govuk-tag govuk-phase-banner__content__tag">BETA</strong>
+    <span class="govuk-phase-banner__text">
+      This is a new service – your <a class="govuk-link" href="#">feedback</a> will help us to improve it.
+    </span>
+  </div>
+
+  {{ govukBackLink({ text: "Back", href: "/submission-04-tests" }) }}
+  {{ submissionProgress(5) }}
+  {{ clientSummaryBar(clientSummary) }}
+
+  {% if saveError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: saveError
+    }) }}
+  {% endif %}
+
+  {% if clientSummaryError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: "Client details could not be loaded. Refresh the page to try again."
+    }) }}
+  {% endif %}
+
+  {% if basketError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: basketError
+    }) }}
+  {% endif %}
+
+  {% if errors.length %}
+    {{ govukErrorSummary({
+      titleText: "There is a problem",
+      errorList: errors
+    }) }}
+  {% endif %}
+
+  <h1 class="govuk-heading-l">5. Your basket</h1>
+  <p class="govuk-body-l">View your selected items.</p>
+
+  <form method="post" action="/submission-05-basket">
+  {% if basket.items and basket.items.length %}
+    <div class="govuk-grid-row">
+      <div class="govuk-grid-column-two-thirds">
+        <table class="govuk-table">
+          <caption class="govuk-visually-hidden">Tests selected and their prices</caption>
+          <thead class="govuk-table__head">
+            <tr class="govuk-table__row">
+              <th scope="col" class="govuk-table__header">Tests selected</th>
+              <th scope="col" class="govuk-table__header">Price</th>
+            </tr>
+          </thead>
+          <tbody class="govuk-table__body">
+            {% for item in basket.items %}
+              <tr class="govuk-table__row">
+                <td class="govuk-table__cell">
+                  <h2 class="govuk-heading-m">{{ item.name }}</h2>
+                  <p class="govuk-body">{{ item.code }}</p>
+                  {% if item.sampleTypes.length == 1 %}
+                    <input type="hidden" name="sampleType{{ item.index }}" value="{{ item.sampleTypes[0].value }}">
+                    <p class="govuk-body"><span class="govuk-label">Sample type</span>{{ item.sampleTypes[0].label }}</p>
+                  {% elif item.sampleTypes.length > 1 %}
+                    <div class="govuk-form-group{% if item.error %} govuk-form-group--error{% endif %}">
+                      <label class="govuk-label" for="sampleType-{{ item.index }}">Sample type</label>
+                      {% if item.error %}
+                        <p class="govuk-error-message" id="sampleType-{{ item.index }}-error">
+                          <span class="govuk-visually-hidden">Error:</span> {{ item.error }}
+                        </p>
+                      {% endif %}
+                      <select class="govuk-select{% if item.error %} govuk-select--error{% endif %}"
+                        id="sampleType-{{ item.index }}" name="sampleType{{ item.index }}"
+                        {% if item.error %}aria-describedby="sampleType-{{ item.index }}-error"{% endif %}>
+                        <option value=""{% if not item.selectedSampleType %} selected{% endif %}>Select a sample type</option>
+                        {% for sampleType in item.sampleTypes %}
+                          <option value="{{ sampleType.value }}"{% if sampleType.value == item.selectedSampleType %} selected{% endif %}>{{ sampleType.label }}</option>
+                        {% endfor %}
+                      </select>
+                    </div>
+                  {% endif %}
+                  <button class="govuk-link app-basket-remove" type="submit"
+                    name="removeProductId" value="{{ item.productId }}">Remove {{ item.code }} from basket</button>
+                </td>
+                <td class="govuk-table__cell">{{ item.price }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <div class="govuk-inset-text">
+          Prices are indicative only - discounts for volume testing may be applied.
+        </div>
+      </div>
+      <div class="govuk-grid-column-one-third">
+        <dl class="govuk-summary-list">
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">Subtotal ({{ basket.itemCount }} item{% if basket.itemCount != 1 %}s{% endif %})</dt>
+            <dd class="govuk-summary-list__value">{{ basket.subtotal }}</dd>
+          </div>
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">VAT</dt>
+            <dd class="govuk-summary-list__value">{{ basket.vat }}</dd>
+          </div>
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">Total</dt>
+            <dd class="govuk-summary-list__value">{{ basket.total }}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  {% else %}
+    <p class="govuk-body">Your basket is empty. Go back to Choose tests to add a test.</p>
+  {% endif %}
+
+    {{ govukButton({ text: "Continue", name: "action", value: "continue" }) }}
+  </form>
+
+  <h2 class="govuk-heading-m">Please note</h2>
+  <p class="govuk-body">If you don’t enter any information for more than 2 hours, your session will time out and you'll need to start again.</p>
+
+  {{ govukBackLink({ text: "Back", href: "/submission-04-tests" }) }}
+{% endblock %}

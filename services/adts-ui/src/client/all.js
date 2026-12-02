@@ -416,17 +416,26 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
     }
   }
 
+  const startSearch = (currentRequest) => {
+    searchTests(currentRequest).catch((error) => {
+      if (currentRequest === requestNumber) {
+        console.error('Unexpected error searching tests:', error.message)
+        showSearchError()
+      }
+    })
+  }
+
   testSearchSubmit.hidden = true
   testSearchInput.addEventListener('input', () => {
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()
-    debounceTimer = setTimeout(() => { void searchTests(currentRequest) }, testSearchDebounceMs)
+    debounceTimer = setTimeout(() => startSearch(currentRequest), testSearchDebounceMs)
   })
   testSearchForm.addEventListener('submit', (event) => {
     event.preventDefault()
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()
-    void searchTests(currentRequest)
+    startSearch(currentRequest)
   })
 }
 
@@ -512,11 +521,24 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
     }
   }
 
+  const startRecommendationSearch = (currentRequest) => {
+    searchRecommendations(currentRequest).catch((error) => {
+      if (currentRequest === requestNumber) {
+        console.error('Unexpected error loading recommendations:', error.message)
+        const message = document.createElement('p')
+        message.className = 'govuk-error-message'
+        message.textContent = 'Tests could not be loaded. Try again later.'
+        testResults.replaceChildren(message)
+        testResults.setAttribute('aria-busy', 'false')
+      }
+    })
+  }
+
   advisorSubmit.hidden = true
   const scheduleAdvisorSearch = () => {
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()
-    debounceTimer = setTimeout(() => { void searchRecommendations(currentRequest) }, testSearchDebounceMs)
+    debounceTimer = setTimeout(() => startRecommendationSearch(currentRequest), testSearchDebounceMs)
   }
   advisorCategory.addEventListener('change', scheduleAdvisorSearch)
   advisorSampleType.addEventListener('change', scheduleAdvisorSearch)
@@ -524,6 +546,6 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
     event.preventDefault()
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()
-    void searchRecommendations(currentRequest)
+    startRecommendationSearch(currentRequest)
   })
 }

@@ -144,8 +144,8 @@
 
             <div class="app-result-card__footer govuk-body govuk-!-margin-top-4">
               {% if 'Draft' in submission.statuses %}
-                <a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/continue">Continue draft {{ submission.id }}</a>
-                <a class="govuk-link govuk-!-margin-left-3" href="/drafts/{{ submission.id | urlencode }}/cancel">Cancel draft</a>
+                <p class="govuk-body govuk-!-margin-bottom-1"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/continue">Continue draft {{ submission.id }}</a></p>
+                <p class="govuk-body govuk-!-margin-bottom-0"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/cancel">Cancel draft {{ submission.id }}</a></p>
               {% else %}
                 <a class="govuk-link" href="/submissions/{{ submission.id | urlencode }}">View submission {{ submission.id }}</a>
               {% endif %}

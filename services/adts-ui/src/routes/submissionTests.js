@@ -48,7 +48,7 @@ const getSpeciesGroup = (speciesId, speciesName, details) => {
   return undefined
 }
 
-const getAdvisorContext = async (submissionFormState) => {
+const getAdvisorContext = async (submissionFormState, request) => {
   const animalDetails = submissionFormState.formData?.animalDetails || {}
   const speciesId = animalDetails.speciesId
   if (!speciesId) {
@@ -56,7 +56,7 @@ const getAdvisorContext = async (submissionFormState) => {
   }
 
   const detailsResult = await safeLoad(
-    () => getAnimalDetails(speciesId),
+    () => getAnimalDetails(speciesId, request),
     'Error loading advisor options:'
   )
   if (detailsResult.error) {
@@ -102,6 +102,7 @@ const filterBySampleType = (products, sampleType) => !sampleType
   )
 
 const renderPage = async (
+  request,
   h,
   submissionFormState,
   {
@@ -119,9 +120,9 @@ const renderPage = async (
   } = {}
 ) => {
   const [clientSummaryResult, advisorContextResult] = await Promise.all([
-    loadClientSummary(submissionFormState),
+    loadClientSummary(submissionFormState, request),
     advice === 'yes'
-      ? getAdvisorContext(submissionFormState)
+      ? getAdvisorContext(submissionFormState, request)
       : Promise.resolve({ data: undefined })
   ])
   const advisorContext = advisorContextResult.data
@@ -156,9 +157,9 @@ const renderPage = async (
   return view
 }
 
-const searchProducts = async (submissionFormState, searchTerm) => {
+const searchProducts = async (submissionFormState, searchTerm, request) => {
   const species = submissionFormState.formData?.animalDetails?.speciesId
-  return getProducts({ filter: searchTerm, species })
+  return getProducts({ filter: searchTerm, species }, request)
 }
 
 const saveBasketItem = async (
@@ -210,7 +211,7 @@ const saveBasketItem = async (
   }
 }
 
-const renderSearchResults = async (h, submissionFormState, searchTerm, advice) => {
+const renderSearchResults = async (request, h, submissionFormState, searchTerm, advice) => {
   if (advice !== 'no') {
     return h.view('submission-test-results.njk', {
       searchTerm,
@@ -229,7 +230,7 @@ const renderSearchResults = async (h, submissionFormState, searchTerm, advice) =
   }
 
   const productsResult = await safeLoad(
-    () => searchProducts(submissionFormState, searchTerm),
+    () => searchProducts(submissionFormState, searchTerm, request),
     'Error searching tests:'
   )
   const view = h.view('submission-test-results.njk', {
@@ -243,6 +244,7 @@ const renderSearchResults = async (h, submissionFormState, searchTerm, advice) =
 }
 
 const renderAdvisorResults = async (
+  request,
   h,
   submissionFormState,
   clinicalCategory,
@@ -251,6 +253,7 @@ const renderAdvisorResults = async (
   const productsResult = await loadAdvisorProducts(
     submissionFormState,
     clinicalCategory,
+    request,
     sampleType
   )
 
@@ -288,9 +291,10 @@ const renderAdvisorResults = async (
 const loadAdvisorProducts = async (
   submissionFormState,
   clinicalCategory,
+  request,
   sampleType = ''
 ) => {
-  const advisorResult = await getAdvisorContext(submissionFormState)
+  const advisorResult = await getAdvisorContext(submissionFormState, request)
   if (advisorResult.error) {
     return advisorResult
   }
@@ -306,7 +310,7 @@ const loadAdvisorProducts = async (
   }
 
   const productsResult = await safeLoad(
-    () => searchProducts(submissionFormState, category.label),
+    () => searchProducts(submissionFormState, category.label, request),
     'Error searching advisor tests:'
   )
   if (productsResult.error) {
@@ -331,6 +335,7 @@ const submissionTests = (server, submissionFormStateKey) => {
         const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
         if (request.query.advice === 'yes') {
           return renderAdvisorResults(
+            request,
             h,
             submissionFormState,
             text(request.query.clinicalCategory),
@@ -339,6 +344,7 @@ const submissionTests = (server, submissionFormStateKey) => {
         }
 
         return renderSearchResults(
+          request,
           h,
           submissionFormState,
           text(request.query.searchTerm),
@@ -355,7 +361,7 @@ const submissionTests = (server, submissionFormStateKey) => {
           submissionFormState.formData?.chooseTests?.advice,
           'no'
         )
-        return renderPage(h, submissionFormState, { advice })
+        return renderPage(request, h, submissionFormState, { advice })
       }
     },
     {
@@ -376,7 +382,7 @@ const submissionTests = (server, submissionFormStateKey) => {
         if (intent === 'continue') {
           const basket = getBasket(submissionFormState)
           if (!basket.length) {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               errors: { basket: EMPTY_BASKET_ERROR }
             })
@@ -397,7 +403,7 @@ const submissionTests = (server, submissionFormStateKey) => {
             updatedFormData
           )
           if (!saved) {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               saveError: DRAFT_SAVE_ERROR
             })
@@ -419,17 +425,18 @@ const submissionTests = (server, submissionFormStateKey) => {
             }
           }
           request.yar.set(submissionFormStateKey, updatedState)
-          return renderPage(h, updatedState, { advice })
+          return renderPage(request, h, updatedState, { advice })
         }
 
         if (advice === 'yes') {
           const productsResult = await loadAdvisorProducts(
             submissionFormState,
             clinicalCategory,
+            request,
             sampleType
           )
           if (productsResult.error) {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               clinicalCategory,
               sampleType,
@@ -437,7 +444,7 @@ const submissionTests = (server, submissionFormStateKey) => {
             })
           }
           if (productsResult.validationError) {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               clinicalCategory,
               sampleType,
@@ -445,7 +452,7 @@ const submissionTests = (server, submissionFormStateKey) => {
             })
           }
           if (productsResult.data.unavailable) {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               clinicalCategory,
               sampleType
@@ -454,7 +461,7 @@ const submissionTests = (server, submissionFormStateKey) => {
 
           const results = productsResult.data.results
           if (intent !== 'addToBasket') {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               clinicalCategory,
               sampleType,
@@ -467,7 +474,7 @@ const submissionTests = (server, submissionFormStateKey) => {
           const productId = text(payload.productId)
           const product = results.find((result) => result.productId === productId)
           if (!product) {
-            return renderPage(h, submissionFormState, {
+            return renderPage(request, h, submissionFormState, {
               advice,
               clinicalCategory,
               sampleType,
@@ -485,7 +492,7 @@ const submissionTests = (server, submissionFormStateKey) => {
             advice,
             product
           )
-          return renderPage(h, basketResult.submissionFormState, {
+          return renderPage(request, h, basketResult.submissionFormState, {
             advice,
             clinicalCategory,
             sampleType,
@@ -500,15 +507,15 @@ const submissionTests = (server, submissionFormStateKey) => {
         const errors = {}
         if (!searchTerm) {
           errors.searchTerm = 'Enter a test, disease or sample term'
-          return renderPage(h, submissionFormState, { advice, searchTerm, errors })
+          return renderPage(request, h, submissionFormState, { advice, searchTerm, errors })
         }
 
         const productsResult = await safeLoad(
-          () => searchProducts(submissionFormState, searchTerm),
+          () => searchProducts(submissionFormState, searchTerm, request),
           'Error searching tests:'
         )
         if (productsResult.error) {
-          return renderPage(h, submissionFormState, {
+          return renderPage(request, h, submissionFormState, {
             advice,
             searchTerm,
             searchError: true
@@ -517,7 +524,7 @@ const submissionTests = (server, submissionFormStateKey) => {
 
         const results = productsResult.data
         if (intent !== 'addToBasket') {
-          return renderPage(h, submissionFormState, {
+          return renderPage(request, h, submissionFormState, {
             advice,
             searchTerm,
             results,
@@ -528,7 +535,7 @@ const submissionTests = (server, submissionFormStateKey) => {
         const productId = text(payload.productId)
         const product = results.find((result) => result.productId === productId)
         if (!product) {
-          return renderPage(h, submissionFormState, {
+          return renderPage(request, h, submissionFormState, {
             advice,
             searchTerm,
             results,
@@ -544,7 +551,7 @@ const submissionTests = (server, submissionFormStateKey) => {
           advice,
           product
         )
-        return renderPage(h, basketResult.submissionFormState, {
+        return renderPage(request, h, basketResult.submissionFormState, {
           advice,
           searchTerm,
           results,

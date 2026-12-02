@@ -1,11 +1,13 @@
-export const getProducts = async ({ filter, species }) => {
+import { fetchFromBackend } from './auth.js'
+
+export const getProducts = async ({ filter, species }, request) => {
   const query = new URLSearchParams({ filter })
   if (species) {
     query.set('species', species)
   }
 
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const response = await fetch(`${backendBaseUrl}/v1/products?${query}`)
+  const response = await fetchFromBackend(`${backendBaseUrl}/v1/products?${query}`, request)
 
   if (!response.ok) {
     throw new Error(`Product search failed with status ${response.status}`)

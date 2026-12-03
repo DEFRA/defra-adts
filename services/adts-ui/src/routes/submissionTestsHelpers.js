@@ -52,14 +52,31 @@ const priceInPence = (price) => {
   return Number.isFinite(amount) ? Math.round(amount * 100) : null
 }
 
-const formatPrice = (price) => {
-  const amountInPence = priceInPence(price)
+const getProductPriceInPence = (product) => {
+  const directPrice = priceInPence(product.price)
+  if (directPrice !== null) {
+    return directPrice
+  }
+
+  if (!Array.isArray(product.constituentTests) || !product.constituentTests.length) {
+    return null
+  }
+
+  const constituentPrices = product.constituentTests.map(({ price }) => priceInPence(price))
+  if (constituentPrices.some((price) => price === null)) {
+    return null
+  }
+
+  return constituentPrices.reduce((total, price) => total + price, 0)
+}
+
+const formatPrice = (amountInPence) => {
   return amountInPence === null ? null : (amountInPence / 100).toFixed(2)
 }
 
 const formatProductPrices = (products) => products.map((product) => ({
   ...product,
-  formattedPrice: formatPrice(product.price)
+  formattedPrice: formatPrice(getProductPriceInPence(product))
 }))
 
 const getBasketSummary = (basket) => {
@@ -235,6 +252,7 @@ export const saveBasketItem = async (
     }
   }
 
+  const price = getProductPriceInPence(product)
   const updatedFormData = {
     ...submissionFormState.formData,
     chooseTests: {
@@ -244,7 +262,7 @@ export const saveBasketItem = async (
         {
           productId: product.productId,
           name: productName(product),
-          ...(product.price !== undefined && { price: product.price }),
+          ...(price !== null && { price: price / 100 }),
           quantity: getAnimalCount(submissionFormState)
         }
       ]

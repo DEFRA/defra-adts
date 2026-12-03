@@ -94,6 +94,44 @@ describe('Continue draft route', () => {
     expect(response.headers.location).toBe(resumePath)
   })
 
+  test('resumes a draft saved from the tests page', async () => {
+    const formData = {
+      clientDetails: { name: 'Acme Farm' },
+      animalDetails: { speciesId: '7', species: 'Sheep', numberOfAnimals: 1 },
+      chooseTests: {
+        advice: 'no',
+        tests: [{ productId: 'TC0101', name: 'Bacterial culture', price: 20.7, quantity: 1 }]
+      }
+    }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      draftId: 'draft-001',
+      status: 'Draft',
+      revision: 2,
+      lastSavedPage: 'chooseTests',
+      formData
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const continueResponse = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-001/continue'
+    })
+    const resumedPage = await server.inject({
+      method: 'GET',
+      url: '/submission-04-tests',
+      headers: { cookie: getCookieHeader(continueResponse) }
+    })
+
+    expect(continueResponse.statusCode).toBe(302)
+    expect(continueResponse.headers.location).toBe('/submission-04-tests')
+    expect(resumedPage.statusCode).toBe(200)
+    expect(resumedPage.request.response.source.context.submissionFormState).toEqual({
+      draftId: 'draft-001',
+      draftRevision: 2,
+      lastSavedPage: 'chooseTests',
+      formData
+    })
+  })
+
   test('continues saving a resumed draft with its current revision', async () => {
     const formData = {
       clientDetails: { name: 'Acme Farm' },

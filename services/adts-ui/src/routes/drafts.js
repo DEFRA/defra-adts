@@ -6,6 +6,7 @@ const resumePaths = {
   species: '/submission-02-species',
   animalDetails: '/submission-02-animal-details',
   clinicalHistory: '/submission-03-clinical-history',
+  chooseTests: '/submission-04-tests',
   'submission-01-client-details': '/submission-01-client-details',
   'submission-02-species': '/submission-02-species',
   'submission-02-animal-details': '/submission-02-animal-details',

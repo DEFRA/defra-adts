@@ -27,6 +27,26 @@ const otherProduct = {
   name: 'Synthetic mastitis test',
   sampleTypes: [{ sampleName: 'Milk' }]
 }
+const packageProduct = {
+  productId: 'PC0384',
+  name: 'Bovine respiratory disease serology package A',
+  constituentTests: [
+    { productId: 'TC0367', price: 7.5 },
+    { productId: 'TC0379', price: '11.30' },
+    { productId: 'TC0376', price: 11.6 },
+    { productId: 'TC0390-2', price: 4.6 }
+  ]
+}
+const pricedPackageProduct = {
+  productId: 'PC0385',
+  name: 'Bovine respiratory disease serology package B',
+  price: 76.2
+}
+const pricedTestProduct = {
+  productId: 'TC0101',
+  name: 'Primary bacterial culture and presumptive identification',
+  price: 20.7
+}
 
 describe('Submission choose tests page', () => {
   let server
@@ -50,7 +70,16 @@ describe('Submission choose tests page', () => {
       }
       if (requestUrl.startsWith('http://localhost:3200/v1/products?')) {
         const filter = new URL(requestUrl).searchParams.get('filter')
-        return new Response(JSON.stringify(filter === 'other' ? [otherProduct] : [product]), { status: 200 })
+        const results = filter === 'other'
+          ? [otherProduct]
+          : filter === 'package'
+            ? [packageProduct]
+            : filter === 'PC0385'
+              ? [pricedPackageProduct]
+              : filter === 'TC0101'
+                ? [pricedTestProduct]
+                : [product]
+        return new Response(JSON.stringify(results), { status: 200 })
       }
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
@@ -352,6 +381,63 @@ describe('Submission choose tests page', () => {
         }
       }
     })
+  })
+
+  test('uses constituent prices when a bundle has no direct price', async () => {
+    const searchResponse = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=package&advice=no`
+    })
+    const response = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'package',
+      productId: packageProduct.productId
+    }, { cookie: getCookieHeader(searchResponse) })
+
+    expect(searchResponse.payload).toContain('Single price £35.00')
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('has been added to your basket')
+    expect(response.request.response.source.context.submissionFormState.formData.chooseTests.tests)
+      .toEqual([{
+        productId: packageProduct.productId,
+        name: packageProduct.name,
+        price: 35,
+        quantity: 1
+      }])
+    expect(response.request.response.source.context.basketSummary)
+      .toEqual({ totalItems: 1, totalCost: '35.00' })
+    expect(response.payload).toContain('£35.00')
+  })
+
+  test('shows the combined total for PC0384, PC0385, and TC0101', async () => {
+    const firstSearch = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=package&advice=no`
+    })
+    const firstAdd = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'package',
+      productId: packageProduct.productId
+    }, { cookie: getCookieHeader(firstSearch) })
+    const secondAdd = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'PC0385',
+      productId: pricedPackageProduct.productId
+    }, { cookie: getCookieHeader(firstAdd) })
+    const thirdAdd = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'TC0101',
+      productId: pricedTestProduct.productId
+    }, { cookie: getCookieHeader(secondAdd) })
+
+    expect(thirdAdd.statusCode).toBe(200)
+    expect(thirdAdd.request.response.source.context.basketSummary)
+      .toEqual({ totalItems: 3, totalCost: '131.90' })
+    expect(thirdAdd.payload).toContain('£131.90')
   })
 
   test('sets each distinct test quantity to the number of animals', async () => {

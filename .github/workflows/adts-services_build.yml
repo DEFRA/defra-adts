@@ -10,6 +10,17 @@ on:
       - main
 
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: false
+        type: choice
+        options:
+          - devldncda
+          - tstldncda
+          - preldncda
+          - prdldncda
+        default: devldncda
 
 permissions:
   contents: read
@@ -315,8 +326,14 @@ jobs:
     uses: ./.github/workflows/_update_reference_data.yml
     with:
       table-name: devldncda-reference-data
+      environment-prefix: ${{ inputs.environment }}
       seed-file-prefix: adts-ref-data-
-      seed-file-directory: local/dynamodb/seed
+      seed-file-directory: >-
+        ${{
+          inputs.environment != 'prdldncda'
+          && local/dynamodb/non_prod_seed
+          || local/dynamodb/seed
+        }}
       aws-account-id: ${{ vars['AWS_ECR_ROLE_ACCOUNT_ID'] }}
       aws-region: ${{ vars['AWS_REGION'] }}
       aws-role: ${{ vars['AWS_ECR_ROLE_NAME'] }}

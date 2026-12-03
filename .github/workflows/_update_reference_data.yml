@@ -8,6 +8,11 @@ on:
         required: true
         type: string
 
+      environment-prefix:
+        description: Prefix of the environment (prefix for naming of DynamoDB tables)
+        required: true
+        type: string
+
       seed-file-prefix:
         description: Prefix of the seed files containing the data
         required: true
@@ -72,6 +77,7 @@ jobs:
           AWS_REGION: ${{inputs.aws-region}}
           AWS_ROLE: ${{inputs.aws-role}}
           TABLE_NAME: ${{inputs.table-name}}
+          ENVIRONMENT_PREFIX: ${{inputs.environment-prefix}}
           SEED_FILE_PREFIX: ${{inputs.seed-file-prefix}}
         run: |
           set -euo pipefail
@@ -93,8 +99,10 @@ jobs:
             attempt=0
             
             while true; do
+              request_file=$(mktemp)
+              cat $seed_file | sed "s/\[env_prefix\]/${ENVIRONMENT_PREFIX}/g" > $request_file
               aws dynamodb batch-write-item \
-                --request-items "file://$seed_file" \
+                --request-items "file://$request_file" \
                 --region "$AWS_REGION" 
               #  --output json > "$response_file"
           
@@ -133,7 +141,7 @@ jobs:
             done
             exit 0
 
-            #rm -f "$request_file" "$response_file"
+            rm -f "$request_file" "$response_file"
           done
           
           echo "All reference data uploaded successfully."

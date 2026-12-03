@@ -96,8 +96,8 @@ jobs:
               aws dynamodb batch-write-item \
                 --generate-cli-skeleton \
                 --request-items "file://$seed_file" \
-                --region "$AWS_REGION" \
-                --output json > "$response_file"
+                --region "$AWS_REGION" 
+              #  --output json > "$response_file"
           
               unprocessed_count=$(
                   jq --arg table "$TABLE_NAME" \
@@ -106,10 +106,10 @@ jobs:
               )
 
               if [[ "$unprocessed_count" -eq 0 ]]; then
-                  echo "Successfully uploaded: $file"
+                  echo "Successfully uploaded: $seed_file"
                   break
               fi
-
+              break
             #    ((attempt += 1))
             #
             #    if [[ "$attempt" -ge "$MAX_RETRIES" ]]; then
@@ -131,8 +131,8 @@ jobs:
             #    mv "${request_file}.new" "$request_file"
             #
             #    sleep "$delay"
-              exit 0
             done
+            exit 0
 
             #rm -f "$request_file" "$response_file"
           done

@@ -123,6 +123,6 @@ jobs:
             #done
             #
             #rm -f "$request_file" "$response_file"
-          #done
+          done
           
           echo "All reference data uploaded successfully."

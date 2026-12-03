@@ -94,7 +94,6 @@ jobs:
             
             while true; do
               aws dynamodb batch-write-item \
-                --generate-cli-skeleton \
                 --request-items "file://$seed_file" \
                 --region "$AWS_REGION" 
               #  --output json > "$response_file"

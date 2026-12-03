@@ -159,6 +159,13 @@ describe('Continue draft route', () => {
       revision: 3,
       lastSavedPage: 'animalDetails'
     })
+    const saveRequest = globalThis.fetch.mock.calls.find(([url, options]) =>
+      String(url).endsWith('/drafts') && options?.method === 'POST'
+    )
+    expect(saveRequest[1].headers).toEqual({
+      'Content-Type': 'application/json',
+      'x-local-draft-owner-id': 'user-456'
+    })
   })
 
   test('does not send a draft with an unknown saved page to the beginning of the journey', async () => {

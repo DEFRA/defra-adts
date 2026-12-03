@@ -94,7 +94,7 @@ jobs:
             
             while true; do
               aws dynamodb batch-write-item \
-                --dry-run \
+                --generate-cli-skeleton \
                 --request-items "file://$seed_file" \
                 --region "$AWS_REGION" \
                 --output json > "$response_file"
@@ -131,6 +131,7 @@ jobs:
             #    mv "${request_file}.new" "$request_file"
             #
             #    sleep "$delay"
+              exit 0
             done
 
             #rm -f "$request_file" "$response_file"

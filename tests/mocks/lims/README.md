@@ -33,14 +33,14 @@ Check mock health and a LIMS request:
 
 ```sh
 curl http://127.0.0.1:8500/health
-curl 'http://127.0.0.1:8500/LIMSRestAPi/general/getProducts?filter=mastitis'
+curl 'http://127.0.0.1:8500/LIMSRestAPi/general/getProducts?filter=respiratory&species=CATTLE'
 ```
 
 Check the service process and product route:
 
 ```sh
 curl http://127.0.0.1:9182/health
-curl 'http://127.0.0.1:9182/v1/products?filter=mastitis&species=CATTLE'
+curl 'http://127.0.0.1:9182/v1/products?filter=respiratory&species=CATTLE'
 ```
 
 The mock starts with seeded sample records covering each status: In progress (`VI-26-900001`), Submitted (`-900002`), Cancelled (`-900003`), Samples overdue (`-900004`), All tests complete (`-900005`), all for client `Example Farm`. Drafts are not seeded because the Backend stores them locally. Reset clears all drafts and submissions and re-seeds the submissions:

@@ -313,6 +313,6 @@ jobs:
     with:
       table-name: devldncda-reference-data
       seed-file-prefix: adts-ref-data-
-      aws-account-id: ${{ vars[AWS_ECR_ROLE_ACCOUNT_ID] }}
-      aws-region: ${{ vars[AWS_REGION] }}
-      aws-role: ${{ vars[AWS_ECR_ROLE_NAME] }}
+      aws-account-id: ${{ vars['AWS_ECR_ROLE_ACCOUNT_ID'] }}
+      aws-region: ${{ vars['AWS_REGION'] }}
+      aws-role: ${{ vars['AWS_ECR_ROLE_NAME'] }}

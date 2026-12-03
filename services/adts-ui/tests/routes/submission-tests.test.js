@@ -1,5 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals'
 import createServer from '../../src/app.js'
+import {
+  loadAdvisorProducts,
+  renderAdvisorResults,
+  renderPage,
+  renderSearchResults
+} from '../../src/routes/submissionTestsHelpers.js'
 
 const url = '/submission-04-tests'
 const speciesDetails = {
@@ -66,11 +72,23 @@ describe('Submission choose tests page', () => {
 
   const post = (payload, headers = {}) => server.inject({ method: 'POST', url, payload, headers })
   const getCookieHeader = (response) => response.headers['set-cookie']?.[0]?.split(';')[0] || ''
-  const selectSpecies = () => server.inject({
+  const selectSpecies = (species = 'Cattle') => server.inject({
     method: 'POST',
     url: '/submission-02-species',
-    payload: { species: 'Cattle' }
+    payload: { species }
   })
+  const setSpeciesFixture = ({ name, speciesId, details }) => {
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl === 'http://localhost:3200/GetSpecies') {
+        return new Response(JSON.stringify([{ speciesId, name }]), { status: 200 })
+      }
+      if (requestUrl === `http://localhost:3200/GetAnimalDetails?speciesId=${speciesId}`) {
+        return new Response(JSON.stringify(details), { status: 200 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+  }
   const setAnimalCount = async (count) => {
     const speciesResponse = await selectSpecies()
     return server.inject({
@@ -374,5 +392,287 @@ describe('Submission choose tests page', () => {
     expect(globalThis.fetch).not.toHaveBeenCalledWith(
       expect.stringContaining('/v1/products?')
     )
+  })
+
+  test('applies helper defaults and prevents manual results in advisor mode', async () => {
+    const request = {}
+    const view = {}
+    const h = { view: jest.fn(() => view) }
+    const state = { formData: { clientDetails: { name: 'Test client' } } }
+
+    await renderPage(request, h, state)
+    expect(h.view).toHaveBeenCalledWith(
+      'submission-tests.njk',
+      expect.objectContaining({ mode: 'manual', advice: 'no', results: [] })
+    )
+
+    h.view.mockClear()
+    await renderSearchResults(request, h, state, 'smear', 'yes')
+    expect(h.view).toHaveBeenCalledWith(
+      'submission-test-results.njk',
+      expect.objectContaining({ adviceError: true, results: [], hasSearched: false })
+    )
+
+    h.view.mockClear()
+    await renderAdvisorResults(request, h, { formData: {} }, 'ENTERIC')
+    expect(h.view).toHaveBeenCalledWith(
+      'submission-test-results.njk',
+      expect.objectContaining({ advisorUnavailable: true })
+    )
+    await expect(loadAdvisorProducts({ formData: {} }, 'ENTERIC', request))
+      .resolves.toEqual({ data: { unavailable: true } })
+  })
+
+  test.each([
+    {
+      name: 'Pig',
+      speciesId: 'PIG',
+      details: { isAvian: false, isRuminant: false, clinicalSigns: [{ value: 'RESPIRATORY', label: 'Respiratory' }] },
+      expectedCategory: '<option value="RESPIRATORY">Respiratory</option>'
+    },
+    {
+      name: 'Sheep',
+      speciesId: 'SHEEP',
+      details: { isAvian: false, isRuminant: true, clinicalSigns: [{ value: 'RESPIRATORY', label: 'Respiratory' }] },
+      expectedCategory: '<option value="RESPIRATORY">Respiratory</option>'
+    },
+    {
+      name: 'Chicken',
+      speciesId: 'BIRDS',
+      details: { isAvian: true, isRuminant: false, clinicalSigns: [] },
+      expectedCategory: '<option value="Waterfowl diseases">Waterfowl diseases</option>'
+    },
+    {
+      name: 'Other',
+      speciesId: 'OTHER',
+      details: { isAvian: false, isRuminant: false, clinicalSigns: [] },
+      expectedCategory: null
+    }
+  ])('supports advisor availability for $name', async ({
+    name,
+    speciesId,
+    details,
+    expectedCategory
+  }) => {
+    setSpeciesFixture({ name, speciesId, details })
+    const speciesResponse = await selectSpecies(name)
+    const response = await post(
+      { advice: 'yes', intent: 'selectAdvice' },
+      { cookie: getCookieHeader(speciesResponse) }
+    )
+
+    expect(response.statusCode).toBe(200)
+    if (expectedCategory) {
+      expect(response.payload).toContain(expectedCategory)
+    } else {
+      expect(response.payload).toContain('Advisor recommendations are not available')
+    }
+  })
+
+  test('handles advisor result success, validation, and backend failures', async () => {
+    const speciesResponse = await selectSpecies()
+    const cookie = { cookie: getCookieHeader(speciesResponse) }
+
+    const emptySearch = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=&advice=no`
+    })
+    expect(emptySearch.statusCode).toBe(200)
+    expect(globalThis.fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('/v1/products?')
+    )
+
+    const success = await server.inject({
+      method: 'GET',
+      url: `${url}/results?advice=yes&clinicalCategory=ENTERIC`,
+      headers: cookie
+    })
+    expect(success.statusCode).toBe(200)
+    expect(success.payload).toContain(product.name)
+
+    const invalidCategory = await server.inject({
+      method: 'GET',
+      url: `${url}/results?advice=yes&clinicalCategory=INVALID`,
+      headers: cookie
+    })
+    expect(invalidCategory.statusCode).toBe(400)
+
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl.startsWith('http://localhost:3200/v1/products?')) {
+        return new Response('{}', { status: 503 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const manualPostFailure = await post({ advice: 'no', intent: 'search', searchTerm: 'smear' })
+    const manualGetFailure = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=smear&advice=no`
+    })
+    const advisorGetFailure = await server.inject({
+      method: 'GET',
+      url: `${url}/results?advice=yes&clinicalCategory=ENTERIC`,
+      headers: cookie
+    })
+
+    expect(manualPostFailure.statusCode).toBe(502)
+    expect(manualGetFailure.statusCode).toBe(502)
+    expect(advisorGetFailure.statusCode).toBe(502)
+  })
+
+  test('normalizes advisor sample types from supported LIMS shapes', async () => {
+    const speciesResponse = await selectSpecies()
+    const adviceResponse = await post(
+      { advice: 'yes', intent: 'selectAdvice' },
+      { cookie: getCookieHeader(speciesResponse) }
+    )
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    const sampleTypeProduct = {
+      ...product,
+      productId: 'TC-SAMPLE-TYPES',
+      name: 'Sample type variants',
+      sampleTypes: [
+        'Swab',
+        { testSampleName: 'Blood' },
+        { sampleType: 'Milk' },
+        { name: 'Serum' },
+        { sampleId: 'PLASMA' },
+        { sampleName: 'Swab' }
+      ]
+    }
+    const productWithoutSampleTypes = {
+      ...otherProduct,
+      productId: 'TC-NO-SAMPLE-TYPES',
+      name: 'No sample types',
+      sampleTypes: 'not-an-array'
+    }
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl.startsWith('http://localhost:3200/v1/products?filter=Enteric')) {
+        return new Response(JSON.stringify([sampleTypeProduct, productWithoutSampleTypes]), { status: 200 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+
+    const response = await post({
+      advice: 'yes',
+      intent: 'advisorSearch',
+      clinicalCategory: 'ENTERIC',
+      sampleType: 'blood'
+    }, { cookie: getCookieHeader(adviceResponse) })
+
+    expect(response.statusCode).toBe(200)
+    for (const sampleType of ['Swab', 'Blood', 'Milk', 'Serum', 'PLASMA']) {
+      expect(response.payload).toContain(sampleType)
+    }
+    expect(response.payload).toContain(sampleTypeProduct.name)
+    expect(response.payload).not.toContain(productWithoutSampleTypes.name)
+  })
+
+  test.each([
+    {
+      product: { ...product, productId: 'TC-LABEL', name: ' ', label: 'Label fallback' },
+      expectedName: 'Label fallback'
+    },
+    {
+      product: { ...product, productId: 'TC-ID', name: ' ', label: ' ' },
+      expectedName: 'TC-ID'
+    }
+  ])('uses the available product name when adding tests', async ({ product: result, expectedName }) => {
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl.startsWith('http://localhost:3200/v1/products?filter=fallback')) {
+        return new Response(JSON.stringify([result]), { status: 200 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+
+    const response = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'fallback',
+      productId: result.productId
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain(`${expectedName} has been added to your basket.`)
+  })
+
+  test('shows an error when the requested test is no longer in search results', async () => {
+    const response = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'smear',
+      productId: 'NOT-IN-RESULTS'
+    })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('This test is no longer available. Search again to refresh the results.')
+  })
+
+  test('shows a save error when continuing cannot persist the basket', async () => {
+    const addResponse = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'smear',
+      productId: product.productId
+    })
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl === 'http://localhost:3200/drafts') {
+        return new Response('{}', { status: 503 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await post(
+      { advice: 'no', intent: 'continue' },
+      { cookie: getCookieHeader(addResponse) }
+    )
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('We could not save your draft. Try again. Your changes have not been saved.')
+  })
+
+  test('shows a save error when adding a test cannot be persisted', async () => {
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl === 'http://localhost:3200/drafts') {
+        return new Response('{}', { status: 503 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'smear',
+      productId: product.productId
+    })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('We could not save your draft. Try again. Your changes have not been saved.')
+  })
+
+  test('shows an error when advisor animal details are unavailable', async () => {
+    const speciesResponse = await selectSpecies()
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=1') {
+        return new Response('{}', { status: 503 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await post(
+      { advice: 'yes', intent: 'advisorSearch', clinicalCategory: 'ENTERIC' },
+      { cookie: getCookieHeader(speciesResponse) }
+    )
+
+    expect(response.statusCode).toBe(502)
   })
 })

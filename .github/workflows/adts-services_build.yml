@@ -325,7 +325,7 @@ jobs:
 
     uses: ./.github/workflows/_update_reference_data.yml
     with:
-      table-name: devldncda-reference-data
+      table-name: reference-data
       environment-prefix: ${{ inputs.environment || 'devldncda' }}
       seed-file-prefix: adts-ref-data-
       seed-file-directory: >-

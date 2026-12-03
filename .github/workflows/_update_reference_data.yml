@@ -76,7 +76,7 @@ jobs:
           AWS_ACCOUNT: ${{inputs.aws-account-id}}
           AWS_REGION: ${{inputs.aws-region}}
           AWS_ROLE: ${{inputs.aws-role}}
-          TABLE_NAME: ${{inputs.table-name}}
+          TABLE_NAME: ${{inputs.environment-prefix}}-${{inputs.table-name}}
           ENVIRONMENT_PREFIX: ${{inputs.environment-prefix}}
           SEED_FILE_PREFIX: ${{inputs.seed-file-prefix}}
         run: |
@@ -94,6 +94,7 @@ jobs:
             fi
             
             echo "Uploading: $seed_file"
+            echo "Table name: $TABLE_NAME"
             
             response_file=$(mktemp)
             attempt=0

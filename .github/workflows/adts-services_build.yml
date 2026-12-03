@@ -184,6 +184,7 @@ jobs:
           MATRIX=$MATRIX"]}"
           echo $MATRIX
           echo $MATRIX >> $GITHUB_OUTPUT
+          echo ${{ inputs.environment }}
 
   # Run validation for all services in the matrix
   validate_services:

@@ -14,9 +14,16 @@ const viewName = 'submission-tests.njk'
 const testResultsViewName = 'submission-test-results.njk'
 export const text = (value) => (typeof value === 'string' ? value.trim() : '')
 export const EMPTY_BASKET_ERROR = 'Please add at least one test to the basket'
+const lastManualSearchTermKey = 'submissionTestsLastManualSearchTerm'
 
 export const getAdvice = (value, savedAdvice = 'no') =>
   ['no', 'yes'].includes(value) ? value : savedAdvice
+
+export const getLastManualSearchTerm = (request) =>
+  text(request.yar.get(lastManualSearchTermKey))
+
+export const setLastManualSearchTerm = (request, searchTerm) =>
+  request.yar.set(lastManualSearchTermKey, searchTerm)
 
 const getAnimalCount = (submissionFormState) => {
   const count = submissionFormState.formData?.animalDetails?.numberOfAnimals
@@ -31,6 +38,45 @@ export const getBasket = (submissionFormState) => {
 
   const quantity = getAnimalCount(submissionFormState)
   return tests.map((item) => ({ ...item, quantity }))
+}
+
+const priceInPence = (price) => {
+  if (typeof price !== 'number' && typeof price !== 'string') {
+    return null
+  }
+  if (typeof price === 'string' && !price.trim()) {
+    return null
+  }
+
+  const amount = Number(price)
+  return Number.isFinite(amount) ? Math.round(amount * 100) : null
+}
+
+const formatPrice = (price) => {
+  const amountInPence = priceInPence(price)
+  return amountInPence === null ? null : (amountInPence / 100).toFixed(2)
+}
+
+const formatProductPrices = (products) => products.map((product) => ({
+  ...product,
+  formattedPrice: formatPrice(product.price)
+}))
+
+const getBasketSummary = (basket) => {
+  if (!basket.length) {
+    return { totalItems: 0, totalCost: '0.00' }
+  }
+
+  const prices = basket.map(({ price }) => priceInPence(price))
+  const totalCost = prices.every((price) => price !== null)
+    ? (basket.reduce((total, item, index) =>
+        total + prices[index] * item.quantity, 0) / 100).toFixed(2)
+    : null
+
+  return {
+    totalItems: basket.reduce((total, item) => total + item.quantity, 0),
+    totalCost
+  }
 }
 
 const productName = (product) => text(product.name) || text(product.label) || product.productId
@@ -129,6 +175,7 @@ export const renderPage = async (
     sampleTypeOptions = []
   } = {}
 ) => {
+  const basket = getBasket(submissionFormState)
   const [clientSummaryResult, advisorContextResult] = await Promise.all([
     loadClientSummary(submissionFormState, request),
     advice === 'yes'
@@ -142,7 +189,7 @@ export const renderPage = async (
     mode: advice === 'yes' ? 'advisor' : 'manual',
     advice,
     searchTerm,
-    results,
+    results: formatProductPrices(results),
     hasSearched,
     errors,
     searchError,
@@ -153,7 +200,8 @@ export const renderPage = async (
     sampleTypeOptions,
     advisorContext,
     advisorUnavailable: advice === 'yes' && !advisorContext?.speciesGroup,
-    basket: getBasket(submissionFormState)
+    basket,
+    basketSummary: getBasketSummary(basket)
   })
 
   if (clientSummaryResult.clientSummaryError || advisorContextResult.error || searchError || saveError) {
@@ -196,6 +244,7 @@ export const saveBasketItem = async (
         {
           productId: product.productId,
           name: productName(product),
+          ...(product.price !== undefined && { price: product.price }),
           quantity: getAnimalCount(submissionFormState)
         }
       ]
@@ -232,6 +281,7 @@ export const renderSearchResults = async (request, h, submissionFormState, searc
   }
 
   if (!searchTerm) {
+    setLastManualSearchTerm(request, '')
     return h.view(testResultsViewName, {
       searchTerm,
       results: [],
@@ -243,9 +293,12 @@ export const renderSearchResults = async (request, h, submissionFormState, searc
     () => searchProducts(submissionFormState, searchTerm, request),
     'Error searching tests:'
   )
+  if (!productsResult.error) {
+    setLastManualSearchTerm(request, searchTerm)
+  }
   const view = h.view(testResultsViewName, {
     searchTerm,
-    results: productsResult.data || [],
+    results: formatProductPrices(productsResult.data || []),
     hasSearched: !productsResult.error,
     searchError: Boolean(productsResult.error)
   })
@@ -293,7 +346,7 @@ export const renderAdvisorResults = async (
     clinicalCategory,
     sampleType,
     sampleTypeOptions: productsResult.data.sampleTypeOptions,
-    results: productsResult.data.results,
+    results: formatProductPrices(productsResult.data.results),
     hasSearched: true
   })
 }

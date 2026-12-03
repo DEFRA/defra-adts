@@ -107,7 +107,14 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('name="advice" type="radio" value="no" checked')
     expect(response.payload).toContain('name="searchTerm"')
     expect(response.payload).toContain('data-test-search-submit>Search</button>')
+    expect(response.payload).toMatch(
+      /<noscript>\s*<button class="govuk-button" type="submit">Update advice choice<\/button>\s*<\/noscript>/
+    )
     expect(response.payload).toContain('No tests in basket')
+    expect(response.payload).toMatch(/Total items<\/dt>\s*<dd[^>]*>0<\/dd>/)
+    expect(response.payload).toContain('£0.00')
+    expect(response.request.response.source.context.basketSummary)
+      .toEqual({ totalItems: 0, totalCost: '0.00' })
     expect(response.payload).toContain('<button class="govuk-button" type="submit">Continue</button>')
   })
 
@@ -119,6 +126,45 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('Please add at least one test to the basket')
     expect(response.payload.indexOf('Please add at least one test to the basket'))
       .toBeLessThan(response.payload.indexOf('Do you need advice choosing tests?'))
+  })
+
+  test('keeps the last search results when continuing with an empty basket', async () => {
+    const searchResponse = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=smear&advice=no`
+    })
+    const response = await post(
+      { advice: 'no', intent: 'continue' },
+      { cookie: getCookieHeader(searchResponse) }
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('Please add at least one test to the basket')
+    expect(response.payload).toContain('name="searchTerm" value="smear"')
+    expect(response.payload).toContain('1 test found')
+    expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('Single price £16.20')
+    expect(response.payload).toContain(`Add ${product.productId} to basket`)
+  })
+
+  test('does not restore search results after the search is cleared', async () => {
+    const searchResponse = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=smear&advice=no`
+    })
+    const clearSearchResponse = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=&advice=no`,
+      headers: { cookie: getCookieHeader(searchResponse) }
+    })
+    const response = await post(
+      { advice: 'no', intent: 'continue' },
+      { cookie: getCookieHeader(clearSearchResponse) }
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('Please add at least one test to the basket')
+    expect(response.payload).not.toContain(product.name)
   })
 
   test('continues to the basket step when at least one test has been added', async () => {
@@ -237,7 +283,12 @@ describe('Submission choose tests page', () => {
     expect(addResponse.request.response.source.context.submissionFormState.formData.chooseTests)
       .toEqual({
         advice: 'yes',
-        tests: [{ productId: product.productId, name: product.name, quantity: 1 }]
+        tests: [{
+          productId: product.productId,
+          name: product.name,
+          price: product.price,
+          quantity: 1
+        }]
       })
   })
 
@@ -274,8 +325,16 @@ describe('Submission choose tests page', () => {
     expect(response.request.response.source.context.submissionFormState.formData.chooseTests)
       .toEqual({
         advice: 'no',
-        tests: [{ productId: product.productId, name: product.name, quantity: 1 }]
+        tests: [{
+          productId: product.productId,
+          name: product.name,
+          price: product.price,
+          quantity: 1
+        }]
       })
+    expect(response.request.response.source.context.basketSummary)
+      .toEqual({ totalItems: 1, totalCost: '16.20' })
+    expect(response.payload).toContain('£16.20')
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
@@ -284,7 +343,12 @@ describe('Submission choose tests page', () => {
       formData: {
         chooseTests: {
           advice: 'no',
-          tests: [{ productId: product.productId, name: product.name, quantity: 1 }]
+          tests: [{
+            productId: product.productId,
+            name: product.name,
+            price: product.price,
+            quantity: 1
+          }]
         }
       }
     })
@@ -310,11 +374,57 @@ describe('Submission choose tests page', () => {
       .toEqual({
         advice: 'no',
         tests: [
-          { productId: product.productId, name: product.name, quantity: 3 },
+          {
+            productId: product.productId,
+            name: product.name,
+            price: product.price,
+            quantity: 3
+          },
           { productId: otherProduct.productId, name: otherProduct.name, quantity: 3 }
         ]
       })
-    expect(secondAdd.payload.match(/Quantity: 3/g)).toHaveLength(2)
+    expect(secondAdd.payload).toContain('Total items')
+    expect(secondAdd.payload).toMatch(/Total items<\/dt>\s*<dd[^>]*>6<\/dd>/)
+    expect(secondAdd.payload).toContain('Price unavailable')
+  })
+
+  test('shows total basket items and cost for each animal', async () => {
+    const animalDetailsResponse = await setAnimalCount(2)
+    const summaryProducts = [
+      { ...product, productId: 'TC-PRICE-A', name: 'Test A', price: 25.7 },
+      { ...otherProduct, productId: 'TC-PRICE-B', name: 'Test B', price: 26.8 }
+    ]
+    const fetchImplementation = globalThis.fetch.getMockImplementation()
+    globalThis.fetch.mockImplementation(async (requestUrl, options) => {
+      if (requestUrl.startsWith('http://localhost:3200/v1/products?filter=smear')) {
+        return new Response(JSON.stringify([summaryProducts[0]]), { status: 200 })
+      }
+      if (requestUrl.startsWith('http://localhost:3200/v1/products?filter=other')) {
+        return new Response(JSON.stringify([summaryProducts[1]]), { status: 200 })
+      }
+      return fetchImplementation(requestUrl, options)
+    })
+
+    const firstAdd = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'smear',
+      productId: summaryProducts[0].productId
+    }, { cookie: getCookieHeader(animalDetailsResponse) })
+    const secondAdd = await post({
+      advice: 'no',
+      intent: 'addToBasket',
+      searchTerm: 'other',
+      productId: summaryProducts[1].productId
+    }, { cookie: getCookieHeader(firstAdd) })
+
+    expect(secondAdd.statusCode).toBe(200)
+    expect(secondAdd.payload).toMatch(/Total items<\/dt>\s*<dd[^>]*>4<\/dd>/)
+    expect(secondAdd.payload).toContain('£105.00')
+    expect(secondAdd.payload).toContain('Prices are indicative only')
+    expect(secondAdd.payload).toContain('href="/submission-05-basket"')
+    expect(secondAdd.payload).toContain('class="govuk-grid-column-two-thirds"')
+    expect(secondAdd.payload).toContain('class="govuk-grid-column-one-third"')
   })
 
   test('refreshes basket quantities if the number of animals changes before continuing', async () => {
@@ -344,6 +454,7 @@ describe('Submission choose tests page', () => {
       .toEqual([{
         productId: product.productId,
         name: product.name,
+        price: product.price,
         quantity: 3
       }])
   })
@@ -363,7 +474,12 @@ describe('Submission choose tests page', () => {
     expect(duplicateAdd.request.response.source.context.submissionFormState.formData.chooseTests)
       .toEqual({
         advice: 'no',
-        tests: [{ productId: product.productId, name: product.name, quantity: 1 }]
+        tests: [{
+          productId: product.productId,
+          name: product.name,
+          price: product.price,
+          quantity: 1
+        }]
       })
     expect(globalThis.fetch.mock.calls.filter(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'

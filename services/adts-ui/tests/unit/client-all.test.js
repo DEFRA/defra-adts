@@ -29,6 +29,8 @@ const createSearchPage = ({
 } = {}) => {
   const results = createSearchResults()
   const input = { value: searchTerm, addEventListener: jest.fn() }
+  const continueSearchTermInput = { value: '' }
+  const continueForm = { addEventListener: jest.fn() }
   const submit = { hidden: false }
   const searchForm = {
     dataset: { resultsUrl: '/submission-04-tests/results' },
@@ -71,6 +73,8 @@ const createSearchPage = ({
       if (selector === '[data-advisor-form]') {
         return mode === 'advisor' ? advisorForm : null
       }
+      if (selector === '[data-continue-search-term]') return continueSearchTermInput
+      if (selector === '[data-test-continue-form]') return continueForm
       if (selector === '[data-test-results]') return results
       return null
     }),
@@ -83,6 +87,7 @@ const createSearchPage = ({
     })
   }
   globalThis.window.fetch = jest.fn().mockResolvedValue({
+    ok: true,
     text: jest.fn().mockResolvedValue('<div data-test-results></div>')
   })
 
@@ -90,6 +95,8 @@ const createSearchPage = ({
     results,
     updatedResults,
     input,
+    continueSearchTermInput,
+    continueForm,
     searchForm,
     submit,
     advisorCategory,
@@ -675,6 +682,27 @@ describe('client initialization', () => {
     })
   })
 
+  test('submits the advice selection when its radio choice changes', async () => {
+    const adviceRadios = [
+      { addEventListener: jest.fn() },
+      { addEventListener: jest.fn() }
+    ]
+    const adviceForm = {
+      querySelectorAll: jest.fn(() => adviceRadios),
+      requestSubmit: jest.fn()
+    }
+    globalThis.document = {
+      querySelector: jest.fn((selector) => selector === '#advice-form' ? adviceForm : null),
+      querySelectorAll: jest.fn().mockReturnValue([])
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(adviceForm.querySelectorAll).toHaveBeenCalledWith('input[name="advice"]')
+    adviceRadios[1].addEventListener.mock.calls[0][1]()
+    expect(adviceForm.requestSubmit).toHaveBeenCalledTimes(1)
+  })
+
   test('enhances the breed select without a default value', async () => {
     const breedSelect = { dataset: {} }
     globalThis.document = {
@@ -757,6 +785,11 @@ describe('client initialization', () => {
     )
     expect(page.results.replaceWith).toHaveBeenCalledWith(page.updatedResults)
     expect(page.updatedResults.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+    expect(page.continueSearchTermInput.value).toBe('smear')
+
+    page.input.value = 'last search'
+    page.continueForm.addEventListener.mock.calls[0][1]()
+    expect(page.continueSearchTermInput.value).toBe('last search')
   })
 
   test('clears empty manual searches and displays an error for an invalid fragment', async () => {
@@ -766,9 +799,13 @@ describe('client initialization', () => {
       .find(([event]) => event === 'submit')[1]
     submitHandler({ preventDefault: jest.fn() })
 
-    expect(globalThis.window.fetch).not.toHaveBeenCalled()
+    expect(globalThis.window.fetch).toHaveBeenCalledWith(
+      '/submission-04-tests/results?searchTerm=&advice=no',
+      { headers: { Accept: 'text/html' } }
+    )
     expect(emptySearchPage.results.replaceChildren).toHaveBeenCalledWith()
     expect(emptySearchPage.results.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+    expect(emptySearchPage.continueSearchTermInput.value).toBe('')
 
     jest.resetModules()
     jest.clearAllMocks()

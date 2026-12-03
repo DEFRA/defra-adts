@@ -87,104 +87,122 @@
     </div>
   {% endif %}
 
-  <form method="post" action="/submission-04-tests" id="advice-form">
-    <fieldset class="govuk-fieldset">
-      <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
-        Do you need advice choosing tests?
-      </legend>
-      <p class="govuk-body">Using clinical signs and species you will be able to see a list of tests that are recommended by our Species Experts.</p>
-      <div class="govuk-radios govuk-radios--inline">
-        <div class="govuk-radios__item">
-          <input class="govuk-radios__input" id="advice-no" name="advice" type="radio" value="no"{% if advice == "no" %} checked{% endif %}>
-          <label class="govuk-label govuk-radios__label" for="advice-no">No</label>
-        </div>
-        <div class="govuk-radios__item">
-          <input class="govuk-radios__input" id="advice-yes" name="advice" type="radio" value="yes"{% if advice == "yes" %} checked{% endif %}>
-          <label class="govuk-label govuk-radios__label" for="advice-yes">Yes</label>
-        </div>
-      </div>
-    </fieldset>
-    <input type="hidden" name="intent" value="selectAdvice">
-    <button class="govuk-button" type="submit">Update advice choice</button>
-  </form>
-
-  {% if advice == "no" %}
-    <form method="post" action="/submission-04-tests" id="test-search-form" data-test-search-form data-results-url="/submission-04-tests/results">
-      <input type="hidden" name="advice" value="no">
-      <div class="govuk-form-group{% if errors.searchTerm %} govuk-form-group--error{% endif %}">
-        <label class="govuk-label" for="searchTerm">
-          Enter any terms related to the tests you need, for example a test name, type of test, sample type or disease
-        </label>
-        {% if errors.searchTerm %}
-          <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.searchTerm }}</p>
-        {% endif %}
-        <input class="govuk-input govuk-input--width-20" id="searchTerm" name="searchTerm" type="search" value="{{ searchTerm }}" aria-controls="test-results" data-test-search-input>
-      </div>
-
-      <input type="hidden" name="intent" value="search">
-      <button class="govuk-button" type="submit" data-test-search-submit>Search</button>
-    </form>
-  {% else %}
-    {% if advisorUnavailable %}
-      <p class="govuk-body">Advisor recommendations are not available for the selected species.</p>
-    {% else %}
-      <div class="govuk-inset-text">
-        Please note that test advice is for farmed livestock (cattle, small ruminants, pigs) and farmed birds only.
-      </div>
-      <form method="post" action="/submission-04-tests" id="advisor-form" data-advisor-form data-results-url="/submission-04-tests/results">
-        <input type="hidden" name="advice" value="yes">
-        <input type="hidden" name="intent" value="advisorSearch">
-        <div class="govuk-form-group{% if errors.clinicalCategory %} govuk-form-group--error{% endif %}">
-          <label class="govuk-label" for="clinicalCategory">Clinical sign or disease category</label>
-          {% if errors.clinicalCategory %}
-            <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.clinicalCategory }}</p>
-          {% endif %}
-          <select class="govuk-select" id="clinicalCategory" name="clinicalCategory" data-advisor-category>
-            <option value="">Select a category</option>
-            {% for category in advisorContext.categories %}
-              <option value="{{ category.value }}"{% if clinicalCategory == category.value %} selected{% endif %}>{{ category.label }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="govuk-form-group">
-          <label class="govuk-label" for="sampleType">Filter by sample type</label>
-          <select class="govuk-select" id="sampleType" name="sampleType" data-advisor-sample-type>
-            <option value="">All sample types</option>
-            {% for option in sampleTypeOptions %}
-              <option value="{{ option }}"{% if sampleType == option %} selected{% endif %}>{{ option }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <button class="govuk-button" type="submit" data-advisor-submit>Get recommendations</button>
-      </form>
-    {% endif %}
-  {% endif %}
-
-  <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
-
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
+      <form method="post" action="/submission-04-tests" id="advice-form">
+        <fieldset class="govuk-fieldset">
+          <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
+            Do you need advice choosing tests?
+          </legend>
+          <p class="govuk-body">Using clinical signs and species you will be able to see a list of tests that are recommended by our Species Experts.</p>
+          <div class="govuk-radios govuk-radios--inline">
+            <div class="govuk-radios__item">
+              <input class="govuk-radios__input" id="advice-no" name="advice" type="radio" value="no"{% if advice == "no" %} checked{% endif %}>
+              <label class="govuk-label govuk-radios__label" for="advice-no">No</label>
+            </div>
+            <div class="govuk-radios__item">
+              <input class="govuk-radios__input" id="advice-yes" name="advice" type="radio" value="yes"{% if advice == "yes" %} checked{% endif %}>
+              <label class="govuk-label govuk-radios__label" for="advice-yes">Yes</label>
+            </div>
+          </div>
+        </fieldset>
+        <input type="hidden" name="intent" value="selectAdvice">
+        <noscript>
+          <button class="govuk-button" type="submit">Update advice choice</button>
+        </noscript>
+      </form>
+
+      {% if advice == "no" %}
+        <form method="post" action="/submission-04-tests" id="test-search-form" data-test-search-form data-results-url="/submission-04-tests/results">
+          <input type="hidden" name="advice" value="no">
+          <div class="govuk-form-group{% if errors.searchTerm %} govuk-form-group--error{% endif %}">
+            <label class="govuk-label" for="searchTerm">
+              Enter any terms related to the tests you need, for example a test name, type of test, sample type or disease
+            </label>
+            {% if errors.searchTerm %}
+              <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.searchTerm }}</p>
+            {% endif %}
+            <input class="govuk-input govuk-input--width-20" id="searchTerm" name="searchTerm" type="search" value="{{ searchTerm }}" aria-controls="test-results" data-test-search-input>
+          </div>
+
+          <input type="hidden" name="intent" value="search">
+          <button class="govuk-button" type="submit" data-test-search-submit>Search</button>
+        </form>
+      {% else %}
+        {% if advisorUnavailable %}
+          <p class="govuk-body">Advisor recommendations are not available for the selected species.</p>
+        {% else %}
+          <div class="govuk-inset-text">
+            Please note that test advice is for farmed livestock (cattle, small ruminants, pigs) and farmed birds only.
+          </div>
+          <form method="post" action="/submission-04-tests" id="advisor-form" data-advisor-form data-results-url="/submission-04-tests/results">
+            <input type="hidden" name="advice" value="yes">
+            <input type="hidden" name="intent" value="advisorSearch">
+            <div class="govuk-form-group{% if errors.clinicalCategory %} govuk-form-group--error{% endif %}">
+              <label class="govuk-label" for="clinicalCategory">Clinical sign or disease category</label>
+              {% if errors.clinicalCategory %}
+                <p class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> {{ errors.clinicalCategory }}</p>
+              {% endif %}
+              <select class="govuk-select" id="clinicalCategory" name="clinicalCategory" data-advisor-category>
+                <option value="">Select a category</option>
+                {% for category in advisorContext.categories %}
+                  <option value="{{ category.value }}"{% if clinicalCategory == category.value %} selected{% endif %}>{{ category.label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="govuk-form-group">
+              <label class="govuk-label" for="sampleType">Filter by sample type</label>
+              <select class="govuk-select" id="sampleType" name="sampleType" data-advisor-sample-type>
+                <option value="">All sample types</option>
+                {% for option in sampleTypeOptions %}
+                  <option value="{{ option }}"{% if sampleType == option %} selected{% endif %}>{{ option }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <button class="govuk-button" type="submit" data-advisor-submit>Get recommendations</button>
+          </form>
+        {% endif %}
+      {% endif %}
+
+      <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
+
       {% include "submission-test-results.njk" %}
     </div>
-    <div class="govuk-grid-column-one-third">
-      <div class="govuk-panel govuk-panel--grey">
+    <aside class="govuk-grid-column-one-third">
+      <div class="app-basket-summary">
         <h2 class="govuk-heading-m">Your basket</h2>
-        {% if basket.length %}
-          <ul class="govuk-list">
-            {% for item in basket %}
-              <li>{{ item.name }} ({{ item.productId }}) - Quantity: {{ item.quantity }}</li>
-            {% endfor %}
-          </ul>
+        <dl class="govuk-summary-list app-basket-summary__list">
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">Total items</dt>
+            <dd class="govuk-summary-list__value">{{ basketSummary.totalItems }}</dd>
+          </div>
+          <div class="govuk-summary-list__row">
+            <dt class="govuk-summary-list__key">Total cost<br>(ex VAT)</dt>
+            <dd class="govuk-summary-list__value">
+              {% if basketSummary.totalCost is not none %}
+                £{{ basketSummary.totalCost }}
+              {% else %}
+                Price unavailable
+              {% endif %}
+            </dd>
+          </div>
+        </dl>
+        {% if basketSummary.totalItems %}
+          <p class="govuk-body">Prices are indicative only - discounts for volume testing may be applied.</p>
+          <div class="app-basket-summary__actions">
+            {{ govukButton({ text: "View basket", href: "/submission-05-basket" }) }}
+          </div>
         {% else %}
           <p class="govuk-body">No tests in basket</p>
         {% endif %}
       </div>
-    </div>
+    </aside>
   </div>
 
-  <form method="post" action="/submission-04-tests">
+  <form method="post" action="/submission-04-tests" data-test-continue-form>
     <input type="hidden" name="advice" value="{{ advice }}">
     <input type="hidden" name="intent" value="continue">
+    <input type="hidden" name="searchTerm" value="{{ searchTerm }}" data-continue-search-term>
     <button class="govuk-button" type="submit">Continue</button>
   </form>
 

@@ -30,8 +30,8 @@
               {% endfor %}
             </p>
           {% endif %}
-          {% if test.price is defined %}
-            <p class="govuk-body">Single price £{{ test.price }}</p>
+          {% if test.formattedPrice is not none %}
+            <p class="govuk-body">Single price £{{ test.formattedPrice }}</p>
           {% endif %}
           <form method="post" action="/submission-04-tests">
             <input type="hidden" name="advice" value="yes">
@@ -66,8 +66,8 @@
               {% endfor %}
             </p>
           {% endif %}
-          {% if test.price is defined %}
-            <p class="govuk-body">Single price £{{ test.price }}</p>
+          {% if test.formattedPrice is not none %}
+            <p class="govuk-body">Single price £{{ test.formattedPrice }}</p>
           {% endif %}
           <form method="post" action="/submission-04-tests">
             <input type="hidden" name="advice" value="no">

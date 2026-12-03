@@ -86,6 +86,14 @@ const MAX_CPH_DIGITS = 9
 const CPH_AREA_DIGITS = 2
 const CPH_DISTRICT_DIGITS = 3
 
+const adviceForm = document.querySelector('#advice-form')
+
+if (adviceForm) {
+  adviceForm.querySelectorAll('input[name="advice"]').forEach((radio) => {
+    radio.addEventListener('change', () => adviceForm.requestSubmit())
+  })
+}
+
 const getCphDigitsBeforePosition = (value, position) =>
   value.slice(0, position).replace(/\D/g, '').length
 
@@ -351,6 +359,8 @@ const testLoadErrorMessage = 'Tests could not be loaded. Try again later.'
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
 const testSearchSubmit = testSearchForm?.querySelector('[data-test-search-submit]')
+const continueSearchTermInput = document.querySelector('[data-continue-search-term]')
+const continueForm = document.querySelector('[data-test-continue-form]')
 let testResults = document.querySelector(testResultsSelector)
 
 if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
@@ -377,6 +387,16 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
     if (!searchTerm) {
       testResults.replaceChildren()
       testResults.setAttribute('aria-busy', 'false')
+      if (continueSearchTermInput) {
+        continueSearchTermInput.value = ''
+      }
+      const query = new URLSearchParams({ searchTerm: '', advice: 'no' })
+      window.fetch(
+        `${testSearchForm.dataset.resultsUrl}?${query.toString()}`,
+        { headers: { Accept: 'text/html' } }
+      ).catch((error) => {
+        console.error('Error clearing test search:', error.message)
+      })
       return
     }
 
@@ -406,6 +426,9 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
 
       testResults.replaceWith(updatedResults)
       testResults = updatedResults
+      if (response.ok && continueSearchTermInput) {
+        continueSearchTermInput.value = searchTerm
+      }
     } catch (error) {
       if (currentRequest === requestNumber) {
         console.error('Error searching tests:', error.message)
@@ -438,6 +461,12 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()
     startSearch(currentRequest)
+  })
+
+  continueForm?.addEventListener('submit', () => {
+    if (continueSearchTermInput) {
+      continueSearchTermInput.value = testSearchInput.value.trim()
+    }
   })
 }
 

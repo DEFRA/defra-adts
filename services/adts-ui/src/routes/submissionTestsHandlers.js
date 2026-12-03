@@ -4,11 +4,13 @@ import {
   EMPTY_BASKET_ERROR,
   getAdvice,
   getBasket,
+  getLastManualSearchTerm,
   loadAdvisorProducts,
   nextPageName,
   renderPage,
   saveBasketItem,
   searchProducts,
+  setLastManualSearchTerm,
   text
 } from './submissionTestsHelpers.js'
 
@@ -17,12 +19,27 @@ const handleContinue = async (
   h,
   submissionFormStateKey,
   submissionFormState,
-  advice
+  advice,
+  searchTerm
 ) => {
   const basket = getBasket(submissionFormState)
   if (!basket.length) {
+    const lastSearchTerm = advice === 'no'
+      ? searchTerm || getLastManualSearchTerm(request)
+      : ''
+    const productsResult = lastSearchTerm
+      ? await safeLoad(
+          () => searchProducts(submissionFormState, lastSearchTerm, request),
+          'Error searching tests:'
+        )
+      : { data: [] }
+
     return renderPage(request, h, submissionFormState, {
       advice,
+      searchTerm: lastSearchTerm,
+      results: productsResult.data || [],
+      hasSearched: Boolean(lastSearchTerm) && !productsResult.error,
+      searchError: Boolean(productsResult.error),
       errors: { basket: EMPTY_BASKET_ERROR }
     })
   }
@@ -158,6 +175,7 @@ const handleManualSubmission = async (
   searchTerm
 ) => {
   if (!searchTerm) {
+    setLastManualSearchTerm(request, '')
     return renderPage(request, h, submissionFormState, {
       advice,
       searchTerm,
@@ -177,6 +195,7 @@ const handleManualSubmission = async (
     })
   }
 
+  setLastManualSearchTerm(request, searchTerm)
   return renderOrAddProduct(
     request,
     h,
@@ -203,7 +222,14 @@ export const handleSubmissionTestsPost = async (request, h, submissionFormStateK
   )
 
   if (intent === 'continue') {
-    return handleContinue(request, h, submissionFormStateKey, submissionFormState, advice)
+    return handleContinue(
+      request,
+      h,
+      submissionFormStateKey,
+      submissionFormState,
+      advice,
+      text(payload.searchTerm)
+    )
   }
   if (intent === 'selectAdvice') {
     return handleAdviceSelection(request, h, submissionFormStateKey, submissionFormState, advice)

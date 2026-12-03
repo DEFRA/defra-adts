@@ -184,7 +184,6 @@ jobs:
           MATRIX=$MATRIX"]}"
           echo $MATRIX
           echo $MATRIX >> $GITHUB_OUTPUT
-          echo "Environment ${{ inputs.environment }}"
 
   # Run validation for all services in the matrix
   validate_services:
@@ -327,7 +326,7 @@ jobs:
     uses: ./.github/workflows/_update_reference_data.yml
     with:
       table-name: devldncda-reference-data
-      environment-prefix: ${{ inputs.environment }}
+      environment-prefix: ${{ inputs.environment || 'devldncda' }}
       seed-file-prefix: adts-ref-data-
       seed-file-directory: >-
         ${{

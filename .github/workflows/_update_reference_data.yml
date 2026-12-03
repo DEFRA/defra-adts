@@ -92,12 +92,14 @@ jobs:
             response_file=$(mktemp)
             attempt=0
             
-            #while true; do
-            #    aws dynamodb batch-write-item \
-            #        --request-items "file://$file" \
-            #        --region "$AWS_REGION" \
-            #        --output json > "$response_file"
-            #
+            while true; do
+              aws dynamodb batch-write-item \
+                --dry-run \
+                --request-items "file://$file" \
+                --region "$AWS_REGION" \
+                --output json > "$response_file"
+          
+              exit 0
             #    unprocessed_count=$(
             #        jq --arg table "$TABLE_NAME" \
             #           '.UnprocessedItems[$table] // [] | length' \
@@ -130,8 +132,8 @@ jobs:
             #    mv "${request_file}.new" "$request_file"
             #
             #    sleep "$delay"
-            #done
-            #
+            done
+
             #rm -f "$request_file" "$response_file"
           done
           

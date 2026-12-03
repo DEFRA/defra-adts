@@ -36,8 +36,8 @@ jobs:
 
     runs-on: ubuntu-latest
 
-    permissions:
-      id-token: write
+    #    permissions:
+    #      id-token: write
 
     timeout-minutes: 30
 

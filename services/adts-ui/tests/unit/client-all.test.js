@@ -13,6 +13,93 @@ jest.unstable_mockModule('accessible-autocomplete', () => ({
 const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
 const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
 
+const createSearchResults = (sampleTypeOptions = []) => ({
+  setAttribute: jest.fn(),
+  replaceChildren: jest.fn(),
+  replaceWith: jest.fn(),
+  querySelectorAll: jest.fn(() => sampleTypeOptions)
+})
+
+const createSearchPage = ({
+  mode = 'manual',
+  searchTerm = 'smear',
+  category = 'ENTERIC',
+  sampleType = 'Swab',
+  updatedResults = createSearchResults()
+} = {}) => {
+  const results = createSearchResults()
+  const input = { value: searchTerm, addEventListener: jest.fn() }
+  const submit = { hidden: false }
+  const searchForm = {
+    dataset: { resultsUrl: '/submission-04-tests/results' },
+    querySelector: jest.fn((selector) => {
+      if (selector === '[data-test-search-input]') return input
+      if (selector === '[data-test-search-submit]') return submit
+      return null
+    }),
+    addEventListener: jest.fn()
+  }
+  const advisorCategory = { value: category, addEventListener: jest.fn() }
+  const advisorSampleType = {
+    value: sampleType,
+    addEventListener: jest.fn(),
+    replaceChildren: jest.fn(),
+    add: jest.fn()
+  }
+  const advisorSubmit = { hidden: false }
+  const advisorForm = {
+    dataset: { resultsUrl: '/submission-04-tests/results' },
+    querySelector: jest.fn((selector) => {
+      if (selector === '[data-advisor-category]') return advisorCategory
+      if (selector === '[data-advisor-sample-type]') return advisorSampleType
+      if (selector === '[data-advisor-submit]') return advisorSubmit
+      return null
+    }),
+    addEventListener: jest.fn()
+  }
+  const template = {
+    content: { querySelector: jest.fn(() => updatedResults) }
+  }
+  const createdElements = []
+
+  globalThis.document = {
+    body: {},
+    querySelector: jest.fn((selector) => {
+      if (selector === '[data-test-search-form]') {
+        return mode === 'manual' ? searchForm : null
+      }
+      if (selector === '[data-advisor-form]') {
+        return mode === 'advisor' ? advisorForm : null
+      }
+      if (selector === '[data-test-results]') return results
+      return null
+    }),
+    querySelectorAll: jest.fn().mockReturnValue([]),
+    createElement: jest.fn((tagName) => {
+      if (tagName === 'template') return template
+      const element = { className: '', textContent: '' }
+      createdElements.push(element)
+      return element
+    })
+  }
+  globalThis.window.fetch = jest.fn().mockResolvedValue({
+    text: jest.fn().mockResolvedValue('<div data-test-results></div>')
+  })
+
+  return {
+    results,
+    updatedResults,
+    input,
+    searchForm,
+    submit,
+    advisorCategory,
+    advisorSampleType,
+    advisorForm,
+    advisorSubmit,
+    createdElements
+  }
+}
+
 describe('client initialization', () => {
   beforeEach(() => {
     jest.resetModules()
@@ -649,5 +736,120 @@ describe('client initialization', () => {
 
     expect(animalIdInputs.slice(0, 3).every((input) => !input.hidden)).toBe(true)
     expect(animalIdInputs.slice(3).every((input) => input.hidden)).toBe(true)
+  })
+
+  test('debounces manual test searches and replaces the results fragment', async () => {
+    const page = createSearchPage()
+    await import('../../src/client/all.js')
+
+    jest.useFakeTimers()
+    try {
+      page.input.addEventListener.mock.calls[0][1]()
+      await jest.advanceTimersByTimeAsync(250)
+    } finally {
+      jest.useRealTimers()
+    }
+
+    expect(page.submit.hidden).toBe(true)
+    expect(globalThis.window.fetch).toHaveBeenCalledWith(
+      '/submission-04-tests/results?searchTerm=smear&advice=no',
+      { headers: { Accept: 'text/html' } }
+    )
+    expect(page.results.replaceWith).toHaveBeenCalledWith(page.updatedResults)
+    expect(page.updatedResults.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+  })
+
+  test('clears empty manual searches and displays an error for an invalid fragment', async () => {
+    const emptySearchPage = createSearchPage({ searchTerm: '  ' })
+    await import('../../src/client/all.js')
+    const submitHandler = emptySearchPage.searchForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    submitHandler({ preventDefault: jest.fn() })
+
+    expect(globalThis.window.fetch).not.toHaveBeenCalled()
+    expect(emptySearchPage.results.replaceChildren).toHaveBeenCalledWith()
+    expect(emptySearchPage.results.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+
+    jest.resetModules()
+    jest.clearAllMocks()
+    globalThis.window = { MutationObserver: mutationObserver }
+    const invalidFragmentPage = createSearchPage({ updatedResults: null })
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    await import('../../src/client/all.js')
+    const invalidSubmitHandler = invalidFragmentPage.searchForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    invalidSubmitHandler({ preventDefault: jest.fn() })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(invalidFragmentPage.results.replaceChildren).toHaveBeenCalledWith(
+      expect.objectContaining({
+        className: 'govuk-error-message',
+        textContent: 'Tests could not be loaded. Try again later.'
+      })
+    )
+    expect(logError).toHaveBeenCalledWith(
+      'Error searching tests:',
+      'Test search returned an invalid response'
+    )
+    logError.mockRestore()
+  })
+
+  test('loads advisor recommendations and updates available sample types', async () => {
+    const swabOption = { dataset: { sampleTypeOption: 'Swab' } }
+    const bloodOption = { dataset: { sampleTypeOption: 'Blood' } }
+    const updatedResults = createSearchResults([swabOption, bloodOption])
+    const page = createSearchPage({ mode: 'advisor', updatedResults })
+    await import('../../src/client/all.js')
+
+    const submitHandler = page.advisorForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    submitHandler({ preventDefault: jest.fn() })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(page.advisorSubmit.hidden).toBe(true)
+    expect(globalThis.window.fetch).toHaveBeenCalledWith(
+      '/submission-04-tests/results?advice=yes&clinicalCategory=ENTERIC&sampleType=Swab',
+      { headers: { Accept: 'text/html' } }
+    )
+    expect(page.advisorSampleType.replaceChildren).toHaveBeenCalledWith(
+      expect.objectContaining({ textContent: 'All sample types', value: '' })
+    )
+    expect(page.advisorSampleType.add).toHaveBeenCalledTimes(2)
+    expect(page.advisorSampleType.value).toBe('Swab')
+    expect(page.results.replaceWith).toHaveBeenCalledWith(updatedResults)
+    expect(updatedResults.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+  })
+
+  test('clears advisor results without a category and shows a fetch error', async () => {
+    const emptyCategoryPage = createSearchPage({ mode: 'advisor', category: '' })
+    await import('../../src/client/all.js')
+    const submitHandler = emptyCategoryPage.advisorForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    submitHandler({ preventDefault: jest.fn() })
+
+    expect(globalThis.window.fetch).not.toHaveBeenCalled()
+    expect(emptyCategoryPage.results.replaceChildren).toHaveBeenCalledWith()
+    expect(emptyCategoryPage.results.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+
+    jest.resetModules()
+    jest.clearAllMocks()
+    globalThis.window = { MutationObserver: mutationObserver }
+    const failedPage = createSearchPage({ mode: 'advisor' })
+    globalThis.window.fetch.mockRejectedValue(new Error('offline'))
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    await import('../../src/client/all.js')
+    const failedSubmitHandler = failedPage.advisorForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    failedSubmitHandler({ preventDefault: jest.fn() })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(failedPage.results.replaceChildren).toHaveBeenCalledWith(
+      expect.objectContaining({
+        className: 'govuk-error-message',
+        textContent: 'Tests could not be loaded. Try again later.'
+      })
+    )
+    expect(logError).toHaveBeenCalledWith('Error loading recommendations:', 'offline')
+    logError.mockRestore()
   })
 })

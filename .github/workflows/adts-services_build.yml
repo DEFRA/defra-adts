@@ -331,8 +331,8 @@ jobs:
       seed-file-directory: >-
         ${{
           inputs.environment != 'prdldncda'
-          && local/dynamodb/non_prod_seed
-          || local/dynamodb/seed
+          && 'local/dynamodb/non_prod_seed'
+          || 'local/dynamodb/seed'
         }}
       aws-account-id: ${{ vars['AWS_ECR_ROLE_ACCOUNT_ID'] }}
       aws-region: ${{ vars['AWS_REGION'] }}

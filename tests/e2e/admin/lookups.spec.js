@@ -2,7 +2,16 @@ import { expect, test } from '@playwright/test'
 
 const suffix = String(Date.now()).slice(-6)
 const code = `E${suffix}`
-const rowOf = (page) => page.locator('tbody tr', { hasText: code })
+const rowOf = (page, text = code) => page.locator('tbody tr', { hasText: text })
+
+// New items are listed last, so follow Next until the row appears
+const openSpeciesPageWith = async (page, text = code) => {
+  await page.goto('/crud/6/edit')
+  const next = page.getByRole('link', { name: /Next/ })
+  while (!(await rowOf(page, text).count()) && (await next.count())) {
+    await next.click()
+  }
+}
 
 test.describe.configure({ mode: 'serial' })
 
@@ -20,7 +29,7 @@ test.describe('Lookups management', () => {
     await page.locator('#description_0').fill('E2E test species')
     await page.getByRole('button', { name: 'Save changes' }).click()
 
-    await page.goto('/crud/6/edit')
+    await openSpeciesPageWith(page)
     await expect(rowOf(page).getByRole('textbox', { name: /Description/ })).toHaveValue('E2E test species')
   })
 
@@ -33,12 +42,12 @@ test.describe('Lookups management', () => {
   })
 
   test('edits a species including a checkbox', async ({ page }) => {
-    await page.goto('/crud/6/edit')
+    await openSpeciesPageWith(page)
     await rowOf(page).getByRole('textbox', { name: /Description/ }).fill('E2E edited species')
     await rowOf(page).getByRole('checkbox', { name: /Is avian/ }).check()
     await page.getByRole('button', { name: 'Save changes' }).click()
 
-    await page.goto('/crud/6/edit')
+    await openSpeciesPageWith(page)
     await expect(rowOf(page).getByRole('textbox', { name: /Description/ })).toHaveValue('E2E edited species')
     await expect(rowOf(page).getByRole('checkbox', { name: /Is avian/ })).toBeChecked()
   })
@@ -71,7 +80,7 @@ test.describe('Lookups management', () => {
   })
 
   test('refuses to delete a species that still has breeds', async ({ page }) => {
-    await page.goto('/crud/6/edit')
+    await openSpeciesPageWith(page, 'CATTLE')
     await page.locator('tbody tr', { hasText: 'CATTLE' }).getByRole('button', { name: /Delete/ }).click()
     await page.getByRole('button', { name: 'Confirm delete' }).click()
     await expect(page.getByText('Remove these first:')).toBeVisible()
@@ -79,11 +88,11 @@ test.describe('Lookups management', () => {
   })
 
   test('deletes the species created earlier', async ({ page }) => {
-    await page.goto('/crud/6/edit')
+    await openSpeciesPageWith(page)
     await rowOf(page).getByRole('button', { name: /Delete/ }).click()
     await page.getByRole('button', { name: 'Confirm delete' }).click()
 
-    await page.goto('/crud/6/edit')
+    await openSpeciesPageWith(page)
     await expect(rowOf(page)).toHaveCount(0)
   })
 })

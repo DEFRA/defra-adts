@@ -44,7 +44,7 @@ The menu content is:
 
 ### User Story 2 - View and find lookup items (Priority: P1)
 
-Each lookup type has an edit page at `crud/N/edit`, where N is the position of the type in the menu (for example `crud/6/edit` is Species, the sixth type). The page is titled "Edit <Type> Lookup Table" (for example "Edit Species Lookup Table"). It shows a green "Add new items" button, followed by a table with one row per existing item. Each row shows the item's identifying number, its editable fields in the same row, and a red "Delete" button. For long lists (such as breeds or counties) the administrator can also search or filter to find an item.
+Each lookup type has an edit page at `crud/N/edit`, where N is the position of the type in the menu (for example `crud/6/edit` is Species, the sixth type). The page is titled "Edit <Type> Lookup Table" (for example "Edit Species Lookup Table"). It shows a green "Add new items" button, followed by a table with one row per existing item. Each row shows the item's identifying number, its editable fields in the same row, and a red "Delete" button.
 
 The fields shown must reflect the data held for that type in the service's data store, not a fixed copy of the production screen. For Species, the production screen shows id, description, lims_code, most_common, is_avian, is_mammal, is_ruminant, test_filter and index. The stored Species data holds a code, description, most-common, avian, mammal and ruminant indicators and a display order; there is no test filter and no separate numeric id. The Species page therefore shows the fields that are actually held.
 
@@ -57,7 +57,7 @@ Each field uses an input suited to its data:
 
 **Why this priority**: Administrators must see current values before they can change them, and the larger lists are unusable without a way to find items.
 
-**Independent Test**: Open each page and confirm the existing items are shown in order, that long lists are split across pages with working Next and Previous links, and that search narrows long lists.
+**Independent Test**: Open each page and confirm the existing items are shown in order, that long lists are split across pages with working Next and Previous links.
 
 **Acceptance Scenarios**:
 
@@ -68,8 +68,7 @@ Each field uses an input suited to its data:
 5. **Given** a page other than the first, **When** it is displayed, **Then** a "Previous" link to the preceding page is shown, with the page position (for example "1 of 5"), and the last page shows no "Next" link.
 6. **Given** a lookup type with 50 items or fewer, **When** its page is displayed, **Then** no pagination links are shown.
 7. **Given** a paginated list, **When** the administrator moves to another page, **Then** items continue in display order with no item repeated or skipped, and the item numbers continue from the previous page (for example the second page starts at 51).
-8. **Given** a long list, **When** the administrator enters search text, **Then** only items whose code or description contains the text are shown, with pagination applied to the matching items.
-9. **Given** a lookup type with no items, **When** the page is opened, **Then** an empty-state message and the option to add an item are shown.
+8. **Given** a lookup type with no items, **When** the page is opened, **Then** an empty-state message and the option to add an item are shown.
 
 ---
 
@@ -136,7 +135,7 @@ The administrator removes an item that is no longer needed, after confirming the
 - Code or description contains leading/trailing spaces, mixed case or special characters: input is trimmed, and duplicate codes are detected regardless of case.
 - Very long descriptions or codes exceed the allowed length: rejected with a clear message.
 - The data store is unavailable: a friendly error is shown and no partial change is made.
-- A type with thousands of items (for example breeds): the page remains usable through pagination and search.
+- A type with thousands of items (for example breeds): the page remains usable through pagination.
 - The administrator has made unsaved edits on one page and selects "Next" or "Previous": the administrator is warned before the unsaved edits are discarded and can choose to stay on the page; moving between pages never saves changes.
 - Items are added or deleted while the administrator is moving between pages: pages are recalculated, and the page number is corrected if it no longer exists.
 - A user who is not a super-admin navigates directly to a lookup page once super-admin sign-in is in place: access is refused. (Not applicable while the pages are unauthenticated in development and testing.)
@@ -155,8 +154,7 @@ The administrator removes an item that is no longer needed, after confirming the
 - **FR-003d**: Each create page MUST be titled "Create <Type> Lookup Table Values", show ten blank rows with "n/a" as the identifier, a green "Save changes" button and a "Cancel" link, MUST ignore fully blank rows, and MUST save all completed rows together or none of them if any row is invalid.
 - **FR-003b**: Fields MUST use inputs suited to their data: check boxes for yes/no settings, text boxes for text, whole-number inputs for display order, and a selection of existing species for species links. Yes/no settings MUST NOT be free text.
 - **FR-003c**: The fields shown on each page MUST be derived from the data held for that type, so the Species page shows code, description, most common, avian, mammal, ruminant and display order, and does not show a test filter or separate numeric id.
-- **FR-004**: Each page MUST let the administrator search or filter items by code or description.
-- **FR-004a**: Each edit page MUST paginate its items, showing 50 per page in display order, with "Previous" and "Next" links that show the current position (for example "2 of 5"), placed below the table and above the "Save changes" button and "Cancel" link, and no pagination when there is only one page. Pagination MUST apply to search results and MUST NOT repeat or skip items between pages.
+- **FR-004a**: Each edit page MUST paginate its items, showing 50 per page in display order, with "Previous" and "Next" links that show the current position (for example "2 of 5"), placed below the table and above the "Save changes" button and "Cancel" link, and no pagination when there is only one page. Pagination MUST NOT repeat or skip items between pages.
 - **FR-004b**: Moving between pages MUST NOT save changes; when the current page has unsaved edits the administrator MUST be warned and given the choice to stay before the edits are discarded.
 - **FR-005**: Administrators MUST be able to create new items on each page, providing a unique code, a description (a name for Counties) and any type-specific settings.
 - **FR-006**: Administrators MUST be able to edit an existing item's description, display order and type-specific settings; the code MUST NOT be editable once created.
@@ -191,7 +189,7 @@ The administrator removes an item that is no longer needed, after confirming the
 
 - **SC-001**: An administrator can reach any of the nine lookup pages from the menu in one action (selecting "Edit"), and the menu matches the production menu in 100% of its visible text, row order and links.
 - **SC-002**: An administrator can add a new item to any lookup list in under one minute.
-- **SC-003**: Any lookup list, including the largest, shows its first page of results or search results within 2 seconds for 95% of requests.
+- **SC-003**: Any lookup list, including the largest, shows its first page of results within 2 seconds for 95% of requests.
 - **SC-004**: Once super-admin sign-in is in place, 100% of attempts by anyone other than an authenticated super-admin to open the menu or any lookup page are refused.
 - **SC-005**: 100% of created, edited and deleted items are reflected in the submission journeys that use them without redeployment.
 - **SC-006**: At least 90% of administrators complete an add, edit and delete on their first attempt without help.

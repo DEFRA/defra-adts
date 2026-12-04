@@ -15,6 +15,8 @@ import { createClientsHandler } from './handlers/clients.js'
 import { createPvsIdHandler } from './handlers/pvs-id.js'
 import { registerAuthentication } from './auth.js'
 import registerDraftRoutes from './routes/drafts.js'
+import registerAdminLookupRoutes from './routes/adminLookups.js'
+import { getAdminAccess } from './adminAccess.js'
 import { getLimsIdForCiId } from './data/ciLimsMapping.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -310,6 +312,7 @@ const registerAnimalDetailsRoute = (server, getDynamoClient) => {
 }
 
 const createServer = async ({ docClient } = {}) => {
+  const adminAccess = getAdminAccess()
   const server = Hapi.server({
     port: process.env.PORT
   })
@@ -324,6 +327,9 @@ const createServer = async ({ docClient } = {}) => {
   registerSpeciesRoute(server, getDynamoClient)
   registerCountiesRoute(server, getDynamoClient)
   registerAnimalDetailsRoute(server, getDynamoClient)
+  if (adminAccess.enabled) {
+    registerAdminLookupRoutes(server, getDynamoClient)
+  }
 
   return server
 }

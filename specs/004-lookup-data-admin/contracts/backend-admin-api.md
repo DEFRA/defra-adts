@@ -12,6 +12,8 @@ Returns the nine types in menu order.
 
 ## GET /admin/lookups/{type}?page=1&search=&pageSize=50
 
+`search` is not exposed by the admin pages; the UI uses it only to look up one item by code for the delete confirmation.
+
 ```json
 {
   "type": "species",

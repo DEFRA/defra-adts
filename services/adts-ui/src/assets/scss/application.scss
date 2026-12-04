@@ -178,7 +178,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 // Fixed 6-column layout matching spec image precisely
@@ -247,3 +247,156 @@
     margin-top: 0 !important;
     margin-bottom: 0 !important;
   }
+.govuk-pagination.govuk-pagination--block.app-lookup-pagination {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: govuk-spacing(6);
+
+  .govuk-pagination__prev,
+  .govuk-pagination__next {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .govuk-pagination__next {
+    margin-left: auto;
+    text-align: right;
+  }
+
+  a.govuk-link.govuk-pagination__link {
+    display: grid;
+    column-gap: govuk-spacing(2);
+    align-items: center;
+    text-decoration: none;
+    padding: 0;
+    border: 0;
+
+    &:hover .govuk-pagination__link-title {
+      text-decoration: underline;
+    }
+  }
+
+  a.govuk-pagination__link .govuk-pagination__link-title {
+    @include govuk-font($size: 24);
+    grid-row: 1;
+    text-decoration: none;
+  }
+
+  a.govuk-pagination__link .govuk-pagination__link-label {
+    @include govuk-font($size: 16);
+    grid-row: 2;
+    text-decoration: none;
+  }
+
+  // The arrow icon is redrawn as a large chevron, as on the original site
+  a.govuk-pagination__link .govuk-pagination__icon {
+    display: block;
+    box-sizing: content-box;
+    grid-row: 1 / span 2;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    float: none;
+    border: solid $govuk-link-colour;
+    border-width: 4px 4px 0 0;
+
+    path {
+      display: none;
+    }
+  }
+
+  .govuk-pagination__prev a.govuk-pagination__link {
+    grid-template-columns: auto auto;
+
+    .govuk-pagination__icon {
+      grid-column: 1;
+      margin-left: 6px;
+      transform: rotate(-135deg);
+    }
+
+    .govuk-pagination__link-title,
+    .govuk-pagination__link-label {
+      grid-column: 2;
+    }
+  }
+
+  .govuk-pagination__next a.govuk-pagination__link {
+    grid-template-columns: auto auto;
+
+    .govuk-pagination__icon {
+      grid-column: 2;
+      margin-right: 6px;
+      transform: rotate(45deg);
+    }
+
+    .govuk-pagination__link-title,
+    .govuk-pagination__link-label {
+      grid-column: 1;
+    }
+  }
+}
+
+// On small screens each row becomes a card: id, code and description on the first line,
+// then the check boxes and display order wrap beneath with visible labels.
+// The wide table needs about 980px, so cards are used below that width
+@media (max-width: 61.24em) {
+  .app-lookup-table {
+    thead {
+      @include govuk-visually-hidden;
+    }
+
+    tbody,
+    tr {
+      display: block;
+    }
+
+    tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 0 govuk-spacing(3);
+      padding: govuk-spacing(2) 0 govuk-spacing(3);
+      border-bottom: 1px solid $govuk-border-colour;
+    }
+
+    .app-lookup-cell {
+      display: block;
+      border: 0;
+      padding: govuk-spacing(1) 0;
+      min-width: 0;
+
+      &::before {
+        content: attr(data-label);
+        display: block;
+        font-weight: $govuk-font-weight-bold;
+      }
+    }
+
+    .app-lookup-cell .govuk-form-group {
+      margin-bottom: 0;
+    }
+
+    .app-lookup-cell--text {
+      flex: 1 1 10rem;
+    }
+
+    // A blank label keeps the button level with the fields beside it
+    .app-lookup-cell--action {
+      flex: 0 0 auto;
+      margin-left: auto;
+
+      &::before {
+        content: "\00a0";
+      }
+
+      .govuk-button {
+        width: auto;
+        margin-top: 1px;
+      }
+    }
+  }
+}

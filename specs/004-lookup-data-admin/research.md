@@ -16,9 +16,9 @@ All Technical Context items were resolved from the existing repository; no unkno
 
 ## R3. Reading and paginating lists
 
-- **Decision**: The backend reads the whole partition `REF#<TYPE>` (following DynamoDB's 1 MB page boundaries), applies search in memory, then slices 50 items per page and returns total count and page count.
-- **Rationale**: The largest list is a few thousand small items, so this is fast and makes "N of M" and search-with-pagination exact. It matches how existing readers already query reference data.
-- **Alternatives**: cursor-based DynamoDB pagination (cannot give "2 of 5" or random page jumps); a search index (overkill).
+- **Decision**: The backend reads the whole partition `REF#<TYPE>` (following DynamoDB's 1 MB page boundaries), then slices 50 items per page and returns total count and page count.
+- **Rationale**: The largest list is a few thousand small items, so this is fast and makes "N of M" exact. It matches how existing readers already query reference data.
+- **Alternatives**: cursor-based DynamoDB pagination (cannot give "2 of 5" or random page jumps).
 
 ## R4. Item identity and display order
 
@@ -50,7 +50,7 @@ All Technical Context items were resolved from the existing repository; no unkno
 
 ## R9. Unsaved edits while paging
 
-- **Decision (confirmed by the user)**: Next and Previous are plain links. Moving pages never saves. If the current page has unsaved edits, a warning asks the administrator to confirm before the edits are discarded; "Save changes" is the only way to save. A small progressive-enhancement script marks the form dirty on any input change and shows the warning (a `beforeunload` prompt, plus a confirm on the pagination links). Search and page number are preserved in the address.
+- **Decision (confirmed by the user)**: Next and Previous are plain links. Moving pages never saves. If the current page has unsaved edits, a warning asks the administrator to confirm before the edits are discarded; "Save changes" is the only way to save. A small progressive-enhancement script marks the form dirty on any input change and shows the warning (a `beforeunload` prompt, plus a confirm on the pagination links). The page number is preserved in the address.
 - **Rationale**: Matches the production behaviour (links, explicit Save) and the user's choice; no implicit writes.
 - **Alternatives**: implicit save on paging (rejected by the user); keeping unsaved edits in the session across pages (heavier, ambiguous Cancel semantics).
 - **Limitation**: without JavaScript there is no warning, so unsaved edits on the page are lost on paging. Accepted for an internal admin tool; the script is the only client-side code in this feature and must be keyboard and screen-reader friendly.

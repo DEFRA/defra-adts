@@ -24,7 +24,7 @@ Approach: no new services. The pages are added to the existing `adts-ui` service
 
 **Project Type**: Web application (existing server-rendered UI plus backend API)
 
-**Performance Goals**: First page of any list or search under 2 seconds for 95% of requests (SC-003)
+**Performance Goals**: First page of any list under 2 seconds for 95% of requests (SC-003)
 
 **Constraints**: Pages must look and behave like the production pages; no authentication in development/test, and the admin routes must not be exposed in production until super-admin sign-in exists; additive-only changes to stored records so existing readers are unaffected; the existing practice-user sign-in must be unaffected
 

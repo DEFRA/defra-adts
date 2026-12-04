@@ -1,0 +1,61 @@
+{% extends "lookups/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "macros/lookupField.njk" import lookupHeaders, lookupRowCells %}
+{% from "macros/lookupPagination.njk" import lookupPagination %}
+{% from "macros/lookupErrors.njk" import lookupErrorSummary, lookupUnsavedWarning %}
+
+{% block beforeContent %}
+  <a href="/crud/" class="govuk-back-link" data-lookup-leave>Lookups Management</a>
+{% endblock %}
+
+{% block content %}
+  {{ lookupErrorSummary(errors) }}
+
+  {% if confirmation %}
+    {{ govukNotificationBanner({ type: "success", text: confirmation }) }}
+  {% endif %}
+
+  {{ lookupUnsavedWarning() }}
+
+  <h1 class="govuk-heading-l">Edit {{ definition.label }} Lookup Table</h1>
+
+  {{ govukButton({
+    text: "Add new items",
+    href: "/crud/" ~ definition.number ~ "/create",
+    classes: "govuk-button--success",
+    attributes: { "data-lookup-leave": "" }
+  }) }}
+
+  <form method="post" action="/crud/{{ definition.number }}/edit" novalidate data-lookup-form>
+    <input type="hidden" name="page" value="{{ page }}">
+    <input type="hidden" name="rowCount" value="{{ rows.length }}">
+
+    {% if rows.length %}
+      <table class="govuk-table app-lookup-table">
+        <caption class="govuk-table__caption govuk-visually-hidden">{{ definition.label }} items</caption>
+        <thead class="govuk-table__head">
+          <tr class="govuk-table__row">{{ lookupHeaders(definition, true) }}</tr>
+        </thead>
+        <tbody class="govuk-table__body">
+          {% for row in rows %}
+            <tr class="govuk-table__row" id="row-{{ row.row }}">
+              {{ lookupRowCells(definition, row, "edit", speciesOptions, errors) }}
+              <td class="govuk-table__cell app-lookup-cell app-lookup-cell--action">
+                <a class="govuk-button govuk-button--warning govuk-!-margin-bottom-0" role="button" data-module="govuk-button" data-lookup-leave
+                   href="/crud/{{ definition.number }}/delete?code={{ row.code | urlencode }}{% if row.speciesCode %}&amp;species={{ row.speciesCode | urlencode }}{% endif %}">Delete<span class="govuk-visually-hidden"> {{ row.values.description or row.values.name or row.code }}</span></a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p class="govuk-body">No items found.</p>
+    {% endif %}
+
+    {{ lookupPagination(page, pageCount, previousUrl, nextUrl) }}
+
+    {{ govukButton({ text: "Save changes", classes: "govuk-button--success", preventDoubleClick: true }) }}
+    <p class="govuk-body"><a class="govuk-link" href="/crud/" data-lookup-leave>Cancel</a></p>
+  </form>
+{% endblock %}

@@ -10,6 +10,17 @@ on:
       - main
 
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: false
+        type: choice
+        default: devldncda
+        options:
+          - devldncda
+          - tstldncda
+          - preldncda
+          - prdldncda
 
 permissions:
   contents: read
@@ -30,6 +41,7 @@ jobs:
       submissions_service: ${{ steps.filter.outputs.submissions_service }}
       any_service: ${{ steps.filter.outputs.any_service }}
       e2e_tests: ${{ steps.filter.outputs.e2e_tests }}
+      reference_data: ${{ steps.filter.outputs.reference_data }}
 
     steps:
       - name: Check out repository
@@ -76,6 +88,9 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/_e2e-tests.yml'
+            
+            reference_data:
+              - 'local/dynamodb/seed/adts-ref-data-*'
 
       - name: Display change detection results
         shell: bash
@@ -226,7 +241,8 @@ jobs:
         needs.validate_services.result == 'success' &&
         (
           needs.detect_changes.outputs.any_service == 'true' ||
-          needs.detect_changes.outputs.e2e_tests == 'true'
+          needs.detect_changes.outputs.e2e_tests == 'true' ||
+          needs.detect_changes.outputs.reference_data == 'true'
         )
        }}
 
@@ -286,3 +302,39 @@ jobs:
       }}
 
     uses: ./.github/workflows/_update_versions.yml
+
+  update_ref_data:
+    name: Ref Data
+    needs:
+      - detect_changes
+      #      - e2e_testing
+      #      - build_containers
+
+    permissions:
+      id-token: write
+
+    #    if: |
+    #      ${{
+    #        always()
+    #        && needs.detect_changes.outputs.reference_data == 'true'
+    #        && needs.e2e_testing.result == 'success'
+    #        && (
+    #            needs.build_containers.result == 'success'
+    #            || needs.build_containers.result == 'skipped'
+    #           )
+    #      }}
+
+    uses: ./.github/workflows/_update_reference_data.yml
+    with:
+      table-name: reference-data
+      environment-prefix: ${{ inputs.environment || 'devldncda' }}
+      seed-file-prefix: adts-ref-data-
+      seed-file-directory: >-
+        ${{
+          inputs.environment != 'prdldncda'
+          && 'local/dynamodb/test_seed'
+          || 'local/dynamodb/seed'
+        }}
+      aws-account-id: ${{ vars['AWS_ECR_ROLE_ACCOUNT_ID'] }}
+      aws-region: ${{ vars['AWS_REGION'] }}
+      aws-role: ${{ vars['AWS_ECR_ROLE_NAME'] }}

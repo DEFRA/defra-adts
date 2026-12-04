@@ -89,15 +89,18 @@ export const createFakeTable = (seed = []) => {
   }
 }
 
-export const referenceItem = (type, { code, index, speciesCode, version, ...rest }) => ({
-  PK: `REF#${type}`,
-  SK: `ORDER#${String(index).padStart(4, '0')}#${speciesCode ? `${speciesCode}#` : ''}${code}`,
-  type,
-  code,
-  ...(speciesCode && { speciesCode }),
-  index,
-  ...(version !== undefined && { version }),
-  GSI1PK: `CODE#${type}`,
-  GSI1SK: code,
-  ...rest
-})
+export const referenceItem = (type, { code, index, speciesCode, version, ...rest }) => {
+  const speciesPart = speciesCode ? `${speciesCode}#` : ''
+  return {
+    PK: `REF#${type}`,
+    SK: `ORDER#${String(index).padStart(4, '0')}#${speciesPart}${code}`,
+    type,
+    code,
+    ...(speciesCode && { speciesCode }),
+    index,
+    ...(version !== undefined && { version }),
+    GSI1PK: `CODE#${type}`,
+    GSI1SK: code,
+    ...rest
+  }
+}

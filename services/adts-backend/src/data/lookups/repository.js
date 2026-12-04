@@ -13,8 +13,10 @@ const pad = (index) => String(index).padStart(4, '0')
 
 export const partitionKey = (type) => type.partition
 
-export const sortKey = (type, { index, code, speciesCode }) =>
-  `ORDER#${pad(index)}#${type.speciesScoped ? `${speciesCode}#` : ''}${code}`
+export const sortKey = (type, { index, code, speciesCode }) => {
+  const speciesPart = type.speciesScoped ? `${speciesCode}#` : ''
+  return `ORDER#${pad(index)}#${speciesPart}${code}`
+}
 
 export const indexKeys = (type, item) => ({
   GSI1PK: `CODE#${type.key}`,

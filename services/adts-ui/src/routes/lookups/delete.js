@@ -91,7 +91,7 @@ const saveDelete = lookupHandler(async (request, h, definition) => {
   return backendFailure(h, result)
 })
 
-export default (server) => {
+export default function registerDeleteRoutes (server) {
   server.route([
     { method: 'GET', path: '/crud/{n}/delete', handler: showDelete },
     { method: 'POST', path: '/crud/{n}/delete', handler: saveDelete }

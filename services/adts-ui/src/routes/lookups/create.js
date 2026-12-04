@@ -25,7 +25,9 @@ const blankRows = (definition) =>
     values: Object.fromEntries(definition.fields.map(({ name, input }) => [name, input === 'boolean' ? false : '']))
   }))
 
-const renderCreate = (h, definition, speciesOptions, rows, errors = { summary: [], byField: {}, general: [] }, status = 200) =>
+const noErrors = () => ({ summary: [], byField: {}, general: [] })
+
+const renderCreate = (h, definition, speciesOptions, rows, errors = noErrors(), status = 200) =>
   h.view('lookups/create.njk', {
     pageTitle: `Create ${definition.label} Lookup Table Values`,
     definition,
@@ -69,7 +71,7 @@ const saveCreate = lookupHandler(async (request, h, definition) => {
   return renderCreate(h, definition, species.options, rows, errors, result.status === CONFLICT ? CONFLICT : BAD_REQUEST)
 })
 
-export default (server) => {
+export default function registerCreateRoutes (server) {
   server.route([
     { method: 'GET', path: '/crud/{n}/create', handler: showCreate },
     { method: 'POST', path: '/crud/{n}/create', handler: saveCreate }

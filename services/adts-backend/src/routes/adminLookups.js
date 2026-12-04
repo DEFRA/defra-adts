@@ -20,6 +20,7 @@ import {
 const PAGE_SIZE = 50
 const DEFAULT_USER = 'unauthenticated'
 const MAX_USER_LENGTH = 200
+const MAX_SEARCH_LENGTH = 200
 
 const { HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_CONFLICT, HTTP_STATUS_SERVICE_UNAVAILABLE } = constants
 
@@ -67,7 +68,7 @@ const matchesSearch = (type, item, search) =>
 
 const listQuerySchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
-  search: Joi.string().trim().allow('').max(200).default(''),
+  search: Joi.string().trim().allow('').max(MAX_SEARCH_LENGTH).default(''),
   pageSize: Joi.alternatives().try(Joi.number().valid(PAGE_SIZE), Joi.string().valid('all')).default(PAGE_SIZE)
 })
 

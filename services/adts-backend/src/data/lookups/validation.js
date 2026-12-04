@@ -92,6 +92,13 @@ const identity = (type, row) => type.speciesScoped
 const duplicateMessage = 'Code is already used'
 
 // Reports codes repeated in the submission and, when `existing` is given, codes already stored.
+const duplicateMessageFor = (key, seen, stored) => {
+  if (seen.has(key)) {
+    return `${duplicateMessage} in this submission`
+  }
+  return stored.has(key) ? duplicateMessage : null
+}
+
 export const findDuplicateCodes = (type, rows, existing) => {
   const stored = new Set((existing ?? []).map((item) => identity(type, item)))
   const seen = new Set()
@@ -99,10 +106,9 @@ export const findDuplicateCodes = (type, rows, existing) => {
 
   rows.forEach((row) => {
     const key = identity(type, row)
-    if (seen.has(key)) {
-      errors.push({ row: row.row, field: 'code', message: `${duplicateMessage} in this submission` })
-    } else if (stored.has(key)) {
-      errors.push({ row: row.row, field: 'code', message: duplicateMessage })
+    const message = duplicateMessageFor(key, seen, stored)
+    if (message) {
+      errors.push({ row: row.row, field: 'code', message })
     }
     seen.add(key)
   })

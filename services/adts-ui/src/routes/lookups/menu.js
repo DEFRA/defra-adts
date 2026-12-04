@@ -1,6 +1,6 @@
 import { lookupDefinitions } from '../../lookups/definitions.js'
 
-export default (server) => {
+export default function registerMenuRoutes (server) {
   server.route([
     {
       method: 'GET',

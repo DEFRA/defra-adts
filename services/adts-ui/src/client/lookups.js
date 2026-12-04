@@ -29,7 +29,7 @@ export const initLookupUnsavedWarning = (doc = document, win = window) => {
 
   const hideWarning = () => {
     warning.hidden = true
-    pending = undefined
+    pending = null
     opener?.focus?.()
   }
 
@@ -51,7 +51,6 @@ export const initLookupUnsavedWarning = (doc = document, win = window) => {
   win.addEventListener('beforeunload', (event) => {
     if (dirty && !submitting) {
       event.preventDefault()
-      event.returnValue = ''
     }
   })
 }

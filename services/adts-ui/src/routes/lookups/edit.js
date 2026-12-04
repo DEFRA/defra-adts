@@ -14,6 +14,7 @@ import {
 
 const BAD_REQUEST = 400
 const CONFLICT = 409
+const NOT_FOUND = 404
 const ROW_ERRORS = new Set(['validation_error', 'conflict', 'not_found', 'duplicate_code'])
 
 const toRow = (item, index) => ({
@@ -26,7 +27,9 @@ const toRow = (item, index) => ({
   values: item.values
 })
 
-const renderEdit = (h, request, definition, { data, speciesOptions, rows, errors = { summary: [], byField: {}, general: [] }, status = 200 }) =>
+const noErrors = () => ({ summary: [], byField: {}, general: [] })
+
+const renderEdit = (h, request, definition, { data, speciesOptions, rows, errors = noErrors(), status = 200 }) =>
   h.view('lookups/edit.njk', {
     pageTitle: `Edit ${definition.label} Lookup Table`,
     definition,
@@ -62,6 +65,16 @@ const showEdit = lookupHandler(async (request, h, definition) => {
   return renderEdit(h, request, definition, { ...loaded, rows })
 })
 
+const noRowsChanged = (request, h, definition, page) => {
+  request.yar.flash(CONFIRMATION_KEY, 'No changes to save')
+  return h.redirect(editUrl(definition, { page }))
+}
+
+const savedMessage = (updated = 0) => `Changes saved (${updated} ${updated === 1 ? 'item' : 'items'} updated)`
+
+const isRowFailure = (result) =>
+  ROW_ERRORS.has(result.category) && !(result.status === NOT_FOUND && !result.errors.length)
+
 const saveEdit = lookupHandler(async (request, h, definition) => {
   const payload = request.payload ?? {}
   const page = parsePage(payload.page)
@@ -75,27 +88,26 @@ const saveEdit = lookupHandler(async (request, h, definition) => {
   // Only rows the administrator changed are saved, so untouched rows are never revalidated
   const changed = rows.filter((row) => !loaded.data.items.some((item) => isUnchanged(row, item, definition)))
   if (!changed.length) {
-    request.yar.flash(CONFIRMATION_KEY, 'No changes to save')
-    return h.redirect(editUrl(definition, { page }))
+    return noRowsChanged(request, h, definition, page)
   }
 
   const result = await updateLookupItems(definition.code, toUpdateItems(changed, definition))
 
   if (result.ok) {
-    request.yar.flash(CONFIRMATION_KEY, `Changes saved (${result.data.updated ?? 0} ${result.data.updated === 1 ? 'item' : 'items'} updated)`)
+    request.yar.flash(CONFIRMATION_KEY, savedMessage(result.data.updated))
     return h.redirect(editUrl(definition, { page }))
   }
 
-  if (!ROW_ERRORS.has(result.category) || (result.status === 404 && !result.errors.length)) {
+  if (!isRowFailure(result)) {
     return backendFailure(h, result)
   }
 
   const errors = buildErrors(changed, result.errors, definition, { labelRow: (row) => `Item ${row.position}` })
-  const status = result.status === CONFLICT || result.status === 404 ? CONFLICT : BAD_REQUEST
+  const status = result.status === CONFLICT || result.status === NOT_FOUND ? CONFLICT : BAD_REQUEST
   return renderEdit(h, request, definition, { ...loaded, rows, errors, status })
 })
 
-export default (server) => {
+export default function registerEditRoutes (server) {
   server.route([
     { method: 'GET', path: '/crud/{n}/edit', handler: showEdit },
     { method: 'POST', path: '/crud/{n}/edit', handler: saveEdit }

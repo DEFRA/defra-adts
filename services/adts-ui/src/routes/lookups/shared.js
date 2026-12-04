@@ -51,7 +51,8 @@ export const editUrl = (definition, { page } = {}) => {
     query.set('page', String(page))
   }
   const suffix = query.toString()
-  return `/crud/${definition.number}/edit${suffix ? `?${suffix}` : ''}`
+  const base = `/crud/${definition.number}/edit`
+  return suffix ? `${base}?${suffix}` : base
 }
 
 export const loadSpeciesOptions = async (definition) => {
@@ -143,6 +144,25 @@ export const toCreateItems = (rows, definition) =>
     )
   }))
 
+const unmatchedEntry = (error, rows) => {
+  if (error.code) {
+    const item = rows.find(({ code }) => code === error.code)
+    const text = `Item ${error.code} ${CHANGED_BY_SOMEONE_ELSE}`
+    return { entry: { text, href: item ? `#row-${item.row}` : '#' }, general: text }
+  }
+  return { entry: { text: error.message || 'There is a problem with the submitted values', href: '#' } }
+}
+
+const rowEntry = (error, source, fieldNames, labelRow) => {
+  const field = fieldNames.has(error.field) ? error.field : undefined
+  const id = field ? `${field}-${source.row}` : `row-${source.row}`
+  const text = error.message || 'Enter a valid value'
+  return {
+    entry: { text: `${labelRow(source)}: ${text}`, href: `#${id}` },
+    field: field && { key: `${field}_${source.row}`, text }
+  }
+}
+
 // Maps backend { row, field, message } errors onto the form rows and an error summary.
 export const buildErrors = (rows, backendErrors, definition, { labelRow }) => {
   const summary = []
@@ -152,23 +172,15 @@ export const buildErrors = (rows, backendErrors, definition, { labelRow }) => {
 
   for (const error of backendErrors) {
     const source = Number.isInteger(error.row) ? rows[error.row - 1] : undefined
-    if (error.code && !source) {
-      const item = rows.find(({ code }) => code === error.code)
-      const message = `Item ${error.code} ${CHANGED_BY_SOMEONE_ELSE}`
-      summary.push({ text: message, href: item ? `#row-${item.row}` : '#' })
-      general.push(message)
-      continue
+    const result = source
+      ? rowEntry(error, source, fieldNames, labelRow)
+      : unmatchedEntry(error, rows)
+    summary.push(result.entry)
+    if (result.general) {
+      general.push(result.general)
     }
-    if (!source) {
-      summary.push({ text: error.message || 'There is a problem with the submitted values', href: '#' })
-      continue
-    }
-    const field = fieldNames.has(error.field) ? error.field : undefined
-    const id = field ? `${field}-${source.row}` : `row-${source.row}`
-    const message = error.message || 'Enter a valid value'
-    summary.push({ text: `${labelRow(source)}: ${message}`, href: `#${id}` })
-    if (field) {
-      byField[`${field}_${source.row}`] = message
+    if (result.field) {
+      byField[result.field.key] = result.field.text
     }
   }
 

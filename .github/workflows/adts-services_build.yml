@@ -241,7 +241,8 @@ jobs:
         needs.validate_services.result == 'success' &&
         (
           needs.detect_changes.outputs.any_service == 'true' ||
-          needs.detect_changes.outputs.e2e_tests == 'true'
+          needs.detect_changes.outputs.e2e_tests == 'true' ||
+          needs.detect_changes.outputs.reference_data == 'true'
         )
        }}
 
@@ -331,7 +332,7 @@ jobs:
       seed-file-directory: >-
         ${{
           inputs.environment != 'prdldncda'
-          && 'local/dynamodb/non_prod_seed'
+          && 'local/dynamodb/test_seed'
           || 'local/dynamodb/seed'
         }}
       aws-account-id: ${{ vars['AWS_ECR_ROLE_ACCOUNT_ID'] }}

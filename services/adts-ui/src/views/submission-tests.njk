@@ -1,11 +1,11 @@
 {% extends "govuk/template.njk" %}
 
-{% from "govuk/components/header/macro.njk" import govukHeader %}
 {% from "govuk/components/back-link/macro.njk" import govukBackLink %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
+{% from "macros/serviceHeader.njk" import appServiceHeader %}
 
 {% block pageTitle %}{% if clientSummaryError or searchError or saveError or errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product or errors.basket %}Error: {% endif %}Choose tests – ADTS{% endblock %}
 
@@ -14,14 +14,7 @@
 {% endblock %}
 
 {% block header %}
-  {{ govukHeader({
-    serviceName: "Animal Disease Testing Service",
-    serviceUrl: "/",
-    navigation: [
-      { text: "My Account", href: "#" },
-      { text: "Sign out", href: "#" }
-    ]
-  }) }}
+  {{ appServiceHeader() }}
 {% endblock %}
 
 {% block content %}

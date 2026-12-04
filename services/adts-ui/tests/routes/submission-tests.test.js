@@ -132,6 +132,10 @@ describe('Submission choose tests page', () => {
     const response = await server.inject({ method: 'GET', url })
 
     expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('href="/auth/account"')
+    expect(response.payload).toContain('action="/auth/sign-out"')
+    expect(response.payload).toMatch(/href="\/auth\/account"[^>]*>\s*My Account\s*</)
+    expect(response.payload).toContain('>Sign out</button>')
     expect(response.payload).toContain('4. Choose tests')
     expect(response.payload).toContain('name="advice" type="radio" value="no" checked')
     expect(response.payload).toContain('name="searchTerm"')

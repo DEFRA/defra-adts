@@ -147,6 +147,9 @@ describe('GET /GetAnimalDetails', () => {
     expect(response.statusCode).toBe(200)
     expect(response.result).toEqual({
       speciesId: 'CATTLE',
+      isAvian: false,
+      isMammal: true,
+      isRuminant: true,
       ageCategories: [{ value: 'ADULT', label: 'Adult' }],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -158,8 +161,8 @@ describe('GET /GetAnimalDetails', () => {
       keepingTypes: [{ value: 'OUTDOOR', label: 'Outdoor' }],
       breeds: [{ value: 'HOLSTEIN_FRIESIAN', label: 'Holstein Friesian' }],
       sexes: [{ value: 'FEMALE', label: 'Female' }],
-      clinicalSigns: [],
-      organicAccreditationApplicable: true
+      organicAccreditationApplicable: true,
+      clinicalSigns: []
     })
     expect(docClient.send.mock.calls.some(([command]) =>
       command.input.IndexName === 'ByCode' &&
@@ -169,6 +172,9 @@ describe('GET /GetAnimalDetails', () => {
     expect(docClient.send.mock.calls.map(([command]) =>
       command.input.ExpressionAttributeValues[':pk']
     )).toContain('REF#SPECIES_ANIMAL_BREED')
+    expect(docClient.send.mock.calls.map(([command]) =>
+      command.input.ExpressionAttributeValues[':pk']
+    )).toContain('REF#CLINICAL_SIGN')
   })
 
   test('rejects a request without speciesId', async () => {

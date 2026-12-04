@@ -85,7 +85,7 @@ const sendTransaction = async (docClient, operations) => {
 
   try {
     await docClient.send(new TransactWriteCommand({
-      TransactItems: operations.map(({ code, ...operation }) => operation)
+      TransactItems: operations.map(({ _code, ...operation }) => operation)
     }))
   } catch (error) {
     if (error.name !== 'TransactionCanceledException') {

@@ -21,6 +21,7 @@ const PAGE_SIZE = 50
 const DEFAULT_USER = 'unauthenticated'
 const MAX_USER_LENGTH = 200
 const MAX_SEARCH_LENGTH = 200
+const ITEMS_PATH = '/admin/lookups/{type}/items'
 
 const { HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_CONFLICT, HTTP_STATUS_SERVICE_UNAVAILABLE } = constants
 
@@ -297,19 +298,19 @@ const registerAdminLookupRoutes = (server, getDynamoClient) => {
     },
     {
       method: 'POST',
-      path: '/admin/lookups/{type}/items',
+      path: ITEMS_PATH,
       options,
       handler: handleCreate(getDynamoClient)
     },
     {
       method: 'PUT',
-      path: '/admin/lookups/{type}/items',
+      path: ITEMS_PATH,
       options,
       handler: handleUpdate(getDynamoClient)
     },
     {
       method: 'DELETE',
-      path: '/admin/lookups/{type}/items',
+      path: ITEMS_PATH,
       options: { ...options, validate: { query: deleteQuerySchema } },
       handler: handleDelete(getDynamoClient)
     }

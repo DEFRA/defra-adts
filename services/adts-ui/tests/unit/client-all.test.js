@@ -30,6 +30,8 @@ const createSearchPage = ({
   const results = createSearchResults()
   const input = { value: searchTerm, addEventListener: jest.fn() }
   const continueSearchTermInput = { value: '' }
+  const continueClinicalCategoryInput = { value: '' }
+  const continueSampleTypeInput = { value: '' }
   const continueForm = { addEventListener: jest.fn() }
   const searchForm = {
     dataset: { resultsUrl: '/submission-04-tests/results' },
@@ -70,6 +72,8 @@ const createSearchPage = ({
         return mode === 'advisor' ? advisorForm : null
       }
       if (selector === '[data-continue-search-term]') return continueSearchTermInput
+      if (selector === '[data-continue-clinical-category]') return continueClinicalCategoryInput
+      if (selector === '[data-continue-sample-type]') return continueSampleTypeInput
       if (selector === '[data-test-continue-form]') return continueForm
       if (selector === '[data-test-results]') return results
       return null
@@ -92,6 +96,8 @@ const createSearchPage = ({
     updatedResults,
     input,
     continueSearchTermInput,
+    continueClinicalCategoryInput,
+    continueSampleTypeInput,
     continueForm,
     searchForm,
     advisorCategory,
@@ -847,6 +853,12 @@ describe('client initialization', () => {
     expect(page.advisorSampleType.value).toBe('Swab')
     expect(page.results.replaceWith).toHaveBeenCalledWith(updatedResults)
     expect(updatedResults.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+
+    page.advisorCategory.value = 'RESPIRATORY'
+    page.advisorSampleType.value = 'Blood'
+    page.continueForm.addEventListener.mock.calls[0][1]()
+    expect(page.continueClinicalCategoryInput.value).toBe('RESPIRATORY')
+    expect(page.continueSampleTypeInput.value).toBe('Blood')
   })
 
   test('clears advisor results without a category and shows a fetch error', async () => {

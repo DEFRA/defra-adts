@@ -356,6 +356,41 @@ describe('Submission choose tests page', () => {
       })
   })
 
+  test('keeps advisor recommendations after continuing with an empty basket', async () => {
+    const speciesResponse = await selectSpecies()
+    const adviceResponse = await post(
+      { advice: 'yes', intent: 'selectAdvice' },
+      { cookie: getCookieHeader(speciesResponse) }
+    )
+    const advisorResponse = await post({
+      advice: 'yes',
+      intent: 'advisorSearch',
+      clinicalCategory: 'ENTERIC',
+      sampleType: 'Swab'
+    }, { cookie: getCookieHeader(adviceResponse) })
+    expect(advisorResponse.statusCode).toBe(200)
+    expect(advisorResponse.payload).toContain(product.name)
+
+    const response = await post({
+      advice: 'yes',
+      intent: 'continue',
+      clinicalCategory: 'ENTERIC',
+      sampleType: 'Swab'
+    }, { cookie: getCookieHeader(adviceResponse) })
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('1 recommended test found')
+    expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('value="ENTERIC" selected')
+    expect(response.payload).toContain('value="Swab" selected')
+    expect(response.payload).toMatch(
+      /<a href="#test-results">Please add at least one test to the basket<\/a>/
+    )
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3200/v1/products?filter=Enteric&species=1'
+    )
+  })
+
   test('shows a no-results state when the search is empty', async () => {
     globalThis.fetch.mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/GetClients') {

@@ -20,27 +20,43 @@ const handleContinue = async (
   submissionFormStateKey,
   submissionFormState,
   advice,
-  searchTerm
+  searchTerm,
+  clinicalCategory,
+  sampleType
 ) => {
   const basket = getBasket(submissionFormState)
   if (!basket.length) {
     const lastSearchTerm = advice === 'no'
       ? searchTerm || getLastManualSearchTerm(request)
       : ''
+    const advisorResult = advice === 'yes' && clinicalCategory
+      ? await loadAdvisorProducts(submissionFormState, clinicalCategory, request, sampleType)
+      : null
     const productsResult = lastSearchTerm
       ? await safeLoad(
-          () => searchProducts(submissionFormState, lastSearchTerm, request),
-          'Error searching tests:'
-        )
+        () => searchProducts(submissionFormState, lastSearchTerm, request),
+        'Error searching tests:'
+      )
       : { data: [] }
 
     return renderPage(request, h, submissionFormState, {
       advice,
+      clinicalCategory,
+      sampleType,
       searchTerm: lastSearchTerm,
-      results: productsResult.data || [],
-      hasSearched: Boolean(lastSearchTerm) && !productsResult.error,
-      searchError: Boolean(productsResult.error),
-      errors: { basket: EMPTY_BASKET_ERROR }
+      sampleTypeOptions: advisorResult?.data?.sampleTypeOptions || [],
+      results: advice === 'yes'
+        ? advisorResult?.data?.results || []
+        : productsResult.data || [],
+      hasSearched: advice === 'yes'
+        ? Boolean(advisorResult && !advisorResult.error &&
+          !advisorResult.validationError && !advisorResult.data?.unavailable)
+        : Boolean(lastSearchTerm) && !productsResult.error,
+      searchError: Boolean(productsResult.error || advisorResult?.error),
+      errors: {
+        basket: EMPTY_BASKET_ERROR,
+        ...(advisorResult?.validationError && { clinicalCategory: advisorResult.validationError })
+      }
     })
   }
 
@@ -228,7 +244,9 @@ export const handleSubmissionTestsPost = async (request, h, submissionFormStateK
       submissionFormStateKey,
       submissionFormState,
       advice,
-      text(payload.searchTerm)
+      text(payload.searchTerm),
+      text(payload.clinicalCategory),
+      text(payload.sampleType)
     )
   }
   if (intent === 'selectAdvice') {

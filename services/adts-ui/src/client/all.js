@@ -359,6 +359,8 @@ const testLoadErrorMessage = 'Tests could not be loaded. Try again later.'
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
 const continueSearchTermInput = document.querySelector('[data-continue-search-term]')
+const continueClinicalCategoryInput = document.querySelector('[data-continue-clinical-category]')
+const continueSampleTypeInput = document.querySelector('[data-continue-sample-type]')
 const continueForm = document.querySelector('[data-test-continue-form]')
 let testResults = document.querySelector(testResultsSelector)
 
@@ -561,6 +563,15 @@ if (advisorForm && advisorCategory && advisorSampleType &&
       }
     })
   }
+
+  continueForm?.addEventListener('submit', () => {
+    if (continueClinicalCategoryInput) {
+      continueClinicalCategoryInput.value = advisorCategory.value
+    }
+    if (continueSampleTypeInput) {
+      continueSampleTypeInput.value = advisorSampleType.value
+    }
+  })
 
   const scheduleAdvisorSearch = () => {
     clearTimeout(debounceTimer)

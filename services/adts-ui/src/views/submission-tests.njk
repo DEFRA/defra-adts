@@ -60,7 +60,20 @@
     <div class="govuk-error-summary" role="alert" aria-labelledby="error-summary-title" tabindex="-1">
       <h2 class="govuk-error-summary__title" id="error-summary-title">There is a problem</h2>
       <div class="govuk-error-summary__body">
-        <p class="govuk-body">{{ errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product }}</p>
+        <ul class="govuk-list govuk-error-summary__list">
+          {% if errors.searchTerm %}
+            <li><a href="#searchTerm">{{ errors.searchTerm }}</a></li>
+          {% endif %}
+          {% if errors.advice %}
+            <li><a href="#advice-no">{{ errors.advice }}</a></li>
+          {% endif %}
+          {% if errors.clinicalCategory %}
+            <li><a href="#clinicalCategory">{{ errors.clinicalCategory }}</a></li>
+          {% endif %}
+          {% if errors.product %}
+            <li><a href="#test-results">{{ errors.product }}</a></li>
+          {% endif %}
+        </ul>
       </div>
     </div>
   {% endif %}
@@ -82,7 +95,9 @@
     <div class="govuk-error-summary" role="alert" aria-labelledby="basket-error-summary-title" tabindex="-1">
       <h2 class="govuk-error-summary__title" id="basket-error-summary-title">There is a problem</h2>
       <div class="govuk-error-summary__body">
-        <p class="govuk-body">{{ errors.basket }}</p>
+        <ul class="govuk-list govuk-error-summary__list">
+          <li><a href="#test-results">{{ errors.basket }}</a></li>
+        </ul>
       </div>
     </div>
   {% endif %}
@@ -108,7 +123,7 @@
         </fieldset>
         <input type="hidden" name="intent" value="selectAdvice">
         <noscript>
-          <button class="govuk-button" type="submit">Update advice choice</button>
+          <button class="govuk-button govuk-button--secondary" type="submit">Update advice choice</button>
         </noscript>
       </form>
 
@@ -126,7 +141,9 @@
           </div>
 
           <input type="hidden" name="intent" value="search">
-          <button class="govuk-button" type="submit" data-test-search-submit>Search</button>
+          <noscript>
+            <button class="govuk-button govuk-button--secondary" type="submit">Search</button>
+          </noscript>
         </form>
       {% else %}
         {% if advisorUnavailable %}
@@ -159,7 +176,9 @@
                 {% endfor %}
               </select>
             </div>
-            <button class="govuk-button" type="submit" data-advisor-submit>Get recommendations</button>
+            <noscript>
+              <button class="govuk-button govuk-button--secondary" type="submit">Get recommendations</button>
+            </noscript>
           </form>
         {% endif %}
       {% endif %}
@@ -190,7 +209,7 @@
         {% if basketSummary.totalItems %}
           <p class="govuk-body">Prices are indicative only - discounts for volume testing may be applied.</p>
           <div class="app-basket-summary__actions">
-            {{ govukButton({ text: "View basket", href: "/submission-05-basket" }) }}
+            {{ govukButton({ text: "View basket", href: "/submission-05-basket", classes: "govuk-button--secondary" }) }}
           </div>
         {% else %}
           <p class="govuk-body">No tests in basket</p>

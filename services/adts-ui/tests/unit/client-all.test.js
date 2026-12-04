@@ -31,12 +31,10 @@ const createSearchPage = ({
   const input = { value: searchTerm, addEventListener: jest.fn() }
   const continueSearchTermInput = { value: '' }
   const continueForm = { addEventListener: jest.fn() }
-  const submit = { hidden: false }
   const searchForm = {
     dataset: { resultsUrl: '/submission-04-tests/results' },
     querySelector: jest.fn((selector) => {
       if (selector === '[data-test-search-input]') return input
-      if (selector === '[data-test-search-submit]') return submit
       return null
     }),
     addEventListener: jest.fn()
@@ -48,13 +46,11 @@ const createSearchPage = ({
     replaceChildren: jest.fn(),
     add: jest.fn()
   }
-  const advisorSubmit = { hidden: false }
   const advisorForm = {
     dataset: { resultsUrl: '/submission-04-tests/results' },
     querySelector: jest.fn((selector) => {
       if (selector === '[data-advisor-category]') return advisorCategory
       if (selector === '[data-advisor-sample-type]') return advisorSampleType
-      if (selector === '[data-advisor-submit]') return advisorSubmit
       return null
     }),
     addEventListener: jest.fn()
@@ -98,11 +94,9 @@ const createSearchPage = ({
     continueSearchTermInput,
     continueForm,
     searchForm,
-    submit,
     advisorCategory,
     advisorSampleType,
     advisorForm,
-    advisorSubmit,
     createdElements
   }
 }
@@ -778,7 +772,6 @@ describe('client initialization', () => {
       jest.useRealTimers()
     }
 
-    expect(page.submit.hidden).toBe(true)
     expect(globalThis.window.fetch).toHaveBeenCalledWith(
       '/submission-04-tests/results?searchTerm=smear&advice=no',
       { headers: { Accept: 'text/html' } }
@@ -843,7 +836,6 @@ describe('client initialization', () => {
     submitHandler({ preventDefault: jest.fn() })
     await new Promise((resolve) => setImmediate(resolve))
 
-    expect(page.advisorSubmit.hidden).toBe(true)
     expect(globalThis.window.fetch).toHaveBeenCalledWith(
       '/submission-04-tests/results?advice=yes&clinicalCategory=ENTERIC&sampleType=Swab',
       { headers: { Accept: 'text/html' } }

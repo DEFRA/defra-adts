@@ -1,4 +1,4 @@
-<div id="test-results" data-test-results aria-live="polite" aria-atomic="true">
+<div id="test-results" data-test-results aria-live="polite" aria-atomic="true" tabindex="-1">
   {% if mode == "advisor" %}
     <span hidden data-sample-type-options>
       {% for option in sampleTypeOptions %}
@@ -17,7 +17,7 @@
     {% if results.length %}
       <p class="govuk-body">{{ results.length }} recommended test{% if results.length != 1 %}s{% endif %} found</p>
       {% for test in results %}
-        <section class="govuk-!-margin-bottom-6">
+        <section class="app-result-card govuk-!-margin-bottom-6">
           <h3 class="govuk-heading-m">{{ test.name or test.label or test.productId }}</h3>
           <p class="govuk-body">({{ test.productId }})</p>
           {% if test.productType or test.type %}
@@ -39,7 +39,7 @@
             <input type="hidden" name="clinicalCategory" value="{{ clinicalCategory }}">
             <input type="hidden" name="sampleType" value="{{ sampleType }}">
             <input type="hidden" name="productId" value="{{ test.productId }}">
-            <button class="govuk-button" type="submit">Add {{ test.productId }} to basket</button>
+            <button class="govuk-button govuk-button--secondary" type="submit">Add {{ test.productId }} to basket</button>
           </form>
         </section>
       {% endfor %}
@@ -53,7 +53,7 @@
     {% if results.length %}
       <p class="govuk-body">{{ results.length }} test{% if results.length != 1 %}s{% endif %} found</p>
       {% for test in results %}
-        <section class="govuk-!-margin-bottom-6">
+        <section class="app-result-card govuk-!-margin-bottom-6">
           <h3 class="govuk-heading-m">{{ test.name or test.label or test.productId }}</h3>
           <p class="govuk-body">({{ test.productId }})</p>
           {% if test.productType or test.type %}
@@ -74,7 +74,7 @@
             <input type="hidden" name="intent" value="addToBasket">
             <input type="hidden" name="searchTerm" value="{{ searchTerm }}">
             <input type="hidden" name="productId" value="{{ test.productId }}">
-            <button class="govuk-button" type="submit">Add {{ test.productId }} to basket</button>
+            <button class="govuk-button govuk-button--secondary" type="submit">Add {{ test.productId }} to basket</button>
           </form>
         </section>
       {% endfor %}

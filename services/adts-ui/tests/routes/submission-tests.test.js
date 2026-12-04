@@ -135,9 +135,12 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('4. Choose tests')
     expect(response.payload).toContain('name="advice" type="radio" value="no" checked')
     expect(response.payload).toContain('name="searchTerm"')
-    expect(response.payload).toContain('data-test-search-submit>Search</button>')
     expect(response.payload).toMatch(
-      /<noscript>\s*<button class="govuk-button" type="submit">Update advice choice<\/button>\s*<\/noscript>/
+      /<noscript>\s*<button class="govuk-button govuk-button--secondary" type="submit">Search<\/button>\s*<\/noscript>/
+    )
+    expect(response.payload).toContain('id="test-results" data-test-results aria-live="polite" aria-atomic="true" tabindex="-1"')
+    expect(response.payload).toMatch(
+      /<noscript>\s*<button class="govuk-button govuk-button--secondary" type="submit">Update advice choice<\/button>\s*<\/noscript>/
     )
     expect(response.payload).toContain('No tests in basket')
     expect(response.payload).toMatch(/Total items<\/dt>\s*<dd[^>]*>0<\/dd>/)
@@ -152,7 +155,9 @@ describe('Submission choose tests page', () => {
 
     expect(response.statusCode).toBe(400)
     expect(response.payload).toContain('class="govuk-error-summary"')
-    expect(response.payload).toContain('Please add at least one test to the basket')
+    expect(response.payload).toMatch(
+      /<a href="#test-results">Please add at least one test to the basket<\/a>/
+    )
     expect(response.payload.indexOf('Please add at least one test to the basket'))
       .toBeLessThan(response.payload.indexOf('Do you need advice choosing tests?'))
   })
@@ -174,6 +179,29 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain(product.name)
     expect(response.payload).toContain('Single price £16.20')
     expect(response.payload).toContain(`Add ${product.productId} to basket`)
+    expect(response.payload).toContain(
+      `<button class="govuk-button govuk-button--secondary" type="submit">Add ${product.productId} to basket</button>`
+    )
+    expect(response.payload).toMatch(
+      /<a href="#test-results">Please add at least one test to the basket<\/a>/
+    )
+  })
+
+  test('keeps manually searched results after continuing with an empty basket without JavaScript', async () => {
+    const searchResponse = await post({
+      advice: 'no',
+      intent: 'search',
+      searchTerm: 'smear'
+    })
+    const response = await post(
+      { advice: 'no', intent: 'continue' },
+      { cookie: getCookieHeader(searchResponse) }
+    )
+
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).toContain('name="searchTerm" value="smear"')
+    expect(response.payload).toContain('1 test found')
+    expect(response.payload).toContain(product.name)
   })
 
   test('does not restore search results after the search is cleared', async () => {
@@ -264,6 +292,9 @@ describe('Submission choose tests page', () => {
     )
 
     expect(adviceResponse.statusCode).toBe(200)
+    expect(adviceResponse.payload).toMatch(
+      /<noscript>\s*<button class="govuk-button govuk-button--secondary" type="submit">Get recommendations<\/button>\s*<\/noscript>/
+    )
     expect(adviceResponse.payload).toContain(
       'Please note that test advice is for farmed livestock (cattle, small ruminants, pigs) and farmed birds only.'
     )
@@ -396,6 +427,7 @@ describe('Submission choose tests page', () => {
     }, { cookie: getCookieHeader(searchResponse) })
 
     expect(searchResponse.payload).toContain('Single price £35.00')
+    expect(searchResponse.payload).toContain('class="app-result-card govuk-!-margin-bottom-6"')
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('has been added to your basket')
     expect(response.request.response.source.context.submissionFormState.formData.chooseTests.tests)

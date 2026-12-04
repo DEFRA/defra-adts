@@ -358,12 +358,11 @@ const testLoadErrorClass = 'govuk-error-message'
 const testLoadErrorMessage = 'Tests could not be loaded. Try again later.'
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
-const testSearchSubmit = testSearchForm?.querySelector('[data-test-search-submit]')
 const continueSearchTermInput = document.querySelector('[data-continue-search-term]')
 const continueForm = document.querySelector('[data-test-continue-form]')
 let testResults = document.querySelector(testResultsSelector)
 
-if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
+if (testSearchForm && testSearchInput && testResults &&
   typeof window.fetch === 'function') {
   let debounceTimer
   let requestNumber = 0
@@ -450,7 +449,6 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
     })
   }
 
-  testSearchSubmit.hidden = true
   testSearchInput.addEventListener('input', () => {
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()
@@ -473,10 +471,9 @@ if (testSearchForm && testSearchInput && testSearchSubmit && testResults &&
 const advisorForm = document.querySelector('[data-advisor-form]')
 const advisorCategory = advisorForm?.querySelector('[data-advisor-category]')
 const advisorSampleType = advisorForm?.querySelector('[data-advisor-sample-type]')
-const advisorSubmit = advisorForm?.querySelector('[data-advisor-submit]')
 testResults = document.querySelector(testResultsSelector)
 
-if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
+if (advisorForm && advisorCategory && advisorSampleType &&
   testResults && typeof window.fetch === 'function') {
   let debounceTimer
   let requestNumber = 0
@@ -565,7 +562,6 @@ if (advisorForm && advisorCategory && advisorSampleType && advisorSubmit &&
     })
   }
 
-  advisorSubmit.hidden = true
   const scheduleAdvisorSearch = () => {
     clearTimeout(debounceTimer)
     const currentRequest = nextRequestNumber()

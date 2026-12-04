@@ -211,6 +211,7 @@
   border: 1px solid $govuk-border-colour;
   background-color: govuk-colour("white");
   box-sizing: border-box;
+  padding: govuk-spacing(4);
 }
 
 .app-result-card__header {

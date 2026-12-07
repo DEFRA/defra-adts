@@ -25,6 +25,9 @@ export const getLastManualSearchTerm = (request) =>
 export const setLastManualSearchTerm = (request, searchTerm) =>
   request.yar.set(lastManualSearchTermKey, searchTerm)
 
+export const clearLastManualSearchTerm = (request) =>
+  request.yar.set(lastManualSearchTermKey, '')
+
 const getAnimalCount = (submissionFormState) => {
   const count = submissionFormState.formData?.animalDetails?.numberOfAnimals
   return Number.isInteger(count) && count > 0 ? count : 1

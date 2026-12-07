@@ -132,6 +132,57 @@ describe('Continue draft route', () => {
     })
   })
 
+  test('does not carry previous test searches into a continued draft', async () => {
+    const formData = {
+      animalDetails: { speciesId: '7', species: 'Sheep' },
+      chooseTests: { advice: 'no', tests: [] }
+    }
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).endsWith('/drafts/draft-002')) {
+        return new Response(JSON.stringify({
+          draftId: 'draft-002',
+          status: 'Draft',
+          revision: 1,
+          lastSavedPage: 'chooseTests',
+          formData
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+
+      if (String(url).startsWith('http://localhost:3200/v1/products?')) {
+        return new Response(JSON.stringify([{
+          productId: 'TC-OLD',
+          name: 'Previous submission test'
+        }]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+
+    const previousSearch = await server.inject({
+      method: 'GET',
+      url: '/submission-04-tests/results?searchTerm=old-query&advice=no'
+    })
+    const continueResponse = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-002/continue',
+      headers: { cookie: getCookieHeader(previousSearch) }
+    })
+    const resumedResponse = await server.inject({
+      method: 'POST',
+      url: '/submission-04-tests',
+      payload: { advice: 'no', intent: 'continue' },
+      headers: { cookie: getCookieHeader(continueResponse) }
+    })
+
+    expect(continueResponse.headers.location).toBe('/submission-04-tests')
+    expect(resumedResponse.statusCode).toBe(400)
+    expect(resumedResponse.payload).not.toContain('Previous submission test')
+    expect(resumedResponse.payload).not.toContain('old-query')
+    expect(globalThis.fetch.mock.calls.filter(([url]) =>
+      String(url).startsWith('http://localhost:3200/v1/products?')
+    )).toHaveLength(1)
+  })
+
   test('continues saving a resumed draft with its current revision', async () => {
     const formData = {
       clientDetails: { name: 'Acme Farm' },

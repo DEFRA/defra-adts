@@ -228,6 +228,27 @@ describe('Submission choose tests page', () => {
     expect(response.payload).not.toContain(product.name)
   })
 
+  test('does not carry search results into a new submission', async () => {
+    const searchResponse = await server.inject({
+      method: 'GET',
+      url: `${url}/results?searchTerm=smear&advice=no`
+    })
+    const startResponse = await server.inject({
+      method: 'GET',
+      url: '/submission-01-client-details/start?type=sick',
+      headers: { cookie: getCookieHeader(searchResponse) }
+    })
+    const response = await post(
+      { advice: 'no', intent: 'continue' },
+      { cookie: getCookieHeader(startResponse) }
+    )
+
+    expect(startResponse.statusCode).toBe(302)
+    expect(response.statusCode).toBe(400)
+    expect(response.payload).not.toContain(product.name)
+    expect(response.payload).not.toContain('1 test found')
+  })
+
   test('continues to the basket step when at least one test has been added', async () => {
     const addResponse = await post({
       advice: 'no',

@@ -13,6 +13,11 @@ const drafts = new Map()
 const submissions = new Map()
 const requests = []
 
+const respiratoryBloodSamples = [
+  { sampleId: 'CLOTTED_BLOOD', sampleName: 'Clotted Blood', testSampleName: 'Clotted blood', isPooled: false, maxPool: 0, isPairable: false },
+  { sampleId: 'SERUM', sampleName: 'Serum', testSampleName: 'Serum', isPooled: false, maxPool: 0, isPairable: false }
+]
+
 const products = [
   {
     productId: 'PC0203',
@@ -25,6 +30,226 @@ const products = [
     isFOP: false,
     isSOP: false,
     sampleTypes: [{ sampleId: 'SERUM', sampleName: 'Serum', testSampleName: 'Serum', isPooled: false, maxPool: 0, isPairable: false }],
+    options: []
+  },
+  {
+    productId: 'PC0384',
+    name: 'Bov.Resp.Dis. Serol. Package A',
+    species: ['CATTLE'],
+    productType: 'Package',
+    type: 'PACKAGE',
+    isFOP: false,
+    isSOP: false,
+    sampleTypes: [
+      { sampleId: 'CLOTTED_BLOOD', sampleName: 'Clotted Blood', testSampleName: 'Clotted Blood', isPooled: false, maxPool: 0, isPairable: true }
+    ],
+    sampleDescription: 'Blood - paired, clotted',
+    description: 'Bovine respiratory disease serology package A',
+    furtherInformation: 'Paired acute and convalescent sera collected 2-3 weeks apart. Ensure blood tubes are fully filled. Individual components may be selected. An IBR gE-deleted iELISA is also available (TC0860).',
+    clinicalSigns: [{
+      clinicalSign: 'Respiratory',
+      ageCategory: 'All',
+      conditionCause: 'IBR, RSV, PI3, BVD'
+    }],
+    constituentTests: [
+      {
+        productId: 'TC0367',
+        name: 'Infectious bovine rhinotracheitis - for use when a quantitative result is required eg diagnosis',
+        price: 7.5,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'iELISA',
+        type: 'TEST',
+        accredited: true
+      },
+      {
+        productId: 'TC0379',
+        name: 'ELISA for RSV Ab',
+        price: 11.3,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: false
+      },
+      {
+        productId: 'TC0376',
+        name: 'ELISA for PI3 Ab',
+        price: 11.6,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: false
+      },
+      {
+        productId: 'TC0390-2',
+        name: 'ELISA for bovine virus diarrhoea/mucosal disease Ab (IDEXX)',
+        price: 4.6,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: [
+          ...respiratoryBloodSamples,
+          { sampleId: 'PLASMA_HEPARINISED', sampleName: 'Plasma Heparinised', testSampleName: 'Plasma Heparinised', isPooled: false, maxPool: 0, isPairable: false }
+        ],
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: false
+      }
+    ],
+    searchTerms: ['respiratory', 'respiratory illness', 'IBR', 'RSV', 'PI3', 'P13', 'BVD'],
+    options: []
+  },
+  {
+    productId: 'PC0385',
+    name: 'Bov.Resp.Dis. Serol. Package B',
+    price: 76.2,
+    species: ['CATTLE'],
+    productType: 'Package',
+    type: 'PACKAGE',
+    accredited: false,
+    maximumTurnaround: 10,
+    averageTurnaround: 10,
+    isFOP: false,
+    isSOP: false,
+    sampleTypes: [
+      { sampleId: 'CLOTTED_BLOOD', sampleName: 'Clotted Blood', testSampleName: 'Clotted Blood', isPooled: false, maxPool: 0, isPairable: true },
+      { sampleId: 'SERUM', sampleName: 'Serum', testSampleName: 'Serum', isPooled: false, maxPool: 0, isPairable: true }
+    ],
+    sampleDescription: 'Blood - paired, clotted',
+    description: 'Bovine respiratory disease serology package B',
+    furtherInformation: 'Paired acute and convalescent sera collected 2-3 weeks apart. Ensure blood tubes are fully filled. Individual components may be selected. An IBR gE-deleted iELISA is also available (TC0860).',
+    clinicalSigns: [{
+      clinicalSign: 'Respiratory',
+      ageCategory: 'All',
+      conditionCause: 'IBR, RSV, PI3, BVD, Mycoplasma bovis and Histophilus somni (Serology)'
+    }],
+    constituentTests: [
+      {
+        productId: 'TC0367',
+        name: 'Infectious bovine rhinotracheitis - for use when a quantitative result is required eg diagnosis',
+        price: 7.5,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'iELISA',
+        type: 'TEST',
+        accredited: true
+      },
+      {
+        productId: 'TC0379',
+        name: 'ELISA for RSV Ab',
+        price: 11.3,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: false
+      },
+      {
+        productId: 'TC0376',
+        name: 'ELISA for PI3 Ab',
+        price: 11.6,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: false
+      },
+      {
+        productId: 'TC0390-2',
+        name: 'ELISA for bovine virus diarrhoea/mucosal disease Ab (IDEXX)',
+        price: 4.6,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: [
+          ...respiratoryBloodSamples,
+          { sampleId: 'PLASMA_HEPARINISED', sampleName: 'Plasma Heparinised', testSampleName: 'Plasma Heparinised', isPooled: false, maxPool: 0, isPairable: false }
+        ],
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: false
+      },
+      {
+        productId: 'TC0364',
+        name: 'CFT for Histophilus somni (H. somnus) Ab',
+        price: 38.3,
+        maximumTurnaround: 10,
+        averageTurnaround: 10,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'CFT',
+        type: 'TEST',
+        accredited: true
+      },
+      {
+        productId: 'TC0400',
+        name: 'Mycoplasma bovis ELISA',
+        price: 9.2,
+        maximumTurnaround: 7,
+        averageTurnaround: 7,
+        species: ['CATTLE'],
+        sampleTypes: respiratoryBloodSamples,
+        productType: 'ELISA',
+        type: 'TEST',
+        accredited: true
+      }
+    ],
+    searchTerms: [
+      'respiratory',
+      'respiratory illness',
+      'IBR',
+      'RSV',
+      'PI3',
+      'P13',
+      'BVD',
+      'Mycoplasma bovis',
+      'Histophilus somni'
+    ],
+    options: []
+  },
+  {
+    productId: 'TC0101',
+    name: 'Primary bacterial culture and presumptive identification',
+    price: 20.7,
+    species: ['ALL'],
+    productType: 'Culture',
+    type: 'Culture',
+    accredited: true,
+    maximumTurnaround: 7,
+    averageTurnaround: 7,
+    isFOP: false,
+    isSOP: false,
+    sampleTypes: [
+      { sampleId: 'FAECES', sampleName: 'Faeces', testSampleName: 'Faeces', isPooled: false, maxPool: 0, isPairable: false },
+      { sampleId: 'SWAB', sampleName: 'Swab', testSampleName: 'Swab', isPooled: false, maxPool: 0, isPairable: false },
+      { sampleId: 'TISSUE', sampleName: 'Tissue', testSampleName: 'Tissue', isPooled: false, maxPool: 0, isPairable: false },
+      { sampleId: 'TISSUE_UNSPECIFIED', sampleName: 'Tissue Unspecified', testSampleName: 'Tissue Unspecified', isPooled: false, maxPool: 0, isPairable: false }
+    ],
+    clinicalSigns: [{
+      clinicalSign: 'Respiratory',
+      ageCategory: 'All',
+      conditionCause: 'Most bacterial causes of calf pneumonia'
+    }],
+    searchTerms: [
+      'respiratory',
+      'respiratory illness',
+      'calf pneumonia',
+      'bacterial causes'
+    ],
     options: []
   }
 ]
@@ -201,8 +426,11 @@ const handleGet = (endpoint, url, response) => {
       const filter = url.searchParams.get('filter')?.toLowerCase() ?? ''
       const species = url.searchParams.get('species')
       const matches = products.filter((product) =>
-        (!filter || product.name.toLowerCase().includes(filter) || product.productId.toLowerCase() === filter) &&
-        (!species || product.species.includes(species))
+        (!filter ||
+          product.name.toLowerCase().includes(filter) ||
+          product.productId.toLowerCase() === filter ||
+          product.searchTerms?.some((term) => term.toLowerCase().includes(filter))) &&
+        (!species || product.species.includes(species) || product.species.includes('ALL'))
       )
       return sendJson(response, 200, matches)
     }

@@ -85,8 +85,9 @@ describe('Dashboard Layout', () => {
   })
 
   describe('Homepage links', () => {
-    test('renders the new submission subheading and guidance', () => {
-      expect(html).toMatch(/<h2[^>]*>\s*New submission\s*<\/h2>/)
+    test('renders the page heading and new submission guidance', () => {
+      expect(html).toMatch(/<h1[^>]*>\s*New submission\s*<\/h1>/)
+      expect(html).toMatch(/<main[^>]*>[\s\S]*<h1[^>]*>/)
       expect(html).toContain('Start a new sick animal submission or healthy animal submission.')
       expect(html).not.toContain('>Clients<')
     })

@@ -15,11 +15,34 @@ const existingDraft = {
   GSI1SK: '2026-11-18T10:00:00.000Z#DRAFT#123e4567-e89b-12d3-a456-426614174000'
 }
 
+const legacyDraft = {
+  PK: 'DRAFT#oidc-demo-draft',
+  submissionId: 'oidc-demo-draft',
+  ownerId: 'local-test-owner',
+  lastSavedPage: 'species',
+  formData: { animalDetails: { species: 'Cattle' } },
+  status: 'Draft',
+  revision: 2,
+  createdAt: '2026-11-27T09:45:00.000Z',
+  updatedAt: '2026-11-27T10:00:00.000Z'
+}
+
 describe('Draft save route', () => {
   let server
   const docClient = { send: jest.fn() }
   const originalOwner = process.env.LOCAL_DRAFT_OWNER_ID
   const originalNodeEnv = process.env.NODE_ENV
+
+  const mockMappingThen = (...responses) => {
+    const remaining = [...responses]
+    docClient.send.mockImplementation(({ input }) => {
+      if (input.TableName === 'adts-ci-lims-mapping') {
+        return Promise.resolve({ Item: { PK: 'local-test-owner', limsId: 'PVS001' } })
+      }
+      const response = remaining.shift()
+      return response instanceof Error ? Promise.reject(response) : Promise.resolve(response || {})
+    })
+  }
 
   beforeAll(async () => {
     process.env.PORT = '3200'
@@ -49,10 +72,11 @@ describe('Draft save route', () => {
     }
   })
 
-  const post = (payload) => server.inject({ method: 'POST', url: '/drafts', payload })
+  const post = (payload, headers = {}) =>
+    server.inject({ method: 'POST', url: '/drafts', payload, headers })
 
   test('creates a DynamoDB draft using the local development owner', async () => {
-    docClient.send.mockResolvedValue({})
+    mockMappingThen({})
 
     const response = await post({
       lastSavedPage: 'clientDetails',
@@ -65,17 +89,45 @@ describe('Draft save route', () => {
       lastSavedPage: 'clientDetails'
     })
     expect(response.result.draftId).toMatch(/^[\da-f-]{36}$/i)
-    expect(docClient.send.mock.calls[0][0].input.Item).toMatchObject({
+    expect(docClient.send.mock.calls[1][0].input.Item).toMatchObject({
       ownerId: 'local-test-owner',
       lastSavedPage: 'clientDetails',
       formData: { clientDetails: { name: 'Acme Farm' } }
     })
   })
 
+  test('uses the authenticated owner ID for live-mode draft creation', async () => {
+    const originalAuthMode = server.app.authMode
+    const originalLocalOwner = process.env.LOCAL_DRAFT_OWNER_ID
+    const originalNodeEnv = process.env.NODE_ENV
+    server.app.authMode = 'live'
+    process.env.NODE_ENV = 'production'
+    delete process.env.LOCAL_DRAFT_OWNER_ID
+    mockMappingThen({})
+
+    try {
+      const response = await post({
+        lastSavedPage: 'clientDetails',
+        formData: { clientDetails: { name: 'Acme Farm' } }
+      }, { 'x-local-draft-owner-id': 'issuer|subject-123' })
+
+      expect(response.statusCode).toBe(201)
+      expect(docClient.send.mock.calls[1][0].input.Item.ownerId).toBe('issuer|subject-123')
+    } finally {
+      server.app.authMode = originalAuthMode
+      process.env.NODE_ENV = originalNodeEnv
+      if (originalLocalOwner === undefined) {
+        delete process.env.LOCAL_DRAFT_OWNER_ID
+      } else {
+        process.env.LOCAL_DRAFT_OWNER_ID = originalLocalOwner
+      }
+    }
+  })
+
   test('updates an existing draft with its expected revision', async () => {
-    docClient.send
-      .mockResolvedValueOnce({ Item: existingDraft })
-      .mockResolvedValueOnce({
+    mockMappingThen(
+      { Item: existingDraft },
+      {
         Attributes: {
           ...existingDraft,
           lastSavedPage: 'clinicalHistory',
@@ -83,7 +135,8 @@ describe('Draft save route', () => {
           revision: 2,
           updatedAt: '2026-11-18T11:00:00.000Z'
         }
-      })
+      }
+    )
 
     const response = await post({
       draftId: existingDraft.draftId,
@@ -98,7 +151,39 @@ describe('Draft save route', () => {
       revision: 2,
       lastSavedPage: 'clinicalHistory'
     })
-    expect(docClient.send).toHaveBeenCalledTimes(2)
+    expect(docClient.send).toHaveBeenCalledTimes(3)
+  })
+
+  test('updates a legacy draft with a non-UUID ID and title-case status', async () => {
+    const formData = { animalDetails: { species: 'Cattle', speciesId: 'CATTLE' } }
+    mockMappingThen(
+      { Item: legacyDraft },
+      {
+        Attributes: {
+          ...legacyDraft,
+          lastSavedPage: 'species',
+          formData,
+          revision: 3,
+          updatedAt: '2026-11-27T11:00:00.000Z'
+        }
+      }
+    )
+
+    const response = await post({
+      draftId: 'oidc-demo-draft',
+      revision: 2,
+      lastSavedPage: 'species',
+      formData
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.result).toMatchObject({
+      draftId: 'oidc-demo-draft',
+      revision: 3,
+      lastSavedPage: 'species'
+    })
+    expect(docClient.send.mock.calls[2][0].input.ExpressionAttributeValues[':expectedStatus'])
+      .toBe('Draft')
   })
 
   test('rejects invalid snapshots and client-supplied owner IDs', async () => {
@@ -130,7 +215,7 @@ describe('Draft save route', () => {
   })
 
   test('returns a gateway error when DynamoDB cannot save the draft', async () => {
-    docClient.send.mockRejectedValue(new Error('DynamoDB unavailable'))
+    mockMappingThen(new Error('DynamoDB unavailable'))
     jest.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await post({
@@ -141,5 +226,20 @@ describe('Draft save route', () => {
     expect(response.statusCode).toBe(502)
     expect(response.result).toEqual({ error: 'Unable to save draft' })
     expect(console.error).toHaveBeenCalledWith('Error saving draft:', 'DynamoDB unavailable')
+  })
+
+  test('denies draft creation when the CI user has no LIMS mapping', async () => {
+    docClient.send.mockResolvedValue({})
+
+    const response = await post({
+      lastSavedPage: 'clientDetails',
+      formData: { clientDetails: { name: 'Acme Farm' } }
+    })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.result).toEqual({
+      error: 'No LIMS practice is associated with this account'
+    })
+    expect(docClient.send).toHaveBeenCalledTimes(1)
   })
 })

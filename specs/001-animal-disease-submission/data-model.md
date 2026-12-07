@@ -43,7 +43,7 @@ The page heading is “1. Client details”; its introduction says “Tell us ab
 
 Only values the user supplies are persisted; empty optional fields are omitted. A supplied value must be one of the options the backend returned for the species.
 
-Open questions: the maximum number of animals per submission and the animal ID format (assumed 10 and 50 characters); whether the common species/age/purpose option labels come from the backend as assumed; the `GetSpecies` and `GetAnimalDetails` backend endpoints do not yet exist; the UI is built to an assumed shape (see `contracts/backend-methods.md`); the common-species list is fixed to the screenshot (matched to backend species by name); the single-species-per-submission rule is enforced by this step choosing one species for all animals.
+Open questions: the maximum number of animals per submission and the animal ID format (assumed 10 and 50 characters); whether the common species/age/purpose option labels come from the backend as assumed; the UI is built to the backend response shape (see `contracts/backend-methods.md`); the common-species list is fixed to the screenshot (matched to backend species by name); the single-species-per-submission rule is enforced by this step choosing one species for all animals.
 
 ### Step 3: Clinical history
 
@@ -55,6 +55,21 @@ Open questions: the maximum number of animals per submission and the animal ID f
 | Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
 |---|---|---|---|---|
 | `clinicalHistory.sampleTakenDate` | Date the sample was taken | Not specified by the ticket; blank is accepted | Use the GOV.UK date input (`govukDateInput`) with separate day, month and year fields. Blank is accepted; a partially completed date reports which parts are missing. Reject invalid or future dates server-side and store accepted values as `yyyy-mm-dd`. | SUB-09 AC1–AC3, supplied screenshot, and user decision to use the standard GOV.UK date input rather than a calendar control. Implemented. |
+
+### Step 4: Choose tests
+
+**Evidence**
+
+- SUB-12 acceptance criteria AC1–AC3 and supplied screenshots: selecting No enables keyword search; results show a count or a no-results state; a selected test can be added to the basket.
+- SUB-13 acceptance criteria AC1–AC5: selecting Yes shows advice for the previously selected species, category recommendations come from LIMS product search, returned products can be filtered by sample type, and selected products can be added to the basket.
+- SUB-14 acceptance criteria AC1–AC2: Continue is blocked when the basket is empty and displays “Please add at least one test to the basket”.
+- SUB-15 acceptance criterion AC1: adding a product already in the basket does not create another entry.
+- Product search uses the existing `GET /v1/products` route through `adts-backend` to the LIMS product search.
+
+| Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
+|---|---|---|---|---|
+| `chooseTests.advice` | Do you need advice choosing tests? | Defaulted to No | No enables keyword search. Yes derives the advisor group and clinical-sign categories from the selected species; no second species-group selection is needed. | SUB-12 and SUB-13. |
+| `chooseTests.tests` | Tests in basket | At least one test required before continuing | Manual terms or the selected clinical category are sent to LIMS product search with the selected species ID. Advisor results are filtered by sample type. Each distinct test appears once, with quantity equal to `animalDetails.numberOfAnimals`; adding the same product again does not create another entry. Adding a product verifies it is still returned by the corresponding search and persists its product ID, display name, and quantity to the draft. Continue is blocked with an error summary when the basket is empty. | SUB-12 AC1–AC3, SUB-13 AC1–AC5, SUB-14 AC1–AC2, and SUB-15 AC1. |
 
 ### Step 5: Your basket
 

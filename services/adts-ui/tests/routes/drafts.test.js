@@ -8,7 +8,6 @@ describe('Continue draft route', () => {
 
   beforeAll(async () => {
     process.env.PORT = '3000'
-    process.env.NODE_ENV = 'development'
     process.env.LOCAL_DRAFT_OWNER_ID = 'user-456'
     process.env.BACKEND_SERVICE_URL = 'http://localhost:3200'
     process.env.SESSION_SECRET = 'test-session-secret-with-at-least-32-characters'
@@ -70,6 +69,118 @@ describe('Continue draft route', () => {
       lastSavedPage: 'species',
       formData
     })
+  })
+
+  test.each([
+    ['submission-01-client-details', '/submission-01-client-details'],
+    ['submission-02-species', '/submission-02-species'],
+    ['submission-02-animal-details', '/submission-02-animal-details'],
+    ['submission-03-clinical-history', '/submission-03-clinical-history']
+  ])('resumes a draft saved with legacy page name %s', async (lastSavedPage, resumePath) => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      draftId: 'draft-001',
+      status: 'Draft',
+      revision: 1,
+      lastSavedPage,
+      formData: { animalDetails: { speciesId: '7' } }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-001/continue'
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(resumePath)
+  })
+
+  test('resumes a draft saved from the tests page', async () => {
+    const formData = {
+      clientDetails: { name: 'Acme Farm' },
+      animalDetails: { speciesId: '7', species: 'Sheep', numberOfAnimals: 1 },
+      chooseTests: {
+        advice: 'no',
+        tests: [{ productId: 'TC0101', name: 'Bacterial culture', price: 20.7, quantity: 1 }]
+      }
+    }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      draftId: 'draft-001',
+      status: 'Draft',
+      revision: 2,
+      lastSavedPage: 'chooseTests',
+      formData
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const continueResponse = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-001/continue'
+    })
+    const resumedPage = await server.inject({
+      method: 'GET',
+      url: '/submission-04-tests',
+      headers: { cookie: getCookieHeader(continueResponse) }
+    })
+
+    expect(continueResponse.statusCode).toBe(302)
+    expect(continueResponse.headers.location).toBe('/submission-04-tests')
+    expect(resumedPage.statusCode).toBe(200)
+    expect(resumedPage.request.response.source.context.submissionFormState).toEqual({
+      draftId: 'draft-001',
+      draftRevision: 2,
+      lastSavedPage: 'chooseTests',
+      formData
+    })
+  })
+
+  test('does not carry previous test searches into a continued draft', async () => {
+    const formData = {
+      animalDetails: { speciesId: '7', species: 'Sheep' },
+      chooseTests: { advice: 'no', tests: [] }
+    }
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).endsWith('/drafts/draft-002')) {
+        return new Response(JSON.stringify({
+          draftId: 'draft-002',
+          status: 'Draft',
+          revision: 1,
+          lastSavedPage: 'chooseTests',
+          formData
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+
+      if (String(url).startsWith('http://localhost:3200/v1/products?')) {
+        return new Response(JSON.stringify([{
+          productId: 'TC-OLD',
+          name: 'Previous submission test'
+        }]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+
+    const previousSearch = await server.inject({
+      method: 'GET',
+      url: '/submission-04-tests/results?searchTerm=old-query&advice=no'
+    })
+    const continueResponse = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-002/continue',
+      headers: { cookie: getCookieHeader(previousSearch) }
+    })
+    const resumedResponse = await server.inject({
+      method: 'POST',
+      url: '/submission-04-tests',
+      payload: { advice: 'no', intent: 'continue' },
+      headers: { cookie: getCookieHeader(continueResponse) }
+    })
+
+    expect(continueResponse.headers.location).toBe('/submission-04-tests')
+    expect(resumedResponse.statusCode).toBe(400)
+    expect(resumedResponse.payload).not.toContain('Previous submission test')
+    expect(resumedResponse.payload).not.toContain('old-query')
+    expect(globalThis.fetch.mock.calls.filter(([url]) =>
+      String(url).startsWith('http://localhost:3200/v1/products?')
+    )).toHaveLength(1)
   })
 
   test('continues saving a resumed draft with its current revision', async () => {
@@ -137,6 +248,13 @@ describe('Continue draft route', () => {
       revision: 3,
       lastSavedPage: 'animalDetails'
     })
+    const saveRequest = globalThis.fetch.mock.calls.find(([url, options]) =>
+      String(url).endsWith('/drafts') && options?.method === 'POST'
+    )
+    expect(saveRequest[1].headers).toEqual({
+      'Content-Type': 'application/json',
+      'x-local-draft-owner-id': 'user-456'
+    })
   })
 
   test('does not send a draft with an unknown saved page to the beginning of the journey', async () => {
@@ -155,6 +273,8 @@ describe('Continue draft route', () => {
 
     expect(response.statusCode).toBe(422)
     expect(response.payload).toContain('saved progress is unavailable')
+    expect(response.payload).toContain('href="/assets/css/application.css"')
+    expect(response.payload).toContain('src="/assets/js/all.js"')
   })
 
   test('does not fall back to an earlier step when required saved context is missing', async () => {

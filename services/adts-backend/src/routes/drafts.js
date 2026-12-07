@@ -7,18 +7,21 @@ import {
   DraftValidationError,
   draftPageKeys
 } from '../client/drafts.js'
+import { getLimsIdForCiId } from '../data/ciLimsMapping.js'
 
 const saveDraftSchema = Joi.object({
-  draftId: Joi.string().uuid(),
+  draftId: Joi.string().min(1),
   revision: Joi.number().integer().min(1),
   lastSavedPage: Joi.string().valid(...draftPageKeys).required(),
   formData: Joi.object().unknown(true).required()
 }).and('draftId', 'revision')
 
 const getOwnerId = (request) => {
-  const principalId = request.auth?.credentials?.sub
-  if (typeof principalId === 'string' && principalId.trim()) {
-    return principalId.trim()
+  const authenticatedOwnerId = request.server.app.authMode === 'live'
+    ? request.auth?.credentials?.ownerId
+    : undefined
+  if (typeof authenticatedOwnerId === 'string' && authenticatedOwnerId.trim()) {
+    return authenticatedOwnerId.trim()
   }
 
   const localOwnerId = process.env.NODE_ENV === 'development'
@@ -39,6 +42,20 @@ const registerDraftRoutes = (server, getDynamoClient) => {
       if (!ownerId) {
         return h.response({ error: 'An authenticated user is required to save drafts' })
           .code(constants.HTTP_STATUS_UNAUTHORIZED)
+      }
+
+      let pvsId
+      try {
+        pvsId = await getLimsIdForCiId(getDynamoClient(), request.auth.credentials.subject)
+      } catch (error) {
+        console.error('Error retrieving CI-to-LIMS mapping:', error.message)
+        return h.response({ error: 'Unable to retrieve LIMS ID mapping' })
+          .code(constants.HTTP_STATUS_BAD_GATEWAY)
+      }
+
+      if (!pvsId) {
+        return h.response({ error: 'No LIMS practice is associated with this account' })
+          .code(constants.HTTP_STATUS_FORBIDDEN)
       }
 
       try {

@@ -7,6 +7,7 @@ import {
   hasSubmittedClientFields,
   saveClientDraftForAnimalAddress
 } from './selectClientDrafts.js'
+import { clearLastManualSearchTerm } from './submissionTestsHelpers.js'
 import {
   animalAddressFieldNames,
   animalAddressPageName,
@@ -428,8 +429,8 @@ const createPostHandler = (submissionFormStateKey) => async (request, h) => {
     return h.redirect(`/${clientAddressPageName}?intent=new`)
   }
 
-  const clients = await loadClients()
-  const counties = await loadCounties()
+  const clients = await loadClients(request)
+  const counties = await loadCounties(request)
   const selectedClient = clients.find((client) => client.clientId === payload.clientId)
   const selectedAnimalAddress = clients.find((client) =>
     String(client.clientId) === String(payload.animalAddressClientId)
@@ -453,6 +454,7 @@ const getStartRoute = (submissionFormStateKey) => ({
   path: `/${pageName}/start`,
   handler: (request, h) => {
     const submissionType = request.query.type === 'healthy' ? 'healthy' : 'sick'
+    clearLastManualSearchTerm(request)
     request.yar.set(submissionFormStateKey, { formData: { submissionType } })
     request.yar.touch()
     return h.redirect(`/${pageName}`)
@@ -464,8 +466,8 @@ const getClientDetailsRoute = (submissionFormStateKey) => ({
   path: `/${pageName}`,
   handler: async (request, h) => {
     const submissionFormState = request.yar.get(submissionFormStateKey) || {}
-    const clients = await loadClients()
-    const counties = await loadCounties()
+    const clients = await loadClients(request)
+    const counties = await loadCounties(request)
     const intent = request.query.intent
     if (intent === 'newAnimalAddress') {
       return h.redirect(`/${animalAddressPageName}?intent=new`)

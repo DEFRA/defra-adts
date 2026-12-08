@@ -69,7 +69,7 @@ Open questions: the maximum number of animals per submission and the animal ID f
 | Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
 |---|---|---|---|---|
 | `chooseTests.advice` | Do you need advice choosing tests? | Defaulted to No | No enables keyword search. Yes derives the advisor group and clinical-sign categories from the selected species; no second species-group selection is needed. | SUB-12 and SUB-13. |
-| `chooseTests.tests` | Tests in basket | At least one test required before continuing | Manual terms or the selected clinical category are sent to LIMS product search with the selected species ID. Advisor results are filtered by sample type. Each distinct test appears once, with quantity equal to `animalDetails.numberOfAnimals`; adding the same product again does not create another entry. Adding a product verifies it is still returned by the corresponding search and persists its product ID, display name, and quantity to the draft. Continue is blocked with an error summary when the basket is empty. | SUB-12 AC1–AC3, SUB-13 AC1–AC5, SUB-14 AC1–AC2, and SUB-15 AC1. |
+| `chooseTests.tests` | Tests in basket | At least one test required before continuing | This is the single saved test list used by both Choose tests and Your basket; do not persist a separate `basket.items` copy. Manual terms or the selected clinical category are sent to LIMS product search with the selected species ID. Advisor results are filtered by sample type. Each distinct test appears once, with quantity equal to `animalDetails.numberOfAnimals`; adding the same product again does not create another entry. The list stores product ID, display name, price when available, product type, turnaround values, sample type options, and any selected sample type. Continue is blocked with an error summary when the basket is empty. | SUB-12 AC1–AC3, SUB-13 AC1–AC5, SUB-14 AC1–AC2, and SUB-15 AC1. |
 
 ### Step 5: Your basket
 
@@ -81,11 +81,11 @@ Open questions: the maximum number of animals per submission and the animal ID f
 
 | Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
 |---|---|---|---|---|
-| `basket.items` | Tests selected | At least one item to continue | Each item has a `productId`, display `name`, optional `testCode` (falls back to `productId`), and numeric `price` in pounds. Removing an item updates the saved basket and all totals. | SUB-16 AC1–AC3. Basket display and removal implemented; population is owned by the Choose tests stage. |
-| `basket.subtotal` | Subtotal | Derived | Sum of item prices, rounded to pence. | Screenshot supplied for SUB-16. |
+| `chooseTests.tests` | Tests selected | At least one item to continue | The basket displays and updates the same saved test list as Choose tests; an older `basket.items` value is read for compatibility and folded back into `chooseTests.tests` on update. Each item has a `productId`, display `name`, optional `testCode` (falls back to `productId`), numeric `price` in pounds, product type, optional turnaround values, sample type options, and the selected sample type when applicable. Each item also has optional `samples[]` entries indexed by animal, containing `sampleId` and `poolGroupId`; pool-group values are accepted only when the selected sample type is pooled. | SUB-16 AC1–AC3. Basket display and removal implemented. |
+| `basket.subtotal` | Subtotal | Derived | Sum of item prices multiplied by each item's quantity, rounded to pence. | Screenshot supplied for SUB-16. |
 | `basket.vat` | VAT | Derived | 20% of subtotal, rounded to pence; this rate follows the supplied screenshot. | Screenshot supplied for SUB-16. |
 | `basket.total` | Total | Derived | Subtotal plus VAT. | Screenshot supplied for SUB-16. |
-| `basket.items[].sampleType` | Sample type | Required only when multiple sample types are available | A single available sample type is auto-selected; no selector/value is shown or saved when the product has no sample type options. With multiple options, require a valid option before continuing and identify the product in the error summary. | SUB-17 AC1–AC3. Implemented. |
+| `chooseTests.tests[].sampleType` | Sample type | Required only when multiple sample types are available | A single available sample type is auto-selected; no selector/value is shown or saved when the product has no sample type options. With multiple options, require a valid option before continuing and identify the product in the error summary. | SUB-17 AC1–AC3. Implemented. |
 
 ### Client details collection
 

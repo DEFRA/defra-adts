@@ -132,6 +132,47 @@ describe('Continue draft route', () => {
     })
   })
 
+  test('resumes a draft saved on the basket page with its selected tests', async () => {
+    const formData = {
+      clientDetails: { name: 'Acme Farm' },
+      animalDetails: { speciesId: '7', species: 'Sheep', numberOfAnimals: 1 },
+      chooseTests: {
+        advice: 'no',
+        tests: [{
+          productId: 'TC0101',
+          name: 'Bacterial culture',
+          price: 20.7,
+          quantity: 1,
+          sampleTypes: [{ sampleId: 'SWAB', sampleName: 'Swab' }]
+        }]
+      }
+    }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      draftId: 'draft-001',
+      status: 'Draft',
+      revision: 3,
+      lastSavedPage: 'basket',
+      formData
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const continueResponse = await server.inject({
+      method: 'GET',
+      url: '/drafts/draft-001/continue'
+    })
+    const resumedPage = await server.inject({
+      method: 'GET',
+      url: '/submission-05-basket',
+      headers: { cookie: getCookieHeader(continueResponse) }
+    })
+
+    expect(continueResponse.statusCode).toBe(302)
+    expect(continueResponse.headers.location).toBe('/submission-05-basket')
+    expect(resumedPage.statusCode).toBe(200)
+    expect(resumedPage.payload).toContain('Bacterial culture')
+    expect(resumedPage.payload).toContain('£20.70')
+    expect(resumedPage.payload).toContain('Swab')
+  })
+
   test('does not carry previous test searches into a continued draft', async () => {
     const formData = {
       animalDetails: { speciesId: '7', species: 'Sheep' },

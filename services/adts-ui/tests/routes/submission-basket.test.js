@@ -19,8 +19,11 @@ const selectedItems = [
     testCode: 'TC0331',
     name: 'Brachyspira culture',
     price: 37.2,
+    productType: 'Culture',
+    maximumTurnaround: 7,
+    averageTurnaround: 5,
     sampleTypes: [
-      { sampleId: 'CAECAL', sampleName: 'Caecal Contents' },
+      { sampleId: 'CAECAL', sampleName: 'Caecal Contents', isPooled: true },
       { sampleId: 'FAECES', sampleName: 'Faeces' }
     ]
   },
@@ -70,10 +73,19 @@ describe('Submission basket page', () => {
         } else if (request.query.type === 'invalid-items') {
           basket = { items: 'invalid' }
         }
-        request.yar.set('submissionFormState', {
-          ...basketState(items),
-          formData: { ...basketState(items).formData, basket }
-        })
+        const state = basketState(items)
+        const formData = { ...state.formData, basket }
+        if (request.query.animals) {
+          formData.animalDetails = {
+            numberOfAnimals: Number(request.query.animals),
+            animalIds: ['EAR001', 'EAR002']
+          }
+        }
+        if (request.query.type === 'choose-tests') {
+          delete formData.basket
+          formData.chooseTests = { advice: 'no', tests: items }
+        }
+        request.yar.set('submissionFormState', { ...state, formData })
         return h.response('Basket seeded')
       }
     })
@@ -112,6 +124,10 @@ describe('Submission basket page', () => {
     const response = await server.inject({ method: 'GET', url, headers: { cookie } })
 
     expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('href="/auth/account"')
+    expect(response.payload).toMatch(/href="\/auth\/account"[^>]*>\s*My Account\s*</)
+    expect(response.payload).toContain('action="/auth/sign-out"')
+    expect(response.payload).toContain('>Sign out</button>')
     expect(response.payload).toContain('Brachyspira culture')
     expect(response.payload).toContain('TC0331')
     expect(response.payload).toContain('Salmonella test')
@@ -121,10 +137,44 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('£47.30')
     expect(response.payload).toContain('£9.46')
     expect(response.payload).toContain('£56.76')
+    expect(response.payload).toMatch(
+      /<p class="govuk-body govuk-!-text-align-right">Subtotal \(2 items\): £47\.30<\/p>/
+    )
+    expect(response.payload).toMatch(
+      /<p class="govuk-body govuk-!-text-align-right">VAT: £9\.46<\/p>/
+    )
+    expect(response.payload).toContain('Add sample ID')
+    expect(response.payload).toContain('Pool group')
+    expect(response.payload).toContain('Sample 001 for test TC0331')
+    expect(response.payload).toContain('Maximum turnaround days: 7')
+    expect(response.payload).toContain('Average turnaround days: 5')
+    expect(response.payload).toContain('EAR001')
+    expect(response.payload).toMatch(/id="poolGroup-0-0"[^>]*disabled/)
     expect(response.payload).toMatch(/<select class="govuk-select"\s+id="sampleType-0" name="sampleType0"/)
     expect(response.payload).toContain('<option value="CAECAL">Caecal Contents</option>')
     expect(response.payload).toContain('<option value="FAECES">Faeces</option>')
     expect(response.payload).not.toContain('id="sampleType-1"')
+  })
+
+  test('prices each animal separately and totals the number of samples', async () => {
+    const cookie = await seed('animals=2')
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('Subtotal (4 items)')
+    expect(response.payload).toContain('£94.60')
+    expect(response.payload).toContain('£18.92')
+    expect(response.payload).toContain('£113.52')
+    expect(response.payload).toContain('name="sampleId0_0"')
+    expect(response.payload).toContain('name="sampleId0_1"')
+  })
+
+  test('enables pool group input for a selected pooled sample type', async () => {
+    const cookie = await seed('type=saved')
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toMatch(/id="poolGroup-0-0"[^>]*value=""\s*>/)
   })
 
   test('AC2: removes one test, saves the changed basket and recalculates totals', async () => {
@@ -144,11 +194,12 @@ describe('Submission basket page', () => {
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
       lastSavedPage: 'basket',
       formData: {
-        basket: {
-          items: [{ productId: 'TC0452', name: 'Salmonella test', testCode: 'TC0452', price: 10.1 }]
+        chooseTests: {
+          tests: [{ productId: 'TC0452', name: 'Salmonella test', testCode: 'TC0452', price: 10.1 }]
         }
       }
     })
+    expect(JSON.parse(saveRequest[1].body).formData).not.toHaveProperty('basket')
 
     const refreshed = await server.inject({
       method: 'GET',
@@ -161,6 +212,31 @@ describe('Submission basket page', () => {
     expect(refreshed.payload).toContain('£10.10')
     expect(refreshed.payload).toContain('£2.02')
     expect(refreshed.payload).toContain('£12.12')
+  })
+
+  test('shows and saves tests when continuing from a draft saved on Choose tests', async () => {
+    const cookie = await seed('type=choose-tests')
+    const page = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(page.statusCode).toBe(200)
+    expect(page.payload).toContain('Brachyspira culture')
+    expect(page.payload).toContain('£37.20')
+
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'continue', sampleType0: 'FAECES' }
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe('/submission-06-delivery-address')
+    const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
+      requestUrl === 'http://localhost:3200/drafts'
+    )
+    const savedFormData = JSON.parse(saveRequest[1].body).formData
+    expect(savedFormData.chooseTests.tests[0].sampleType).toBe('FAECES')
+    expect(savedFormData).not.toHaveProperty('basket')
   })
 
   test('requires at least one test before continuing', async () => {
@@ -208,7 +284,51 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.basket.items[0].sampleType).toBe('FAECES')
+    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].sampleType).toBe('FAECES')
+  })
+
+  test('saves sample IDs with the selected tests before continuing', async () => {
+    const cookie = await seed()
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: {
+        action: 'continue',
+        sampleType0: 'FAECES',
+        sampleId0_0: 'LAB-001',
+        sampleId0_1: 'LAB-002',
+        poolGroupId0_0: 'IGNORED'
+      }
+    })
+
+    expect(response.statusCode).toBe(302)
+    const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
+      requestUrl === 'http://localhost:3200/drafts'
+    )
+    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].samples)
+      .toEqual([{ sampleId: 'LAB-001', poolGroupId: '' }])
+  })
+
+  test('saves pool group IDs for pooled samples', async () => {
+    const cookie = await seed()
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: {
+        action: 'continue',
+        sampleType0: 'CAECAL',
+        poolGroupId0_0: 'POOL-1'
+      }
+    })
+
+    expect(response.statusCode).toBe(302)
+    const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
+      requestUrl === 'http://localhost:3200/drafts'
+    )
+    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].samples)
+      .toEqual([{ sampleId: '', poolGroupId: 'POOL-1' }])
   })
 
   test('does not reuse a saved sample type when the user clears the selection', async () => {
@@ -316,7 +436,7 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.basket.items[0].sampleType).toBe('FAECES')
+    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].sampleType).toBe('FAECES')
   })
 
   test('AC1: omits sample type when the test has no sample type options', async () => {
@@ -335,6 +455,7 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.basket.items[0]).not.toHaveProperty('sampleType')
+    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0])
+      .not.toHaveProperty('sampleType')
   })
 })

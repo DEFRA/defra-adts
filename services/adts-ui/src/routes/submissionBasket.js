@@ -33,7 +33,11 @@ const normalizeSampleTypes = (item) => {
       return undefined
     }
 
-    return { value: String(value), label: text(label) }
+    return {
+      value: String(value),
+      label: text(label),
+      isPooled: sampleType?.isPooled === true
+    }
   })
 }
 
@@ -50,10 +54,24 @@ const getBasketItemDetails = (item) => {
     return undefined
   }
 
-  return { productId, name, code }
+  return {
+    productId,
+    name,
+    code,
+    productType: text(item.productType) || text(item.type),
+    maximumTurnaround: item.maximumTurnaround,
+    averageTurnaround: item.averageTurnaround
+  }
 }
 
-const buildBasketItem = (item, index) => {
+const getAnimalCount = (item, animalDetails) =>
+  Number.isInteger(item.quantity) && item.quantity > 0
+    ? item.quantity
+    : Number.isInteger(animalDetails.numberOfAnimals) && animalDetails.numberOfAnimals > 0
+      ? animalDetails.numberOfAnimals
+      : 1
+
+const buildBasketItem = (item, index, animalDetails) => {
   const details = getBasketItemDetails(item)
   if (!details) {
     return undefined
@@ -71,19 +89,32 @@ const buildBasketItem = (item, index) => {
     ? sampleTypes[0].value
     : text(item.sampleType)
   const pricePence = Math.round(item.price * 100)
+  const quantity = getAnimalCount(item, animalDetails)
+  const samples = Array.isArray(item.samples) ? item.samples : []
+  const selectedSampleType = sampleTypes.find(({ value }) => value === selectedType)
 
   return {
     ...details,
     index,
     sampleTypes,
     selectedSampleType: selectedType,
-    selectedSampleTypeName: sampleTypes.find(({ value }) => value === selectedType)?.label,
+    selectedSampleTypeName: selectedSampleType?.label,
+    hasPooledSampleType: selectedSampleType?.isPooled || false,
     price: formatPrice(pricePence),
-    pricePence
+    pricePence,
+    quantity,
+    animals: Array.from({ length: quantity }, (_, animalIndex) => ({
+      index: animalIndex,
+      sampleNumber: String(animalIndex + 1).padStart(3, '0'),
+      animalId: text(animalDetails.animalIds?.[animalIndex]) ||
+        String(animalIndex + 1).padStart(3, '0'),
+      sampleId: text(samples[animalIndex]?.sampleId),
+      poolGroupId: text(samples[animalIndex]?.poolGroupId)
+    }))
   }
 }
 
-const buildBasket = (basket) => {
+const buildBasket = (basket, animalDetails = {}) => {
   if (basket !== undefined &&
     (basket === null || typeof basket !== 'object' || Array.isArray(basket))) {
     return { error: BASKET_LOAD_ERROR }
@@ -94,22 +125,47 @@ const buildBasket = (basket) => {
     return { error: BASKET_LOAD_ERROR }
   }
 
-  const items = (sourceItems ?? []).map(buildBasketItem)
+  const items = (sourceItems ?? []).map((item, index) =>
+    buildBasketItem(item, index, animalDetails))
 
   if (items.some((item) => !item)) {
     return { error: BASKET_LOAD_ERROR }
   }
 
-  const subtotalPence = items.reduce((total, item) => total + item.pricePence, 0)
+  const itemCount = items.reduce((total, item) => total + item.quantity, 0)
+  const subtotalPence = items.reduce(
+    (total, item) => total + (item.pricePence * item.quantity),
+    0
+  )
   const vatPence = Math.round(subtotalPence * vatRate)
 
   return {
     items,
-    itemCount: items.length,
+    itemCount,
     subtotal: formatPrice(subtotalPence),
     vat: formatPrice(vatPence),
     total: formatPrice(subtotalPence + vatPence)
   }
+}
+
+const getBasketData = (formData) => formData.basket === undefined
+  ? { items: formData.chooseTests?.tests ?? [] }
+  : formData.basket
+
+const getSavedBasketItems = (formData) => formData.basket === undefined
+  ? formData.chooseTests?.tests ?? []
+  : formData.basket?.items ?? []
+
+const updateBasketItems = (formData, items) => {
+  const updatedFormData = {
+    ...formData,
+    chooseTests: {
+      ...formData.chooseTests,
+      tests: items
+    }
+  }
+  delete updatedFormData.basket
+  return updatedFormData
 }
 
 const getSelectedSampleType = (payload, item) => {
@@ -130,7 +186,11 @@ const renderPage = async (h, submissionFormState, {
     submissionFormState,
     'Error loading client summary:'
   )
-  const basketResult = buildBasket(submissionFormState.formData?.basket)
+  const formData = submissionFormState.formData || {}
+  const basketResult = buildBasket(
+    getBasketData(formData),
+    formData.animalDetails || {}
+  )
   if (!basketResult.error) {
     basketResult.items = basketResult.items.map((item) => {
       const selectedType = getSelectedSampleType(submittedSampleTypes, item)
@@ -179,7 +239,7 @@ const persistBasket = async (request, submissionFormStateKey, submissionFormStat
 
 const removeBasketItem = async (request, h, submissionFormStateKey, submissionFormState, productId) => {
   const formData = submissionFormState.formData || {}
-  const currentItems = formData.basket?.items ?? []
+  const currentItems = getSavedBasketItems(formData)
   const remainingItems = currentItems.filter((item) =>
     String(item.productId) !== productId)
 
@@ -189,10 +249,7 @@ const removeBasketItem = async (request, h, submissionFormStateKey, submissionFo
     })
   }
 
-  const updatedFormData = {
-    ...formData,
-    basket: { ...formData.basket, items: remainingItems }
-  }
+  const updatedFormData = updateBasketItems(formData, remainingItems)
   return persistBasket(
     request,
     submissionFormStateKey,
@@ -219,7 +276,22 @@ const buildUpdatedItems = (basketItems, formItems, payload) => {
       return formItems[item.index]
     }
 
-    const savedItem = { ...formItems[item.index] }
+    const formItem = formItems[item.index]
+    const samples = item.animals.map((animal) => {
+      const sampleIdKey = `sampleId${item.index}_${animal.index}`
+      const poolGroupIdKey = `poolGroupId${item.index}_${animal.index}`
+      return {
+        sampleId: Object.hasOwn(payload, sampleIdKey)
+          ? text(payload[sampleIdKey])
+          : animal.sampleId,
+        poolGroupId: item.hasPooledSampleType
+          ? Object.hasOwn(payload, poolGroupIdKey)
+            ? text(payload[poolGroupIdKey])
+            : animal.poolGroupId
+          : ''
+      }
+    })
+    const savedItem = { ...formItem, samples }
     delete savedItem.sampleType
     return item.sampleTypes.length
       ? { ...savedItem, sampleType }
@@ -237,9 +309,10 @@ const continueBasket = async (request, h, submissionFormStateKey, submissionForm
   }
 
   const formData = submissionFormState.formData || {}
+  const formItems = getSavedBasketItems(formData)
   const { items, errors } = buildUpdatedItems(
     basket.items,
-    formData.basket.items,
+    formItems,
     request.payload || {}
   )
   const options = { errors, submittedSampleTypes: request.payload || {} }
@@ -247,10 +320,7 @@ const continueBasket = async (request, h, submissionFormStateKey, submissionForm
     return renderPage(h, submissionFormState, options)
   }
 
-  const updatedFormData = {
-    ...formData,
-    basket: { ...formData.basket, items }
-  }
+  const updatedFormData = updateBasketItems(formData, items)
   return persistBasket(
     request,
     submissionFormStateKey,
@@ -265,7 +335,10 @@ const continueBasket = async (request, h, submissionFormStateKey, submissionForm
 const handleBasketPost = async (request, h, submissionFormStateKey) => {
   const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
   const formData = submissionFormState.formData || {}
-  const basket = buildBasket(formData.basket)
+  const basket = buildBasket(
+    getBasketData(formData),
+    formData.animalDetails || {}
+  )
   if (basket.error) {
     return renderPage(h, submissionFormState)
   }

@@ -19,6 +19,8 @@ const product = {
   productId: 'TC0033MZN',
   name: 'Microscopic exam and staining of a Smear',
   productType: 'Microscopy',
+  maximumTurnaround: 7,
+  averageTurnaround: 5,
   sampleTypes: [{ sampleId: 'SWAB', sampleName: 'Swab' }],
   price: 16.2
 }
@@ -264,6 +266,16 @@ describe('Submission choose tests page', () => {
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe('/submission-05-basket')
+
+    const basketResponse = await server.inject({
+      method: 'GET',
+      url: '/submission-05-basket',
+      headers: { cookie: getCookieHeader(response) }
+    })
+    expect(basketResponse.statusCode).toBe(200)
+    expect(basketResponse.payload).toContain(product.name)
+    expect(basketResponse.payload).toContain('£16.20')
+    expect(basketResponse.payload).toContain('Swab')
   })
 
   test('searches by the entered keyword and displays the result count', async () => {
@@ -372,6 +384,10 @@ describe('Submission choose tests page', () => {
           productId: product.productId,
           name: product.name,
           price: product.price,
+          productType: product.productType,
+          maximumTurnaround: product.maximumTurnaround,
+          averageTurnaround: product.averageTurnaround,
+          sampleTypes: product.sampleTypes,
           quantity: 1
         }]
       })
@@ -449,6 +465,10 @@ describe('Submission choose tests page', () => {
           productId: product.productId,
           name: product.name,
           price: product.price,
+          productType: product.productType,
+          maximumTurnaround: product.maximumTurnaround,
+          averageTurnaround: product.averageTurnaround,
+          sampleTypes: product.sampleTypes,
           quantity: 1
         }]
       })
@@ -467,6 +487,10 @@ describe('Submission choose tests page', () => {
             productId: product.productId,
             name: product.name,
             price: product.price,
+            productType: product.productType,
+            maximumTurnaround: product.maximumTurnaround,
+            averageTurnaround: product.averageTurnaround,
+            sampleTypes: product.sampleTypes,
             quantity: 1
           }]
         }
@@ -556,6 +580,10 @@ describe('Submission choose tests page', () => {
             productId: product.productId,
             name: product.name,
             price: product.price,
+            productType: product.productType,
+            maximumTurnaround: product.maximumTurnaround,
+            averageTurnaround: product.averageTurnaround,
+            sampleTypes: product.sampleTypes,
             quantity: 3
           },
           { productId: otherProduct.productId, name: otherProduct.name, quantity: 3 }
@@ -633,6 +661,10 @@ describe('Submission choose tests page', () => {
         productId: product.productId,
         name: product.name,
         price: product.price,
+        productType: product.productType,
+        maximumTurnaround: product.maximumTurnaround,
+        averageTurnaround: product.averageTurnaround,
+        sampleTypes: product.sampleTypes,
         quantity: 3
       }])
   })
@@ -656,6 +688,10 @@ describe('Submission choose tests page', () => {
           productId: product.productId,
           name: product.name,
           price: product.price,
+          productType: product.productType,
+          maximumTurnaround: product.maximumTurnaround,
+          averageTurnaround: product.averageTurnaround,
+          sampleTypes: product.sampleTypes,
           quantity: 1
         }]
       })

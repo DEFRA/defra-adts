@@ -266,6 +266,16 @@ export const saveBasketItem = async (
           productId: product.productId,
           name: productName(product),
           ...(price !== null && { price: price / 100 }),
+          ...((product.productType || product.type) && {
+            productType: product.productType || product.type
+          }),
+          ...(product.maximumTurnaround !== undefined && {
+            maximumTurnaround: product.maximumTurnaround
+          }),
+          ...(product.averageTurnaround !== undefined && {
+            averageTurnaround: product.averageTurnaround
+          }),
+          ...(Array.isArray(product.sampleTypes) && { sampleTypes: product.sampleTypes }),
           quantity: getAnimalCount(submissionFormState)
         }
       ]

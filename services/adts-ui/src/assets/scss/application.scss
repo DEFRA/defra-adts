@@ -146,8 +146,11 @@
   appearance: none;
   background: none;
   border: 0;
+  color: $govuk-link-colour;
   cursor: pointer;
+  font: inherit;
   padding: 0;
+  text-decoration: underline;
 }
 
 .app-basket-summary {

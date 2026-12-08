@@ -55,14 +55,15 @@ test.describe('Interactive accessibility states', () => {
   test('Client autocomplete suggestions have no critical or serious axe violations', async ({ page }) => {
     await page.goto('/submission-01-client-details')
     const clientInput = page.getByLabel('Client')
-    await clientInput.fill('Example Farm')
-    await expect(page.getByRole('option', { name: /^Example Farm/ })).toBeVisible()
+    await clientInput.fill('Second Example Farm')
+    await expect(page.getByRole('option', { name: 'Second Example Farm', exact: true })).toBeVisible()
     await expect(page.locator('.autocomplete__hint')).toHaveAttribute('aria-hidden', 'true')
 
     await checkAccessibility(page)
 
-    await clientInput.press('ArrowDown')
-    await clientInput.press('Enter')
+    await clientInput.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
     await expect(clientInput).toHaveValue('Second Example Farm')
     await expect(page.locator('#client-select')).toHaveValue('42')
   })
@@ -85,16 +86,17 @@ test.describe('Interactive accessibility states', () => {
 
     const breedInput = page.locator('.govuk-form-group:has(label:has-text("Breed (optional)")) .autocomplete__input')
     await expect(breedInput).toBeVisible()
-    await breedInput.fill('Holstein')
-    await expect(page.getByRole('option', { name: 'Holstein', exact: true })).toBeVisible()
+    await breedInput.fill('Holstein Cross')
+    await expect(page.getByRole('option', { name: 'Holstein Cross', exact: true })).toBeVisible()
     await expect(page.locator('.autocomplete__hint')).toHaveAttribute('aria-hidden', 'true')
 
     await checkAccessibility(page)
 
-    await breedInput.press('ArrowDown')
-    await breedInput.press('Enter')
-    await expect(breedInput).toHaveValue('Holstein')
-    await expect(page.locator('#breed-select')).toHaveValue('HOLSTEIN')
+    await breedInput.focus()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(breedInput).toHaveValue('Holstein Cross')
+    await expect(page.locator('#breed-select')).toHaveValue('HOLSTEIN_X')
   })
 
   test('Revealed animal address fields have no critical or serious axe violations', async ({ page }) => {

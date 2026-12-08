@@ -126,7 +126,7 @@ test.describe('Animal details page', () => {
     await page.getByRole('button', { name: 'Continue' }).click()
 
     await expect(page).toHaveURL(/\/submission-02-animal-details$/)
-    await expect(page.getByText('Chicken', { exact: true })).toBeVisible()
+    await expect(page.locator('p > strong')).toHaveText('Chicken')
     await expect(page.getByRole('radio', { name: 'Suckler', exact: true })).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'Beef finisher', exact: true })).toHaveCount(0)
     await expect(page.getByRole('group', {

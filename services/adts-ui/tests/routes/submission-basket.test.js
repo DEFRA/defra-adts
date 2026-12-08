@@ -148,7 +148,6 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('Sample 001 for test TC0331')
     expect(response.payload).toContain('Maximum turnaround days: 7')
     expect(response.payload).toContain('Average turnaround days: 5')
-    expect(response.payload).toContain('EAR001')
     expect(response.payload).toMatch(/id="poolGroup-0-0"[^>]*disabled/)
     expect(response.payload).toMatch(/<select class="govuk-select"\s+id="sampleType-0" name="sampleType0"/)
     expect(response.payload).toContain('<option value="CAECAL">Caecal Contents</option>')
@@ -167,6 +166,8 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('£113.52')
     expect(response.payload).toContain('name="sampleId0_0"')
     expect(response.payload).toContain('name="sampleId0_1"')
+    expect(response.payload).toContain('EAR001')
+    expect(response.payload).toContain('EAR002')
   })
 
   test('enables pool group input for a selected pooled sample type', async () => {
@@ -423,7 +424,7 @@ describe('Submission basket page', () => {
     const page = await server.inject({ method: 'GET', url, headers: { cookie } })
 
     expect(page.payload).toContain('name="sampleType0" value="FAECES"')
-    expect(page.payload).toContain('Sample type</span>Faeces')
+    expect(page.payload).toContain('<strong>Sample type</strong> Faeces')
     expect(page.payload).not.toContain('<select')
 
     const response = await server.inject({

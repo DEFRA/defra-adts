@@ -586,7 +586,12 @@ describe('Submission choose tests page', () => {
             sampleTypes: product.sampleTypes,
             quantity: 3
           },
-          { productId: otherProduct.productId, name: otherProduct.name, quantity: 3 }
+          {
+            productId: otherProduct.productId,
+            name: otherProduct.name,
+            sampleTypes: otherProduct.sampleTypes,
+            quantity: 3
+          }
         ]
       })
     expect(secondAdd.payload).toContain('Total items')

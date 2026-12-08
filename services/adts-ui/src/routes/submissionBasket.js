@@ -177,13 +177,14 @@ const getSelectedSampleType = (payload, item) => {
   return item.selectedSampleType
 }
 
-const renderPage = async (h, submissionFormState, {
+const renderPage = async (request, h, submissionFormState, {
   errors = [],
   saveError,
   submittedSampleTypes = {}
 } = {}) => {
   const clientSummaryResult = await loadClientSummary(
     submissionFormState,
+    request,
     'Error loading client summary:'
   )
   const formData = submissionFormState.formData || {}
@@ -194,10 +195,12 @@ const renderPage = async (h, submissionFormState, {
   if (!basketResult.error) {
     basketResult.items = basketResult.items.map((item) => {
       const selectedType = getSelectedSampleType(submittedSampleTypes, item)
+      const selectedSampleType = item.sampleTypes.find(({ value }) => value === selectedType)
       return {
         ...item,
         selectedSampleType: selectedType,
-        selectedSampleTypeName: item.sampleTypes.find(({ value }) => value === selectedType)?.label,
+        selectedSampleTypeName: selectedSampleType?.label,
+        hasPooledSampleType: selectedSampleType?.isPooled || false,
         error: errors.find(({ itemIndex }) => itemIndex === item.index)?.text
       }
     })
@@ -231,7 +234,7 @@ const persistBasket = async (request, submissionFormStateKey, submissionFormStat
   )
 
   if (!saved) {
-    return renderPage(h, submissionFormState, { ...options, saveError: DRAFT_SAVE_ERROR })
+    return renderPage(request, h, submissionFormState, { ...options, saveError: DRAFT_SAVE_ERROR })
   }
 
   return h.redirect(`/${redirectTo}`)
@@ -244,7 +247,7 @@ const removeBasketItem = async (request, h, submissionFormStateKey, submissionFo
     String(item.productId) !== productId)
 
   if (remainingItems.length === currentItems.length) {
-    return renderPage(h, submissionFormState, {
+    return renderPage(request, h, submissionFormState, {
       errors: [{ text: 'Select a test that is in your basket to remove it.' }]
     })
   }
@@ -264,6 +267,7 @@ const buildUpdatedItems = (basketItems, formItems, payload) => {
   const errors = []
   const items = basketItems.map((item) => {
     const sampleType = getSelectedSampleType(payload, item)
+    const selectedSampleType = item.sampleTypes.find(({ value }) => value === sampleType)
     const isRequired = item.sampleTypes.length > 1
     const isValid = item.sampleTypes.some(({ value }) => value === sampleType)
 
@@ -284,7 +288,7 @@ const buildUpdatedItems = (basketItems, formItems, payload) => {
         sampleId: Object.hasOwn(payload, sampleIdKey)
           ? text(payload[sampleIdKey])
           : animal.sampleId,
-        poolGroupId: item.hasPooledSampleType
+        poolGroupId: selectedSampleType?.isPooled
           ? Object.hasOwn(payload, poolGroupIdKey)
             ? text(payload[poolGroupIdKey])
             : animal.poolGroupId
@@ -303,7 +307,7 @@ const buildUpdatedItems = (basketItems, formItems, payload) => {
 
 const continueBasket = async (request, h, submissionFormStateKey, submissionFormState, basket) => {
   if (!basket.items.length) {
-    return renderPage(h, submissionFormState, {
+    return renderPage(request, h, submissionFormState, {
       errors: [{ text: 'Add at least one test to your basket before continuing.' }]
     })
   }
@@ -317,7 +321,7 @@ const continueBasket = async (request, h, submissionFormStateKey, submissionForm
   )
   const options = { errors, submittedSampleTypes: request.payload || {} }
   if (errors.length) {
-    return renderPage(h, submissionFormState, options)
+    return renderPage(request, h, submissionFormState, options)
   }
 
   const updatedFormData = updateBasketItems(formData, items)
@@ -340,7 +344,7 @@ const handleBasketPost = async (request, h, submissionFormStateKey) => {
     formData.animalDetails || {}
   )
   if (basket.error) {
-    return renderPage(h, submissionFormState)
+    return renderPage(request, h, submissionFormState)
   }
 
   const action = text(request.payload?.action)
@@ -366,7 +370,7 @@ const handleBasketPost = async (request, h, submissionFormStateKey) => {
     )
   }
 
-  return renderPage(h, submissionFormState, {
+  return renderPage(request, h, submissionFormState, {
     errors: [{ text: 'Choose an action to update your basket.' }],
     submittedSampleTypes: request.payload || {}
   })
@@ -379,7 +383,7 @@ const submissionBasket = (server, submissionFormStateKey) => {
       path: `/${pageName}`,
       handler: (request, h) => {
         const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
-        return renderPage(h, submissionFormState)
+        return renderPage(request, h, submissionFormState)
       }
     },
     {

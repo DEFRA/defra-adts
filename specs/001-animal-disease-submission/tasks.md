@@ -18,7 +18,7 @@
 
 **Purpose**: Implement shared prerequisites used by the submission and draft journeys. User-story implementation depends on these owner-safe backend and UI-to-backend boundaries.
 
-- [ ] T004 Implement trusted-principal extraction and reject draft requests without an authenticated principal in `services/adts-backend/src/app.js` and `services/adts-backend/src/routes/drafts.js`; cover the guard in `services/adts-backend/tests/routes/drafts.test.js`.
+- [X] T004 Implement trusted-principal extraction and reject draft requests without an authenticated principal in `services/adts-backend/src/app.js` and `services/adts-backend/src/routes/drafts.js`; cover the guard in `services/adts-backend/tests/routes/drafts.test.js`.
 - [X] T005 [P] Implement backend-owned draft persistence for backend-generated `draftId`, trusted `ownerId`, allowlisted `lastSavedPage`, complete `formData`, lifecycle status, timestamps, and monotonic revision/conditional writes in `services/adts-backend/src/client/drafts.js`; cover ownership, revision conflicts, and storage errors in `services/adts-backend/tests/unit/drafts.test.js`.
 - [ ] T006 Expose create/update, list, and owner-scoped get-draft operations through `services/adts-backend/src/routes/drafts.js` and register the routes in `services/adts-backend/src/app.js`; cover authorization, validation, not-found, and dependency failures in `services/adts-backend/tests/routes/drafts.test.js`.
 - [ ] T007 [P] Implement typed UI wrappers for the documented draft and lookup backend methods in `services/adts-ui/src/client/all.js`; propagate non-success responses instead of returning empty success-shaped data and cover responses/errors in `services/adts-ui/tests/unit/client-all.test.js`.

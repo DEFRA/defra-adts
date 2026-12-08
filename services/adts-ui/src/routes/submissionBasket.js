@@ -8,6 +8,8 @@ import { DRAFT_SAVE_ERROR, persistSubmissionDraft } from './submissionDrafts.js'
 const pageName = 'submission-05-basket'
 const nextPageName = 'submission-06-delivery-address'
 const vatRate = 0.2
+const DEFAULT_ANIMAL_COUNT = 1
+const SAMPLE_NUMBER_LENGTH = 3
 const BASKET_LOAD_ERROR = 'The selected tests could not be loaded. Return to Choose tests and try again.'
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const formatPrice = (pence) => new Intl.NumberFormat('en-GB', {
@@ -17,6 +19,15 @@ const formatPrice = (pence) => new Intl.NumberFormat('en-GB', {
 
 const isValidPrice = (price) =>
   typeof price === 'number' && Number.isFinite(price) && price >= 0
+
+const isBasketRecord = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+const hasValidBasketItemDetails = ({ productId, name, code, price }) =>
+  Boolean(productId) &&
+  Boolean(name) &&
+  Boolean(code) &&
+  isValidPrice(price)
 
 const normalizeSampleTypes = (item) => {
   if (item.sampleTypes === undefined) {
@@ -42,7 +53,7 @@ const normalizeSampleTypes = (item) => {
 }
 
 const getBasketItemDetails = (item) => {
-  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+  if (!isBasketRecord(item)) {
     return undefined
   }
 
@@ -50,7 +61,7 @@ const getBasketItemDetails = (item) => {
   const name = text(item.name)
   const code = text(item.testCode) || productId
 
-  if (!productId || !name || !code || !isValidPrice(item.price)) {
+  if (!hasValidBasketItemDetails({ productId, name, code, price: item.price })) {
     return undefined
   }
 
@@ -64,12 +75,15 @@ const getBasketItemDetails = (item) => {
   }
 }
 
-const getAnimalCount = (item, animalDetails) =>
-  Number.isInteger(item.quantity) && item.quantity > 0
-    ? item.quantity
-    : Number.isInteger(animalDetails.numberOfAnimals) && animalDetails.numberOfAnimals > 0
-      ? animalDetails.numberOfAnimals
-      : 1
+const getAnimalCount = (item, animalDetails) => {
+  if (Number.isInteger(item.quantity) && item.quantity > 0) {
+    return item.quantity
+  }
+  if (Number.isInteger(animalDetails.numberOfAnimals) && animalDetails.numberOfAnimals > 0) {
+    return animalDetails.numberOfAnimals
+  }
+  return DEFAULT_ANIMAL_COUNT
+}
 
 const buildBasketItem = (item, index, animalDetails) => {
   const details = getBasketItemDetails(item)
@@ -105,9 +119,9 @@ const buildBasketItem = (item, index, animalDetails) => {
     quantity,
     animals: Array.from({ length: quantity }, (_, animalIndex) => ({
       index: animalIndex,
-      sampleNumber: String(animalIndex + 1).padStart(3, '0'),
+      sampleNumber: String(animalIndex + 1).padStart(SAMPLE_NUMBER_LENGTH, '0'),
       animalId: text(animalDetails.animalIds?.[animalIndex]) ||
-        String(animalIndex + 1).padStart(3, '0'),
+        String(animalIndex + 1).padStart(SAMPLE_NUMBER_LENGTH, '0'),
       sampleId: text(samples[animalIndex]?.sampleId),
       poolGroupId: text(samples[animalIndex]?.poolGroupId)
     }))
@@ -175,6 +189,16 @@ const getSelectedSampleType = (payload, item) => {
   }
 
   return item.selectedSampleType
+}
+
+const getPoolGroupId = (selectedSampleType, payload, fieldName, existingPoolGroupId) => {
+  if (!selectedSampleType?.isPooled) {
+    return ''
+  }
+  if (Object.hasOwn(payload, fieldName)) {
+    return text(payload[fieldName])
+  }
+  return existingPoolGroupId
 }
 
 const renderPage = async (request, h, submissionFormState, {
@@ -288,11 +312,12 @@ const buildUpdatedItems = (basketItems, formItems, payload) => {
         sampleId: Object.hasOwn(payload, sampleIdKey)
           ? text(payload[sampleIdKey])
           : animal.sampleId,
-        poolGroupId: selectedSampleType?.isPooled
-          ? Object.hasOwn(payload, poolGroupIdKey)
-            ? text(payload[poolGroupIdKey])
-            : animal.poolGroupId
-          : ''
+        poolGroupId: getPoolGroupId(
+          selectedSampleType,
+          payload,
+          poolGroupIdKey,
+          animal.poolGroupId
+        )
       }
     })
     const savedItem = { ...formItem, samples }

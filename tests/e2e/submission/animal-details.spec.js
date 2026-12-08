@@ -101,19 +101,23 @@ test.describe('Animal details page', () => {
     await expect(page.getByRole('option', { name: 'No results found' })).toBeVisible()
   })
 
-  test('keeps age detail and estimate answers after validation fails', async ({ page }) => {
-    await page.getByLabel('Age', { exact: true }).fill('3')
+  test('validates and preserves age details when the age is invalid', async ({ page }) => {
+    await page.getByRole('radio', { name: 'Adult', exact: true }).check()
+    await page.getByRole('radio', { name: 'Dairy', exact: true }).check()
+    await page.getByLabel('Age', { exact: true }).fill('-1')
     await page.getByLabel('Age Indicator').selectOption({ label: 'Months' })
     await page.getByLabel('Is this an estimate?').check()
     await page.getByRole('button', { name: 'Continue' }).click()
 
-    await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
-    await expect(page.getByLabel('Age', { exact: true })).toHaveValue('3')
+    await expect(page.getByRole('link', { name: 'Enter an age of 0 or more' }))
+      .toHaveAttribute('href', '#age')
+    await expect(page.getByLabel('Age', { exact: true })).toHaveValue('-1')
     await expect(page.getByLabel('Age Indicator')).toHaveValue(/months/i)
     await expect(page.getByLabel('Is this an estimate?')).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Adult', exact: true })).toBeChecked()
   })
 
-  test('shows different options after changing species', async ({ page }) => {
+  test('shows the new species and removes cattle options after changing species', async ({ page }) => {
     await page.getByRole('link', { name: 'Change species' }).click()
     await expect(page).toHaveURL(/\/submission-02-species$/)
 
@@ -122,8 +126,12 @@ test.describe('Animal details page', () => {
     await page.getByRole('button', { name: 'Continue' }).click()
 
     await expect(page).toHaveURL(/\/submission-02-animal-details$/)
+    await expect(page.getByText('Chicken', { exact: true })).toBeVisible()
     await expect(page.getByRole('radio', { name: 'Suckler', exact: true })).toHaveCount(0)
     await expect(page.getByRole('radio', { name: 'Beef finisher', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('group', {
+      name: 'Is the farm accredited organic? (optional)'
+    })).toHaveCount(0)
   })
 
   test('redirects to the species page when no species has been chosen', async ({ browser }) => {

@@ -54,11 +54,17 @@ test.describe('Page-level accessibility', () => {
 test.describe('Interactive accessibility states', () => {
   test('Client autocomplete suggestions have no critical or serious axe violations', async ({ page }) => {
     await page.goto('/submission-01-client-details')
-    await page.getByLabel('Client').fill('Example Farm')
+    const clientInput = page.getByLabel('Client')
+    await clientInput.fill('Example Farm')
     await expect(page.getByRole('option', { name: /^Example Farm/ })).toBeVisible()
     await expect(page.locator('.autocomplete__hint')).toHaveAttribute('aria-hidden', 'true')
 
     await checkAccessibility(page)
+
+    await clientInput.press('ArrowDown')
+    await clientInput.press('Enter')
+    await expect(clientInput).toHaveValue('Second Example Farm')
+    await expect(page.locator('#client-select')).toHaveValue('42')
   })
 
   test('Species autocomplete suggestions have no critical or serious axe violations', async ({ page }) => {
@@ -84,6 +90,11 @@ test.describe('Interactive accessibility states', () => {
     await expect(page.locator('.autocomplete__hint')).toHaveAttribute('aria-hidden', 'true')
 
     await checkAccessibility(page)
+
+    await breedInput.press('ArrowDown')
+    await breedInput.press('Enter')
+    await expect(breedInput).toHaveValue('Holstein')
+    await expect(page.locator('#breed-select')).toHaveValue('HOLSTEIN')
   })
 
   test('Revealed animal address fields have no critical or serious axe violations', async ({ page }) => {
@@ -112,6 +123,7 @@ test.describe('Interactive accessibility states', () => {
     await page.goto('/submission-01-client-details')
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
+    await expect(page.locator('.govuk-error-summary')).toBeFocused()
 
     await checkAccessibility(page)
   })
@@ -120,6 +132,7 @@ test.describe('Interactive accessibility states', () => {
     await page.goto('/submission-02-species')
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
+    await expect(page.locator('.govuk-error-summary')).toBeFocused()
 
     await checkAccessibility(page)
   })
@@ -133,6 +146,7 @@ test.describe('Interactive accessibility states', () => {
 
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
+    await expect(page.locator('.govuk-error-summary')).toBeFocused()
 
     await checkAccessibility(page)
   })
@@ -142,6 +156,7 @@ test.describe('Interactive accessibility states', () => {
     await page.locator('#sampleTakenDate-day').fill('31')
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
+    await expect(page.locator('.govuk-error-summary')).toBeFocused()
 
     await checkAccessibility(page)
   })

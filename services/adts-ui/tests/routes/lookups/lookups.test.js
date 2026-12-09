@@ -60,7 +60,7 @@ describe('Lookup pages', () => {
       expect(calls[0].headers['x-admin-user']).toBe('unauthenticated')
     })
 
-    test('shows pagination with the page position and numbering from the backend', async () => {
+    test('shows pagination and omits the positional Id column', async () => {
       mockBackend({
         'GET /admin/lookups/species': ({ url }) => {
           expect(url.searchParams.get('page')).toBe('2')
@@ -74,7 +74,8 @@ describe('Lookup pages', () => {
       expect(response.payload).toContain('3 of 5')
       expect(response.payload).toContain('1 of 5')
       expect(response.payload).toContain('/crud/6/edit?page=3')
-      expect(response.payload).toMatch(/data-label="Id">51<\/td>/)
+      expect(response.payload).not.toContain('data-label="Id"')
+      expect(response.payload).not.toMatch(/<th[^>]*>Id<\/th>/)
     })
 
     test('shows a species selection read-only for breeds', async () => {
@@ -246,12 +247,12 @@ describe('Lookup pages', () => {
   })
 
   describe('create page', () => {
-    test('shows ten blank rows with n/a ids, save and cancel', async () => {
+    test('shows ten blank rows, save and cancel', async () => {
       const response = await server.inject('/crud/6/create')
 
       expect(response.statusCode).toBe(200)
       expect(response.payload).toContain('Create Species Lookup Table Values')
-      expect(response.payload.match(/>n\/a</g)).toHaveLength(10)
+      expect(response.payload.match(/data-label="Code"/g)).toHaveLength(10)
       expect(response.payload).toContain('Save changes')
       expect(response.payload).toContain('href="/crud/6/edit"')
     })

@@ -54,7 +54,6 @@
 
 {# Table header cells matching lookupRowCells. #}
 {% macro lookupHeaders(definition, withActions) %}
-  <th scope="col" class="govuk-table__header">Id</th>
   {% if definition.speciesScoped %}<th scope="col" class="govuk-table__header">Species</th>{% endif %}
   <th scope="col" class="govuk-table__header">Code</th>
   {% for field in definition.fields %}
@@ -66,7 +65,6 @@
 {# Table row cells. mode is "edit" (code read-only, delete link) or "create". #}
 {% macro lookupRowCells(definition, row, mode, speciesOptions, errors) %}
   {% set rowLabel = (row.values.description or row.values.name or row.code) if mode == "edit" else "row " + (row.row + 1) %}
-  <td class="govuk-table__cell app-lookup-cell app-lookup-cell--main" data-label="Id">{{ row.position }}</td>
   {% if definition.speciesScoped %}
     <td class="govuk-table__cell app-lookup-cell app-lookup-cell--main" data-label="Species">
       {% for field in definition.fields %}

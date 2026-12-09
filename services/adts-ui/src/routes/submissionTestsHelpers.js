@@ -52,6 +52,8 @@ export const getAddMoreTestsUrl = (request) => {
   } else if (searchState.advice === 'no' && searchState.searchTerm) {
     query.set('advice', 'no')
     query.set('searchTerm', searchState.searchTerm)
+  } else {
+    return `/${pageName}`
   }
 
   const queryString = query.toString()

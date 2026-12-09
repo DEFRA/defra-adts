@@ -247,7 +247,7 @@ describe('Animal details page accessibility', () => {
 
     expect(page.title).toMatch(/^Error:/)
     expect(errorSummary?.querySelector('[role="alert"] h2')?.textContent).toContain('There is a problem')
-    expect(errorSummary?.querySelector(`a[href="#age"]`)?.textContent).toContain(ageError)
+    expect(errorSummary?.querySelector('a[href="#age"]')?.textContent).toContain(ageError)
     expect(errorSummary?.querySelector('a[href="#animalId1"]')?.textContent).toContain(animalIdError)
     expect(page.querySelector('#age-error')?.textContent).toContain(ageError)
     expect(ageInput?.getAttribute('aria-describedby')).toContain('age-error')

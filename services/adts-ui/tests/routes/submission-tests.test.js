@@ -156,6 +156,34 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('<button class="govuk-button" type="submit">Continue</button>')
   })
 
+  test('renders filtered advisor results inside the full page layout', async () => {
+    const speciesResponse = await selectSpecies()
+    const response = await server.inject({
+      method: 'GET',
+      url: `${url}?advice=yes&clinicalCategory=ENTERIC`,
+      headers: { cookie: getCookieHeader(speciesResponse) }
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('/assets/css/application.css')
+    expect(response.payload).toContain('/assets/js/all.js')
+    expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('value="ENTERIC" selected')
+  })
+
+  test('renders filtered manual results inside the full page layout', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: `${url}?advice=no&searchTerm=smear`
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('/assets/css/application.css')
+    expect(response.payload).toContain('/assets/js/all.js')
+    expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('value="smear"')
+  })
+
   test('blocks continuing with an empty basket and displays an error summary', async () => {
     const response = await post({ advice: 'no', intent: 'continue' })
 

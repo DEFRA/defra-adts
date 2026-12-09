@@ -58,7 +58,7 @@ export const getAddMoreTestsUrl = (request) => {
 
   const queryString = query.toString()
   return queryString
-    ? `/${pageName}/results?${queryString}`
+    ? `/${pageName}?${queryString}`
     : `/${pageName}`
 }
 

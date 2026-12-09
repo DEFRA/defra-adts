@@ -46,7 +46,7 @@ describe('Lookup pages accessibility', () => {
     const response = await server.inject(url)
     expect(response.statusCode).toBe(200)
     document.documentElement.innerHTML = toDocument(response.payload)
-    expect(await axe(document.querySelector('main'))).toHaveNoViolations()
+    expect(await axe(document.documentElement)).toHaveNoViolations()
   }
 
   it('menu has no axe violations', async () => {

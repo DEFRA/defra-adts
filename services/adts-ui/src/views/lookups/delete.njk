@@ -3,7 +3,9 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 
 {% block beforeContent %}
-  <a href="{{ cancelUrl }}" class="govuk-back-link">Back to {{ definition.label }}</a>
+  <nav aria-label="Back navigation">
+    <a href="{{ cancelUrl }}" class="govuk-back-link">Back to {{ definition.label }}</a>
+  </nav>
 {% endblock %}
 
 {% block content %}

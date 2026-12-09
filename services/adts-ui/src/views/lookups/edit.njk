@@ -6,7 +6,9 @@
 {% from "macros/lookupErrors.njk" import lookupErrorSummary, lookupUnsavedWarning %}
 
 {% block beforeContent %}
-  <a href="/crud/" class="govuk-back-link" data-lookup-leave>Lookups Management</a>
+  <nav aria-label="Back navigation">
+    <a href="/crud/" class="govuk-back-link" data-lookup-leave>Lookups Management</a>
+  </nav>
 {% endblock %}
 
 {% block content %}

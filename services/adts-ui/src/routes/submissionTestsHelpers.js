@@ -38,12 +38,17 @@ export const getAddMoreTestsUrl = (request) => {
   const searchState = request.yar.get(testSearchStateKey) || {}
   const query = new URLSearchParams()
 
-  if (searchState.advice === 'yes' && searchState.clinicalCategory) {
+  if (
+    searchState.advice === 'yes' &&
+    searchState.clinicalCategory &&
+    searchState.sampleType
+  ) {
     query.set('advice', 'yes')
     query.set('clinicalCategory', searchState.clinicalCategory)
-    if (searchState.sampleType) {
-      query.set('sampleType', searchState.sampleType)
-    }
+    query.set('sampleType', searchState.sampleType)
+  } else if (searchState.advice === 'yes' && searchState.clinicalCategory) {
+    query.set('advice', 'yes')
+    query.set('clinicalCategory', searchState.clinicalCategory)
   } else if (searchState.advice === 'no' && searchState.searchTerm) {
     query.set('advice', 'no')
     query.set('searchTerm', searchState.searchTerm)

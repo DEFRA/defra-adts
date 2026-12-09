@@ -201,6 +201,10 @@ describe('Submission basket page', () => {
     [
       'advice=yes&clinicalCategory=ENTERIC&sampleType=Swab',
       '/submission-04-tests/results?advice=yes&clinicalCategory=ENTERIC&sampleType=Swab'
+    ],
+    [
+      'advice=yes&clinicalCategory=ENTERIC',
+      '/submission-04-tests/results?advice=yes&clinicalCategory=ENTERIC'
     ]
   ])('keeps the single back link connected to filtered results (%s)', async (filters, expectedUrl) => {
     const cookie = await seed()

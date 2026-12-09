@@ -1,22 +1,35 @@
 import { fetchFromBackend } from './auth.js'
 
+const getLocalDraftOwnerHeader = (request) =>
+  request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
+    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
+    : {}
+
 export const createUpdateDraft = async ({
+  request,
   draftId,
   revision,
   lastSavedPage,
   formData
 }) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const response = await fetch(`${backendBaseUrl}/drafts`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      ...(draftId && { draftId }),
-      ...(revision && { revision }),
-      lastSavedPage,
-      formData
-    })
-  })
+  const response = await fetchFromBackend(
+    `${backendBaseUrl}/drafts`,
+    request,
+    {
+      'Content-Type': 'application/json',
+      ...getLocalDraftOwnerHeader(request)
+    },
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(draftId && { draftId }),
+        ...(revision && { revision }),
+        lastSavedPage,
+        formData
+      })
+    }
+  )
 
   if (!response.ok) {
     throw new Error(`Saving draft failed with status ${response.status}`)
@@ -32,13 +45,10 @@ export const createUpdateDraft = async ({
 
 export const getDraft = async (draftId, request) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const headers = request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
-    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
-    : {}
   const response = await fetchFromBackend(
     `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
     request,
-    headers
+    getLocalDraftOwnerHeader(request)
   )
 
   if (!response.ok) {

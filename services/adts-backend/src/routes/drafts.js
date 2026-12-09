@@ -10,16 +10,18 @@ import {
 import { getLimsIdForCiId } from '../data/ciLimsMapping.js'
 
 const saveDraftSchema = Joi.object({
-  draftId: Joi.string().uuid(),
+  draftId: Joi.string().min(1),
   revision: Joi.number().integer().min(1),
   lastSavedPage: Joi.string().valid(...draftPageKeys).required(),
   formData: Joi.object().unknown(true).required()
 }).and('draftId', 'revision')
 
 const getOwnerId = (request) => {
-  const principalId = request.auth?.credentials?.sub
-  if (typeof principalId === 'string' && principalId.trim()) {
-    return principalId.trim()
+  const authenticatedOwnerId = request.server.app.authMode === 'live'
+    ? request.auth?.credentials?.ownerId
+    : undefined
+  if (typeof authenticatedOwnerId === 'string' && authenticatedOwnerId.trim()) {
+    return authenticatedOwnerId.trim()
   }
 
   const localOwnerId = process.env.NODE_ENV === 'development'

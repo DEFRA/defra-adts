@@ -179,4 +179,5 @@ export const registerAuthentication = async (server) => {
   }))
   server.auth.strategy(AUTH_STRATEGY, AUTH_STRATEGY)
   server.auth.default(AUTH_STRATEGY)
+  server.app.authMode = mode
 }

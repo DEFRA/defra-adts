@@ -88,6 +88,14 @@ const MAX_CPH_DIGITS = 9
 const CPH_AREA_DIGITS = 2
 const CPH_DISTRICT_DIGITS = 3
 
+const adviceForm = document.querySelector('#advice-form')
+
+if (adviceForm) {
+  adviceForm.querySelectorAll('input[name="advice"]').forEach((radio) => {
+    radio.addEventListener('change', () => adviceForm.requestSubmit())
+  })
+}
+
 const getCphDigitsBeforePosition = (value, position) =>
   value.slice(0, position).replace(/\D/g, '').length
 
@@ -344,4 +352,240 @@ if (sameCaseRadios.length) {
 
   sameCaseRadios.forEach((radio) => radio.addEventListener('change', syncContactDetails))
   syncContactDetails()
+}
+
+const testResultsSelector = '[data-test-results]'
+const testSearchDebounceMs = 250
+const testLoadErrorClass = 'govuk-error-message'
+const testLoadErrorMessage = 'Tests could not be loaded. Try again later.'
+const testSearchForm = document.querySelector('[data-test-search-form]')
+const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
+const continueSearchTermInput = document.querySelector('[data-continue-search-term]')
+const continueClinicalCategoryInput = document.querySelector('[data-continue-clinical-category]')
+const continueSampleTypeInput = document.querySelector('[data-continue-sample-type]')
+const continueForm = document.querySelector('[data-test-continue-form]')
+let testResults = document.querySelector(testResultsSelector)
+
+if (testSearchForm && testSearchInput && testResults &&
+  typeof window.fetch === 'function') {
+  let debounceTimer
+  let requestNumber = 0
+
+  const showSearchError = () => {
+    const message = document.createElement('p')
+    message.className = testLoadErrorClass
+    message.textContent = testLoadErrorMessage
+    testResults.replaceChildren(message)
+    testResults.setAttribute('aria-busy', 'false')
+  }
+
+  const nextRequestNumber = () => {
+    requestNumber += 1
+    return requestNumber
+  }
+
+  const searchTests = async (currentRequest) => {
+    const searchTerm = testSearchInput.value.trim()
+
+    if (!searchTerm) {
+      testResults.replaceChildren()
+      testResults.setAttribute('aria-busy', 'false')
+      if (continueSearchTermInput) {
+        continueSearchTermInput.value = ''
+      }
+      const query = new URLSearchParams({ searchTerm: '', advice: 'no' })
+      window.fetch(
+        `${testSearchForm.dataset.resultsUrl}?${query.toString()}`,
+        { headers: { Accept: 'text/html' } }
+      ).catch((error) => {
+        console.error('Error clearing test search:', error.message)
+      })
+      return
+    }
+
+    testResults.setAttribute('aria-busy', 'true')
+    const searchingMessage = document.createElement('p')
+    searchingMessage.className = 'govuk-body'
+    searchingMessage.textContent = 'Searching tests'
+    testResults.replaceChildren(searchingMessage)
+
+    const query = new URLSearchParams({ searchTerm, advice: 'no' })
+    try {
+      const response = await window.fetch(
+        `${testSearchForm.dataset.resultsUrl}?${query.toString()}`,
+        { headers: { Accept: 'text/html' } }
+      )
+      const html = await response.text()
+      if (currentRequest !== requestNumber) {
+        return
+      }
+
+      const template = document.createElement('template')
+      template.innerHTML = html
+      const updatedResults = template.content.querySelector(testResultsSelector)
+      if (!updatedResults) {
+        throw new Error('Test search returned an invalid response')
+      }
+
+      testResults.replaceWith(updatedResults)
+      testResults = updatedResults
+      if (response.ok && continueSearchTermInput) {
+        continueSearchTermInput.value = searchTerm
+      }
+    } catch (error) {
+      if (currentRequest === requestNumber) {
+        console.error('Error searching tests:', error.message)
+        showSearchError()
+      }
+    } finally {
+      if (currentRequest === requestNumber) {
+        testResults.setAttribute('aria-busy', 'false')
+      }
+    }
+  }
+
+  const startSearch = (currentRequest) => {
+    searchTests(currentRequest).catch((error) => {
+      if (currentRequest === requestNumber) {
+        console.error('Unexpected error searching tests:', error.message)
+        showSearchError()
+      }
+    })
+  }
+
+  testSearchInput.addEventListener('input', () => {
+    clearTimeout(debounceTimer)
+    const currentRequest = nextRequestNumber()
+    debounceTimer = setTimeout(() => startSearch(currentRequest), testSearchDebounceMs)
+  })
+  testSearchForm.addEventListener('submit', (event) => {
+    event.preventDefault()
+    clearTimeout(debounceTimer)
+    const currentRequest = nextRequestNumber()
+    startSearch(currentRequest)
+  })
+
+  continueForm?.addEventListener('submit', () => {
+    if (continueSearchTermInput) {
+      continueSearchTermInput.value = testSearchInput.value.trim()
+    }
+  })
+}
+
+const advisorForm = document.querySelector('[data-advisor-form]')
+const advisorCategory = advisorForm?.querySelector('[data-advisor-category]')
+const advisorSampleType = advisorForm?.querySelector('[data-advisor-sample-type]')
+testResults = document.querySelector(testResultsSelector)
+
+if (advisorForm && advisorCategory && advisorSampleType &&
+  testResults && typeof window.fetch === 'function') {
+  let debounceTimer
+  let requestNumber = 0
+
+  const nextRequestNumber = () => {
+    requestNumber += 1
+    return requestNumber
+  }
+
+  const searchRecommendations = async (currentRequest) => {
+    if (!advisorCategory.value) {
+      testResults.replaceChildren()
+      testResults.setAttribute('aria-busy', 'false')
+      return
+    }
+
+    testResults.setAttribute('aria-busy', 'true')
+    const searchingMessage = document.createElement('p')
+    searchingMessage.className = 'govuk-body'
+    searchingMessage.textContent = 'Loading recommendations'
+    testResults.replaceChildren(searchingMessage)
+
+    const query = new URLSearchParams({
+      advice: 'yes',
+      clinicalCategory: advisorCategory.value,
+      sampleType: advisorSampleType.value
+    })
+    try {
+      const response = await window.fetch(
+        `${advisorForm.dataset.resultsUrl}?${query.toString()}`,
+        { headers: { Accept: 'text/html' } }
+      )
+      const html = await response.text()
+      if (currentRequest !== requestNumber) {
+        return
+      }
+
+      const template = document.createElement('template')
+      template.innerHTML = html
+      const updatedResults = template.content.querySelector(testResultsSelector)
+      if (!updatedResults) {
+        throw new Error('Advisor search returned an invalid response')
+      }
+
+      const options = Array.from(updatedResults.querySelectorAll('[data-sample-type-option]'))
+        .map((option) => option.dataset.sampleTypeOption)
+      const selectedSampleType = advisorSampleType.value
+      const createOption = (label, value) => {
+        const option = document.createElement('option')
+        option.textContent = label
+        option.value = value
+        return option
+      }
+      advisorSampleType.replaceChildren(createOption('All sample types', ''))
+      options.forEach((option) => {
+        advisorSampleType.add(createOption(option, option))
+      })
+      advisorSampleType.value = options.includes(selectedSampleType) ? selectedSampleType : ''
+      testResults.replaceWith(updatedResults)
+      testResults = updatedResults
+    } catch (error) {
+      if (currentRequest === requestNumber) {
+        console.error('Error loading recommendations:', error.message)
+        const message = document.createElement('p')
+        message.className = testLoadErrorClass
+        message.textContent = testLoadErrorMessage
+        testResults.replaceChildren(message)
+      }
+    } finally {
+      if (currentRequest === requestNumber) {
+        testResults.setAttribute('aria-busy', 'false')
+      }
+    }
+  }
+
+  const startRecommendationSearch = (currentRequest) => {
+    searchRecommendations(currentRequest).catch((error) => {
+      if (currentRequest === requestNumber) {
+        console.error('Unexpected error loading recommendations:', error.message)
+        const message = document.createElement('p')
+        message.className = testLoadErrorClass
+        message.textContent = testLoadErrorMessage
+        testResults.replaceChildren(message)
+        testResults.setAttribute('aria-busy', 'false')
+      }
+    })
+  }
+
+  continueForm?.addEventListener('submit', () => {
+    if (continueClinicalCategoryInput) {
+      continueClinicalCategoryInput.value = advisorCategory.value
+    }
+    if (continueSampleTypeInput) {
+      continueSampleTypeInput.value = advisorSampleType.value
+    }
+  })
+
+  const scheduleAdvisorSearch = () => {
+    clearTimeout(debounceTimer)
+    const currentRequest = nextRequestNumber()
+    debounceTimer = setTimeout(() => startRecommendationSearch(currentRequest), testSearchDebounceMs)
+  }
+  advisorCategory.addEventListener('change', scheduleAdvisorSearch)
+  advisorSampleType.addEventListener('change', scheduleAdvisorSearch)
+  advisorForm.addEventListener('submit', (event) => {
+    event.preventDefault()
+    clearTimeout(debounceTimer)
+    const currentRequest = nextRequestNumber()
+    startRecommendationSearch(currentRequest)
+  })
 }

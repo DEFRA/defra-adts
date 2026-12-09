@@ -15,6 +15,7 @@ const testResultsViewName = 'submission-test-results.njk'
 export const text = (value) => (typeof value === 'string' ? value.trim() : '')
 export const EMPTY_BASKET_ERROR = 'Please add at least one test to the basket'
 const lastManualSearchTermKey = 'submissionTestsLastManualSearchTerm'
+const testSearchStateKey = 'submissionTestsSearchState'
 
 export const getAdvice = (value, savedAdvice = 'no') =>
   ['no', 'yes'].includes(value) ? value : savedAdvice
@@ -25,8 +26,39 @@ export const getLastManualSearchTerm = (request) =>
 export const setLastManualSearchTerm = (request, searchTerm) =>
   request.yar.set(lastManualSearchTermKey, searchTerm)
 
-export const clearLastManualSearchTerm = (request) =>
+export const setTestSearchState = (request, searchState) =>
+  request.yar.set(testSearchStateKey, {
+    advice: getAdvice(searchState.advice),
+    searchTerm: text(searchState.searchTerm),
+    clinicalCategory: text(searchState.clinicalCategory),
+    sampleType: text(searchState.sampleType)
+  })
+
+export const getAddMoreTestsUrl = (request) => {
+  const searchState = request.yar.get(testSearchStateKey) || {}
+  const query = new URLSearchParams()
+
+  if (searchState.advice === 'yes' && searchState.clinicalCategory) {
+    query.set('advice', 'yes')
+    query.set('clinicalCategory', searchState.clinicalCategory)
+    if (searchState.sampleType) {
+      query.set('sampleType', searchState.sampleType)
+    }
+  } else if (searchState.advice === 'no' && searchState.searchTerm) {
+    query.set('advice', 'no')
+    query.set('searchTerm', searchState.searchTerm)
+  }
+
+  const queryString = query.toString()
+  return queryString
+    ? `/${pageName}/results?${queryString}`
+    : `/${pageName}`
+}
+
+export const clearPreviousTestSearch = (request) => {
   request.yar.set(lastManualSearchTermKey, '')
+  request.yar.set(testSearchStateKey, {})
+}
 
 const getAnimalCount = (submissionFormState) => {
   const count = submissionFormState.formData?.animalDetails?.numberOfAnimals

@@ -288,6 +288,8 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('name="searchTerm" value="smear"')
     expect(response.payload).toContain('1 test found')
     expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('Maximum turnaround days: 7')
+    expect(response.payload).toContain('Average turnaround days: 5')
     expect(response.payload).toContain('Swab')
     expect(response.payload).toContain('Your basket')
     expect(globalThis.fetch).toHaveBeenCalledWith(
@@ -377,6 +379,8 @@ describe('Submission choose tests page', () => {
 
     expect(addResponse.statusCode).toBe(200)
     expect(addResponse.payload).toContain('has been added to your basket')
+    expect(addResponse.payload).toContain('Maximum turnaround days: 7')
+    expect(addResponse.payload).toContain('Average turnaround days: 5')
     expect(addResponse.request.response.source.context.submissionFormState.formData.chooseTests)
       .toEqual({
         advice: 'yes',

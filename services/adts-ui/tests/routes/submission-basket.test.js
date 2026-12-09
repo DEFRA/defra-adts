@@ -55,6 +55,9 @@ describe('Submission basket page', () => {
         } else if (request.query.type === 'saved') {
           items = [{ ...selectedItems[0], sampleType: 'CAECAL' }, selectedItems[1]]
           basket = { items }
+        } else if (request.query.type === 'non-pooled') {
+          items = [{ ...selectedItems[0], sampleType: 'FAECES' }]
+          basket = { items }
         } else if (request.query.type === 'none') {
           items = [{ ...selectedItems[0], sampleTypes: undefined, sampleType: 'STALE' }]
           basket = { items }
@@ -132,6 +135,9 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('TC0331')
     expect(response.payload).toContain('Salmonella test')
     expect(response.payload).toContain('TC0452')
+    expect(response.payload).toMatch(
+      /View your selected items\.<\/p>\s*<hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">/
+    )
     expect(response.payload).toContain('£37.20')
     expect(response.payload).toContain('£10.10')
     expect(response.payload).toContain('£47.30')
@@ -148,7 +154,8 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('Sample 001 for test TC0331')
     expect(response.payload).toContain('Maximum turnaround days: 7')
     expect(response.payload).toContain('Average turnaround days: 5')
-    expect(response.payload).toMatch(/id="poolGroup-0-0"[^>]*disabled/)
+    expect(response.payload).toContain('govuk-!-font-weight-bold" for="sampleType-0">Sample type</label>')
+    expect(response.payload).not.toContain('id="poolGroup-0-0"')
     expect(response.payload).toMatch(/<select class="govuk-select"\s+id="sampleType-0" name="sampleType0"/)
     expect(response.payload).toContain('<option value="CAECAL">Caecal Contents</option>')
     expect(response.payload).toContain('<option value="FAECES">Faeces</option>')
@@ -176,6 +183,68 @@ describe('Submission basket page', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).toMatch(/id="poolGroup-0-0"[^>]*value=""\s*>/)
+  })
+
+  test('does not show a pool group input for a non-pooled sample type', async () => {
+    const cookie = await seed('type=non-pooled')
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).not.toContain('id="poolGroup-0-0"')
+  })
+
+  test.each([
+    [
+      'searchTerm=smear&advice=no',
+      '/submission-04-tests/results?advice=no&searchTerm=smear'
+    ],
+    [
+      'advice=yes&clinicalCategory=ENTERIC&sampleType=Swab',
+      '/submission-04-tests/results?advice=yes&clinicalCategory=ENTERIC&sampleType=Swab'
+    ]
+  ])('keeps the single back link connected to filtered results (%s)', async (filters, expectedUrl) => {
+    const cookie = await seed()
+    const filteredResults = await server.inject({
+      method: 'GET',
+      url: `/submission-04-tests/results?${filters}`,
+      headers: { cookie }
+    })
+    const response = await server.inject({
+      method: 'GET',
+      url,
+      headers: { cookie: getCookieHeader(filteredResults) }
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.request.response.source.context.addMoreTestsUrl).toBe(expectedUrl)
+    expect(response.payload).toContain('>Back</a>')
+    expect(response.payload.match(/class="govuk-back-link"/g)).toHaveLength(1)
+    expect(response.payload).toContain(expectedUrl.replaceAll('&', '&amp;'))
+    expect(response.payload).toContain('>Add another test</a>')
+    expect(response.payload).toContain('govuk-button--secondary')
+  })
+
+  test('shows the reference empty-basket message after removing the only test', async () => {
+    const cookie = await seed('type=single')
+    const removeResponse = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'remove', productId: 'TC0331' }
+    })
+    const response = await server.inject({
+      method: 'GET',
+      url,
+      headers: { cookie: getCookieHeader(removeResponse) }
+    })
+
+    expect(removeResponse.statusCode).toBe(302)
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('No tests in basket')
+    expect(response.payload).toContain('Subtotal (0 items): £0.00')
+    expect(response.payload).toContain('VAT: £0.00')
+    expect(response.payload).toContain('Total: £0.00')
+    expect(response.payload).not.toContain('Your basket is empty')
   })
 
   test('AC2: removes one test, saves the changed basket and recalculates totals', async () => {

@@ -4,6 +4,7 @@ import {
   renderAdvisorResults,
   renderPage,
   renderSearchResults,
+  setTestSearchState,
   text
 } from './submissionTestsHelpers.js'
 import { handleSubmissionTestsPost } from './submissionTestsHandlers.js'
@@ -16,20 +17,29 @@ const submissionTests = (server, submissionFormStateKey) => {
       handler: (request, h) => {
         const submissionFormState = request.yar.get(submissionFormStateKey) || { formData: {} }
         if (request.query.advice === 'yes') {
+          const clinicalCategory = text(request.query.clinicalCategory)
+          const sampleType = text(request.query.sampleType)
+          setTestSearchState(request, {
+            advice: 'yes',
+            clinicalCategory,
+            sampleType
+          })
           return renderAdvisorResults(
             request,
             h,
             submissionFormState,
-            text(request.query.clinicalCategory),
-            text(request.query.sampleType)
+            clinicalCategory,
+            sampleType
           )
         }
 
+        const searchTerm = text(request.query.searchTerm)
+        setTestSearchState(request, { advice: 'no', searchTerm })
         return renderSearchResults(
           request,
           h,
           submissionFormState,
-          text(request.query.searchTerm),
+          searchTerm,
           text(request.query.advice) || 'no'
         )
       }

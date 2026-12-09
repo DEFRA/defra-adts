@@ -26,7 +26,7 @@
     </span>
   </div>
 
-  {{ govukBackLink({ text: "Back", href: "/submission-04-tests" }) }}
+  {{ govukBackLink({ text: "Back", href: addMoreTestsUrl }) }}
   {{ submissionProgress(5) }}
   {{ clientSummaryBar(clientSummary) }}
 
@@ -63,6 +63,7 @@
 
   <h1 class="govuk-heading-l">5. Your basket</h1>
   <p class="govuk-body-l">View your selected items.</p>
+  <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
 
   <form method="post" action="/submission-05-basket">
   {% if basket.items and basket.items.length %}
@@ -99,7 +100,7 @@
                     <p class="govuk-body-s"><strong>Sample type</strong> {{ item.sampleTypes[0].label }}</p>
                   {% elif item.sampleTypes.length > 1 %}
                     <div class="govuk-form-group{% if item.error %} govuk-form-group--error{% endif %}">
-                      <label class="govuk-label govuk-!-font-size-16" for="sampleType-{{ item.index }}">Sample type</label>
+                      <label class="govuk-label govuk-!-font-size-16 govuk-!-font-weight-bold" for="sampleType-{{ item.index }}">Sample type</label>
                       {% if item.error %}
                         <p class="govuk-error-message" id="sampleType-{{ item.index }}-error">
                           <span class="govuk-visually-hidden">Error:</span> {{ item.error }}
@@ -131,15 +132,16 @@
               </td>
               <td class="govuk-table__cell govuk-!-font-size-16">{{ animal.animalId }}</td>
               <td class="govuk-table__cell">
-                <div class="govuk-form-group govuk-!-margin-bottom-0">
-                  <label class="govuk-label govuk-visually-hidden"
-                    for="poolGroup-{{ item.index }}-{{ animal.index }}">Pool group for test {{ item.code }}</label>
-                  <input class="govuk-input" type="text"
-                    id="poolGroup-{{ item.index }}-{{ animal.index }}"
-                    name="poolGroupId{{ item.index }}_{{ animal.index }}"
-                    value="{{ animal.poolGroupId }}"
-                    {% if not item.hasPooledSampleType %}disabled{% endif %}>
-                </div>
+                {% if item.hasPooledSampleType %}
+                  <div class="govuk-form-group govuk-!-margin-bottom-0">
+                    <label class="govuk-label govuk-visually-hidden"
+                      for="poolGroup-{{ item.index }}-{{ animal.index }}">Pool group for test {{ item.code }}</label>
+                    <input class="govuk-input" type="text"
+                      id="poolGroup-{{ item.index }}-{{ animal.index }}"
+                      name="poolGroupId{{ item.index }}_{{ animal.index }}"
+                      value="{{ animal.poolGroupId }}">
+                  </div>
+                {% endif %}
               </td>
               <td class="govuk-table__cell govuk-!-font-size-16">{{ item.price }}</td>
             </tr>
@@ -147,6 +149,10 @@
         </tbody>
       {% endfor %}
     </table>
+
+  {% else %}
+    <p class="govuk-body">No tests in basket</p>
+  {% endif %}
 
     <div class="govuk-grid-row">
       <div class="govuk-grid-column-two-thirds">
@@ -160,15 +166,13 @@
         <p class="govuk-body govuk-!-text-align-right"><strong>Total: {{ basket.total }}</strong></p>
       </div>
     </div>
-  {% else %}
-    <p class="govuk-body">Your basket is empty. Go back to Choose tests to add a test.</p>
-  {% endif %}
 
-    {{ govukButton({ text: "Continue", name: "action", value: "continue" }) }}
+    <div class="govuk-button-group">
+      {{ govukButton({ text: "Continue", name: "action", value: "continue" }) }}
+      {{ govukButton({ text: "Add another test", href: addMoreTestsUrl, classes: "govuk-button--secondary" }) }}
+    </div>
   </form>
 
   <h2 class="govuk-heading-m">Please note</h2>
   <p class="govuk-body">If you don’t enter any information for more than 2 hours, your session will time out and you'll need to start again.</p>
-
-  {{ govukBackLink({ text: "Back", href: "/submission-04-tests" }) }}
 {% endblock %}

@@ -1,6 +1,6 @@
 import { getDraft } from '../backend/drafts.js'
 import { safeLoad } from './submissionViewHelpers.js'
-import { clearLastManualSearchTerm } from './submissionTestsHelpers.js'
+import { clearPreviousTestSearch } from './submissionTestsHelpers.js'
 
 const resumePaths = {
   clientDetails: '/submission-01-client-details',
@@ -63,7 +63,7 @@ const drafts = (server, submissionFormStateKey) => {
       }
       const resumePath = resumePaths[draft.lastSavedPage]
 
-      clearLastManualSearchTerm(request)
+      clearPreviousTestSearch(request)
       request.yar.set(submissionFormStateKey, {
         draftId: draft.draftId,
         draftRevision: draft.revision,

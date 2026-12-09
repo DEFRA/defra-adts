@@ -11,6 +11,7 @@ import {
   saveBasketItem,
   searchProducts,
   setLastManualSearchTerm,
+  setTestSearchState,
   text
 } from './submissionTestsHelpers.js'
 
@@ -24,6 +25,7 @@ const handleContinue = async (
   clinicalCategory,
   sampleType
 ) => {
+  setTestSearchState(request, { advice, searchTerm, clinicalCategory, sampleType })
   const basket = getBasket(submissionFormState)
   if (!basket.length) {
     const lastSearchTerm = advice === 'no'
@@ -141,6 +143,7 @@ const handleAdvisorSubmission = async (
   submissionFormState,
   { advice, payload, clinicalCategory, sampleType }
 ) => {
+  setTestSearchState(request, { advice, clinicalCategory, sampleType })
   const advisorResult = await loadAdvisorProducts(
     submissionFormState,
     clinicalCategory,
@@ -190,6 +193,7 @@ const handleManualSubmission = async (
   payload,
   searchTerm
 ) => {
+  setTestSearchState(request, { advice, searchTerm })
   if (!searchTerm) {
     setLastManualSearchTerm(request, '')
     return renderPage(request, h, submissionFormState, {

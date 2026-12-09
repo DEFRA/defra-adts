@@ -3,6 +3,7 @@ import {
   BAD_REQUEST_STATUS,
   loadClientSummary
 } from './submissionViewHelpers.js'
+import { getAddMoreTestsUrl } from './submissionTestsHelpers.js'
 import { DRAFT_SAVE_ERROR, persistSubmissionDraft } from './submissionDrafts.js'
 
 const pageName = 'submission-05-basket'
@@ -232,6 +233,7 @@ const renderPage = async (request, h, submissionFormState, {
   const view = h.view('submission-basket.njk', {
     submissionFormState,
     ...clientSummaryResult,
+    addMoreTestsUrl: getAddMoreTestsUrl(request),
     basket: basketResult,
     basketError: basketResult.error,
     errors,

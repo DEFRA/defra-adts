@@ -46,6 +46,22 @@ const hasResumableState = (draft) => {
   return Number.isInteger(draft.revision) && isPlainObject(draft.formData)
 }
 
+const hasSelectedTests = (formData) => {
+  const items = formData.basket === undefined
+    ? formData.chooseTests?.tests
+    : formData.basket?.items
+  return Array.isArray(items) && items.length > 0
+}
+
+const getResumePath = (draft) => {
+  if (draft.lastSavedPage === 'chooseTests' || draft.lastSavedPage === 'basket') {
+    return hasSelectedTests(draft.formData)
+      ? resumePaths.basket
+      : resumePaths.chooseTests
+  }
+  return resumePaths[draft.lastSavedPage]
+}
+
 const drafts = (server, submissionFormStateKey) => {
   server.route({
     method: 'GET',
@@ -61,7 +77,7 @@ const drafts = (server, submissionFormStateKey) => {
       if (!isContinuableDraft(draft, request.params.draftId) || !hasResumableState(draft)) {
         return draftError(h, UNPROCESSABLE, UNAVAILABLE_MESSAGE)
       }
-      const resumePath = resumePaths[draft.lastSavedPage]
+      const resumePath = getResumePath(draft)
 
       clearPreviousTestSearch(request)
       request.yar.set(submissionFormStateKey, {

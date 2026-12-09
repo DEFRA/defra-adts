@@ -220,7 +220,7 @@ describe('Submission basket page', () => {
     expect(response.payload).toContain('>Back</a>')
     expect(response.payload.match(/class="govuk-back-link"/g)).toHaveLength(1)
     expect(response.payload).toContain(expectedUrl.replaceAll('&', '&amp;'))
-    expect(response.payload).toContain('>Add another test</a>')
+    expect(response.payload).toMatch(/>\s*Add another test\s*<\/a>/)
     expect(response.payload).toContain('govuk-button--secondary')
   })
 

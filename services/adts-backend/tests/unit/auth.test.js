@@ -89,6 +89,20 @@ describe('backend OIDC authentication', () => {
     })
   })
 
+  test('exposes the configured authentication mode to route handlers', async () => {
+    const restoreEnvironment = setLiveAuthEnvironment()
+    const fetchMock = mockDiscoveryFetch()
+    const server = Hapi.server()
+
+    try {
+      await registerAuthentication(server)
+      expect(server.app.authMode).toBe('live')
+    } finally {
+      fetchMock.mockRestore()
+      restoreEnvironment()
+    }
+  })
+
   test('rejects a token with an unexpected audience', async () => {
     const { privateKey, publicKey } = await generateKeyPair('RS256')
     const provider = {

@@ -1,11 +1,14 @@
 import { getDraft } from '../backend/drafts.js'
 import { safeLoad } from './submissionViewHelpers.js'
+import { clearPreviousTestSearch } from './submissionTestsHelpers.js'
 
 const resumePaths = {
   clientDetails: '/submission-01-client-details',
   species: '/submission-02-species',
   animalDetails: '/submission-02-animal-details',
   clinicalHistory: '/submission-03-clinical-history',
+  chooseTests: '/submission-04-tests',
+  basket: '/submission-05-basket',
   'submission-01-client-details': '/submission-01-client-details',
   'submission-02-species': '/submission-02-species',
   'submission-02-animal-details': '/submission-02-animal-details',
@@ -43,6 +46,22 @@ const hasResumableState = (draft) => {
   return Number.isInteger(draft.revision) && isPlainObject(draft.formData)
 }
 
+const hasSelectedTests = (formData) => {
+  const items = formData.basket === undefined
+    ? formData.chooseTests?.tests
+    : formData.basket?.items
+  return Array.isArray(items) && items.length > 0
+}
+
+const getResumePath = (draft) => {
+  if (draft.lastSavedPage === 'chooseTests' || draft.lastSavedPage === 'basket') {
+    return hasSelectedTests(draft.formData)
+      ? resumePaths.basket
+      : resumePaths.chooseTests
+  }
+  return resumePaths[draft.lastSavedPage]
+}
+
 const drafts = (server, submissionFormStateKey) => {
   server.route({
     method: 'GET',
@@ -58,8 +77,9 @@ const drafts = (server, submissionFormStateKey) => {
       if (!isContinuableDraft(draft, request.params.draftId) || !hasResumableState(draft)) {
         return draftError(h, UNPROCESSABLE, UNAVAILABLE_MESSAGE)
       }
-      const resumePath = resumePaths[draft.lastSavedPage]
+      const resumePath = getResumePath(draft)
 
+      clearPreviousTestSearch(request)
       request.yar.set(submissionFormStateKey, {
         draftId: draft.draftId,
         draftRevision: draft.revision,

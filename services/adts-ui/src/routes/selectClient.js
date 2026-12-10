@@ -7,6 +7,7 @@ import {
   hasSubmittedClientFields,
   saveClientDraftForAnimalAddress
 } from './selectClientDrafts.js'
+import { clearPreviousTestSearch } from './submissionTestsHelpers.js'
 import {
   animalAddressFieldNames,
   animalAddressPageName,
@@ -453,6 +454,7 @@ const getStartRoute = (submissionFormStateKey) => ({
   path: `/${pageName}/start`,
   handler: (request, h) => {
     const submissionType = request.query.type === 'healthy' ? 'healthy' : 'sick'
+    clearPreviousTestSearch(request)
     request.yar.set(submissionFormStateKey, { formData: { submissionType } })
     request.yar.touch()
     return h.redirect(`/${pageName}`)

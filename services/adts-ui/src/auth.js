@@ -1,3 +1,5 @@
+import { getAdminAccess } from './adminAccess.js'
+
 const providers = {
   'defra-id': {
     packageName: '@defra/hapi-oidc-auth-defra-id',
@@ -131,6 +133,9 @@ export async function registerAuthentication (server) {
 
   await server.register({ plugin: plugin.hapiOidcAuth, options })
 
+  const adminEnabled = getAdminAccess().enabled
+  const isAdminPath = (pathname) => adminEnabled && (pathname === '/crud' || pathname.startsWith('/crud/'))
+
   server.ext('onPreAuth', (request, h) => {
     const pathname = request.url.pathname
     if (mode === 'mock' && process.env.NODE_ENV === 'test') {
@@ -138,6 +143,7 @@ export async function registerAuthentication (server) {
     }
     if (
       publicPaths.has(pathname) ||
+      isAdminPath(pathname) ||
       pathname.startsWith('/assets/') ||
       pathname.startsWith('/auth/')
     ) {

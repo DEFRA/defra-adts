@@ -45,6 +45,58 @@ const createDocClient = (partitions) => {
 }
 
 describe('getAnimalDetails', () => {
+  test('covers every exclude-avian checkbox combination for avian and non-avian species', async () => {
+    const categoryCodes = ['UNKNOWN', 'MIXED', 'FEMALE', 'MALE', 'CASTRATE']
+    const animals = [
+      { code: 'CHICKEN', isAvian: true },
+      { code: 'CATTLE', isAvian: false }
+    ]
+
+    for (let mask = 0; mask < 2 ** categoryCodes.length; mask++) {
+      const sexGroups = categoryCodes.map((code, index) => ({
+        code,
+        description: code,
+        excludeAvian: Boolean(mask & (1 << index))
+      }))
+
+      for (const animal of animals) {
+        const docClient = createDocClient({
+          [animal.code]: {
+            Items: [referenceItem({
+              type: 'SPECIES',
+              code: animal.code,
+              description: animal.code,
+              order: '0000',
+              index: 0,
+              isAvian: animal.isAvian,
+              isMammal: !animal.isAvian,
+              isRuminant: false
+            })]
+          },
+          'REF#SEX_GROUP': {
+            Items: sexGroups.map(({ code, description, excludeAvian }, index) =>
+              referenceItem({
+                type: 'SEX_GROUP',
+                code,
+                description,
+                order: String(index).padStart(4, '0'),
+                index,
+                excludeAvian
+              }))
+          }
+        })
+
+        const details = await getAnimalDetails(docClient, animal.code)
+        const expected = sexGroups
+          .filter(({ excludeAvian }) => !animal.isAvian || !excludeAvian)
+          .map(({ code }) => code)
+
+        expect(details.sexes.map(({ value }) => value))
+          .toEqual(expected)
+      }
+    }
+  })
+
   test('maps species-specific options, filters applicability, and follows pagination', async () => {
     const docClient = createDocClient({
       123: {
@@ -203,6 +255,9 @@ describe('getAnimalDetails', () => {
 
     expect(details).toEqual({
       speciesId: '123',
+      isAvian: true,
+      isMammal: false,
+      isRuminant: false,
       ageCategories: [{ value: '0-3', label: '0-3 Days' }],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -217,8 +272,8 @@ describe('getAnimalDetails', () => {
         { value: 'BREED-2', label: 'Second breed' }
       ],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
-      clinicalSigns: [{ value: 'AB_FAEC', label: 'Abnormal faeces' }],
-      organicAccreditationApplicable: false
+      organicAccreditationApplicable: false,
+      clinicalSigns: [{ value: 'AB_FAEC', label: 'Abnormal faeces' }]
     })
     const speciesLookupCall = docClient.send.mock.calls.find(([command]) =>
       command.input.IndexName === 'ByCode'
@@ -364,6 +419,9 @@ describe('getAnimalDetails', () => {
 
     expect(details).toEqual({
       speciesId: 'CHICKEN',
+      isAvian: true,
+      isMammal: false,
+      isRuminant: false,
       ageCategories: [{ value: '0-3', label: '0-3 Days' }],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -375,8 +433,8 @@ describe('getAnimalDetails', () => {
       keepingTypes: [{ value: 'BARN', label: 'Pen/Barns' }],
       breeds: [{ value: 'BIRD-BREED', label: 'Bird breed' }],
       sexes: [{ value: 'CASTRATE', label: 'Castrate' }],
-      clinicalSigns: [],
-      organicAccreditationApplicable: false
+      organicAccreditationApplicable: false,
+      clinicalSigns: []
     })
   })
 
@@ -507,6 +565,9 @@ describe('getAnimalDetails', () => {
 
     await expect(getAnimalDetails(docClient, 'CATTLE')).resolves.toEqual({
       speciesId: 'CATTLE',
+      isAvian: false,
+      isMammal: true,
+      isRuminant: true,
       ageCategories: [],
       ageUnits: [
         { value: 'DAYS', label: 'Days' },
@@ -518,13 +579,141 @@ describe('getAnimalDetails', () => {
       keepingTypes: [],
       breeds: [],
       sexes: [],
-      clinicalSigns: [],
-      organicAccreditationApplicable: false
+      organicAccreditationApplicable: false,
+      clinicalSigns: []
     })
     expect(docClient.pages.get('REF#SPECIES_ANIMAL_BREED')).toBe(1)
     expect(docClient.pages.get('REF#SPECIES_ANIMAL_PURPOSE')).toBe(1)
     expect(docClient.pages.get('REF#SPECIES_HOUSING')).toBe(1)
     expect(docClient.pages.get('REF#SEX_GROUP')).toBe(1)
     expect(docClient.pages.get('REF#AGE_CATEGORY')).toBe(1)
+  })
+
+  test('uses fallback labels and filters options by species applicability', async () => {
+    const docClient = createDocClient({
+      HORSE: {
+        Items: [referenceItem({
+          type: 'SPECIES',
+          code: 'HORSE',
+          description: 'Horse',
+          order: '0001',
+          index: 0,
+          isAvian: false,
+          isMammal: true,
+          isRuminant: false
+        })]
+      },
+      'REF#AGE_CATEGORY': {
+        Items: [
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'NAMED',
+            description: null,
+            name: 'Named option',
+            order: '0001',
+            index: 1
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'OTHER_SPECIES',
+            description: 'Other species excluded',
+            order: '0002',
+            index: 2,
+            excludeSpeciesLimsCodes: ['CATTLE']
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'EXCLUDED_SPECIES',
+            description: 'Horse excluded',
+            order: '0003',
+            index: 3,
+            excludeSpeciesLimsCodes: ['HORSE']
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'AVIAN',
+            description: 'Avian only',
+            order: '0004',
+            index: 4,
+            isAvian: true
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'MAMMAL',
+            description: 'Mammal',
+            order: '0005',
+            index: 5,
+            isAvian: false
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'EXCLUDE_AVIAN',
+            description: 'Excluded for avian',
+            order: '0006',
+            index: 6,
+            excludeAvian: true
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'AVIAN_ONLY_FLAG',
+            description: 'Avian species only',
+            order: '0007',
+            index: 7,
+            forAvianSpecies: true
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'MAMMAL_ONLY_FLAG',
+            description: 'Non-avian species only',
+            order: '0008',
+            index: 8,
+            forAvianSpecies: false
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'NO_LABEL',
+            description: null,
+            order: '0009',
+            index: 9
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: 'NON_STRING_LABEL',
+            description: null,
+            name: 10,
+            order: '0010',
+            index: 10
+          }),
+          referenceItem({
+            type: 'AGE_CATEGORY',
+            code: undefined,
+            description: 'Missing code',
+            order: '0011',
+            index: 11
+          })
+        ]
+      },
+      'REF#ORGANIC_ENVIRONMENT': {
+        Items: [referenceItem({
+          type: 'ORGANIC_ENVIRONMENT',
+          code: 'ORGANIC',
+          description: 'Organic',
+          order: '0001',
+          index: 1,
+          forAvianSpecies: false
+        })]
+      }
+    })
+
+    const details = await getAnimalDetails(docClient, 'HORSE')
+
+    expect(details.ageCategories).toEqual([
+      { value: 'NAMED', label: 'Named option' },
+      { value: 'OTHER_SPECIES', label: 'Other species excluded' },
+      { value: 'MAMMAL', label: 'Mammal' },
+      { value: 'EXCLUDE_AVIAN', label: 'Excluded for avian' },
+      { value: 'MAMMAL_ONLY_FLAG', label: 'Non-avian species only' }
+    ])
+    expect(details.organicAccreditationApplicable).toBe(true)
   })
 })

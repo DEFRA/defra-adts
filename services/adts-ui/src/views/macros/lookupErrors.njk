@@ -1,0 +1,23 @@
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
+{% macro lookupErrorSummary(errors) %}
+  {% if errors.summary.length %}
+    {{ govukErrorSummary({ titleText: "There is a problem", errorList: errors.summary }) }}
+  {% endif %}
+{% endmacro %}
+
+{# Shown by client script when the page has unsaved edits and the user tries to leave. #}
+{% macro lookupUnsavedWarning() %}
+  <div class="govuk-notification-banner" role="alert" aria-labelledby="unsaved-warning-title" tabindex="-1" id="unsaved-warning" data-unsaved-warning hidden>
+    <div class="govuk-notification-banner__header">
+      <h2 class="govuk-notification-banner__title" id="unsaved-warning-title">Unsaved changes</h2>
+    </div>
+    <div class="govuk-notification-banner__content">
+      <p class="govuk-notification-banner__heading">You have unsaved changes. If you leave this page they will be lost.</p>
+      <div class="govuk-button-group">
+        <button type="button" class="govuk-button" data-unsaved-stay>Stay on this page</button>
+        <button type="button" class="govuk-button govuk-button--warning" data-unsaved-leave>Leave without saving</button>
+      </div>
+    </div>
+  </div>
+{% endmacro %}

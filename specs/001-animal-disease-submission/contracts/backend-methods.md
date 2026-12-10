@@ -63,6 +63,9 @@ Retrieves animal details or reference data needed for the selected report specie
   ```json
   {
     "speciesId": "2",
+    "isAvian": false,
+    "isMammal": true,
+    "isRuminant": true,
     "ageCategories": [{ "value": "lamb", "label": "Lamb" }],
     "ageUnits": [
       { "value": "DAYS", "label": "Days" },
@@ -74,7 +77,8 @@ Retrieves animal details or reference data needed for the selected report specie
     "keepingTypes": [{ "value": "outdoor", "label": "Outdoor" }],
     "breeds": [{ "value": "texel", "label": "Texel" }],
     "sexes": [{ "value": "ewe", "label": "Ewe" }],
-    "organicAccreditationApplicable": true
+    "organicAccreditationApplicable": true,
+    "clinicalSigns": [{ "value": "enteric", "label": "Enteric" }]
   }
   ```
 
@@ -84,7 +88,9 @@ Retrieves animal details or reference data needed for the selected report specie
 
 Retrieves available tests or test kits for the Choose tests stage.
 
+- **Wire contract**: `GET /v1/products?filter=<keyword>&species=<species-id>` through `adts-backend`. The search term is passed to the product search for matching test, disease, or sample terms; species is included when available.
 - **Output**: Current selectable tests/kits and the information needed to build the basket.
+- **Advisor flow**: The selected species determines the advisor group and available clinical-sign categories. The selected category is sent as the LIMS product-search keyword with the selected species ID; sample-type filtering is applied to returned products.
 - **Errors**: Backend or downstream lookup failure; the user must not be allowed to submit a kit selection that cannot be confirmed as available.
 
 ## `completeSubmission`

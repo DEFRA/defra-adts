@@ -14,7 +14,11 @@ import selectClientAddressRoutes from './routes/selectClientAddressRoutes.js'
 import submissionSpecies from './routes/submissionSpecies.js'
 import submissionAnimalDetails from './routes/submissionAnimalDetails.js'
 import submissionClinicalHistory from './routes/submissionClinicalHistory.js'
+import submissionBasket from './routes/submissionBasket.js'
+import submissionTests from './routes/submissionTests.js'
 import drafts from './routes/drafts.js'
+import lookups from './routes/lookups/index.js'
+import { getAdminAccess } from './adminAccess.js'
 import { registerAuthentication } from './auth.js'
 import {
   clearPvsIdSessionAfterSignOut,
@@ -89,9 +93,14 @@ const createServer = async () => {
   submissionSpecies(server, SUBMISSION_FORM_STATE_KEY)
   submissionAnimalDetails(server, SUBMISSION_FORM_STATE_KEY)
   submissionClinicalHistory(server, SUBMISSION_FORM_STATE_KEY)
+  submissionTests(server, SUBMISSION_FORM_STATE_KEY)
+  submissionBasket(server, SUBMISSION_FORM_STATE_KEY)
   drafts(server, SUBMISSION_FORM_STATE_KEY)
   results(server)
   health(server)
+  if (getAdminAccess().enabled) {
+    lookups(server)
+  }
 
   server.app.buildAccount = authentication.buildAccount
   server.app.getAuthSession = authentication.getAuthSession

@@ -85,29 +85,31 @@ describe('LIMS submissions data access', () => {
       samplesMissing: false
     }, {
       submissionId: 'S-2',
-      isDigital: false,
+      status: 'In Progress',
       resultsAvailable: false,
       samplesMissing: true
     }, {
       submissionId: 'S-3',
+      status: 'All Tests Complete',
       resultsAvailable: true
     }]), { status: 200 }))
 
     const results = await getLimsSubmissions('PVS001')
-    const [result, noStatus, resultsAvailableWithoutStatus] = results
+    const [availableResults, unavailableResults, allTestsComplete] = results
 
-    expect(result).toMatchObject({
+    expect(availableResults).toMatchObject({
       statuses: ['In progress'],
       limsResultsAvailable: true,
       samplesOverdue: true,
       samplesMissing: false
     })
-    expect(noStatus).toMatchObject({
-      statuses: ['Submitted'],
+    expect(unavailableResults).toMatchObject({
+      statuses: ['In progress'],
+      limsResultsAvailable: false,
       samplesMissing: true
     })
-    expect(resultsAvailableWithoutStatus).toMatchObject({
-      statuses: ['Submitted'],
+    expect(allTestsComplete).toMatchObject({
+      statuses: ['All tests complete'],
       limsResultsAvailable: true
     })
   })

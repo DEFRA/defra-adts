@@ -190,54 +190,62 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(htmlOutput).not.toContain('View PDF')
   })
 
-  test('should render results and PDF links provided by LIMS for in-progress submissions', async () => {
-    const mockLimsData = {
-      results: [
-        {
-          id: '123456',
-          statuses: ['In progress'],
-          samplesTo: 'APHA Weybridge',
-          client: 'BITTADON FARMS LTD',
-          clientFarm: 'CHURCH FARM',
-          species: 'Cattle',
-          clinician: 'Arturas Puodziunas',
-          orderSubmitted: '18/Sep/2026',
-          limsResultsAvailable: true,
-          hasTests: true,
-          tests: [
-            {
-              name: 'Worm egg and/or Cocc. Oocyst Count (TC0060)',
-              type: 'McMaster method',
-              sampleType: 'Caecal Contents',
-              qty: '1'
-            }
-          ]
-        }
-      ],
-      totalCount: 1
-    }
+  test.each([true, false])(
+    'should render result links for an in-progress submission when LIMS resultsAvailable is %s',
+    async (limsResultsAvailable) => {
+      const mockLimsData = {
+        results: [
+          {
+            id: '123456',
+            statuses: ['In progress'],
+            samplesTo: 'APHA Weybridge',
+            client: 'BITTADON FARMS LTD',
+            clientFarm: 'CHURCH FARM',
+            species: 'Cattle',
+            clinician: 'Arturas Puodziunas',
+            orderSubmitted: '18/Sep/2026',
+            limsResultsAvailable,
+            hasTests: true,
+            tests: [
+              {
+                name: 'Worm egg and/or Cocc. Oocyst Count (TC0060)',
+                type: 'McMaster method',
+                sampleType: 'Caecal Contents',
+                qty: '1'
+              }
+            ]
+          }
+        ],
+        totalCount: 1
+      }
 
-    jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-      expect(url).toContain('status=in_progress')
-      return new Response(JSON.stringify(mockLimsData), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
+      jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+        expect(url).toContain('status=in_progress')
+        return new Response(JSON.stringify(mockLimsData), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
       })
-    })
 
-    const response = await server.inject({
-      method: 'GET',
-      url: '/results?status=in_progress'
-    })
+      const response = await server.inject({
+        method: 'GET',
+        url: '/results?status=in_progress'
+      })
 
-    expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('href="/reports/report?submissionId=123456"')
-    expect(response.payload).toContain('govuk-tag--green')
-    expect(response.payload).toContain('View results')
-    expect(response.payload).toContain('In progress')
-    expect(response.payload).toContain('href="/reports/pdf?draftSubmissionId=123456"')
-    expect(response.payload).toContain('View PDF')
-  })
+      expect(response.statusCode).toBe(200)
+      expect(response.payload).toContain('govuk-tag--green')
+      expect(response.payload).toContain('In progress')
+      if (limsResultsAvailable) {
+        expect(response.payload).toContain('href="/reports/report?submissionId=123456"')
+        expect(response.payload).toContain('View results')
+        expect(response.payload).toContain('href="/reports/pdf?draftSubmissionId=123456"')
+        expect(response.payload).toContain('View PDF')
+      } else {
+        expect(response.payload).not.toContain('View results')
+        expect(response.payload).not.toContain('View PDF')
+      }
+    }
+  )
 
   test('should render a draft submission with its draft status and no-tests message', async () => {
     const mockLimsData = {

@@ -132,7 +132,8 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
       results: [
         {
           id: '14-M0002-02-26',
-          statuses: ['Submitted', 'Samples overdue'],
+          statuses: ['Submitted'],
+          samplesMissing: true,
           samplesTo: 'APHA Carmarthen',
           client: 'OLD MCDONALD',
           clientFarm: 'ANIMAL FARM',
@@ -177,28 +178,31 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(htmlOutput).toContain('href="/submissions/14-M0002-02-26"')
     expect(htmlOutput).toContain('View submission 14-M0002-02-26')
     expect(htmlOutput).toContain('app-tag--submitted')
-    expect(htmlOutput).toContain('app-tag--overdue')
+    expect(htmlOutput).toContain('Samples Missing')
     expect(htmlOutput).toContain('APHA Carmarthen')
     expect(htmlOutput).toContain('OLD MCDONALD')
     expect(htmlOutput).toContain('ANIMAL FARM')
     expect(htmlOutput).toContain('Goat')
     expect(htmlOutput).toContain('Dave Simonds')
     expect(htmlOutput).toContain('12/Feb/2026')
+    expect(htmlOutput).toContain('app-result-card__test-row--header')
+    expect(htmlOutput).not.toContain('View results')
+    expect(htmlOutput).not.toContain('View PDF')
   })
 
-  test('should render result and PDF links when results are available', async () => {
+  test('should render results and PDF links provided by LIMS for in-progress submissions', async () => {
     const mockLimsData = {
       results: [
         {
           id: '123456',
-          statuses: ['In progress', 'All tests complete'],
+          statuses: ['In progress'],
           samplesTo: 'APHA Weybridge',
           client: 'BITTADON FARMS LTD',
           clientFarm: 'CHURCH FARM',
           species: 'Cattle',
           clinician: 'Arturas Puodziunas',
           orderSubmitted: '18/Sep/2026',
-          pdfUrl: 'https://documents.example.gov/reports/123456.pdf',
+          limsResultsAvailable: true,
           hasTests: true,
           tests: [
             {
@@ -214,7 +218,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     }
 
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
-      expect(url).toContain('status=tests_complete')
+      expect(url).toContain('status=in_progress')
       return new Response(JSON.stringify(mockLimsData), {
         status: 200,
         headers: { 'Content-Type': 'application/json' }
@@ -223,16 +227,17 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
 
     const response = await server.inject({
       method: 'GET',
-      url: '/results?status=tests_complete'
+      url: '/results?status=in_progress'
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('href="/test-result?id=123456"')
+    expect(response.payload).toContain('href="/reports/report?submissionId=123456"')
     expect(response.payload).toContain('govuk-tag--green')
     expect(response.payload).toContain('View results')
     expect(response.payload).toContain('In progress')
-    expect(response.payload).toContain('href="https://documents.example.gov/reports/123456.pdf"')
+    expect(response.payload).toContain('href="/reports/pdf?draftSubmissionId=123456"')
     expect(response.payload).toContain('View PDF')
+    expect(response.payload).not.toContain('All tests complete')
   })
 
   test('should render a draft submission with its draft status and no-tests message', async () => {
@@ -326,7 +331,8 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
       results: [
         {
           id: '14-M0002-02-26',
-          statuses: ['Submitted', 'Samples overdue'],
+          statuses: ['Submitted'],
+          samplesOverdue: true,
           samplesTo: 'APHA Carmarthen',
           client: 'OLD MCDONALD',
           clientFarm: 'ANIMAL FARM',
@@ -345,7 +351,8 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
         },
         {
           id: '15-X0001-03-26',
-          statuses: ['Submitted', 'Samples overdue'],
+          statuses: ['Submitted'],
+          samplesOverdue: true,
           samplesTo: 'APHA Weybridge',
           client: 'BITTADON FARMS LTD',
           clientFarm: 'CHURCH FARM',
@@ -389,6 +396,9 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(overdueMatches).toBe(2)
     const submittedMatches = (response.payload.match(/app-tag--submitted/g) || []).length
     expect(submittedMatches).toBe(2)
+    expect(response.payload).toMatch(
+      /<strong class="govuk-tag app-tag--submitted[^"]*">Submitted<\/strong>[\s\S]*?<strong class="govuk-tag app-tag--overdue">Samples overdue<\/strong>/
+    )
   })
 
   test('should render a clear empty state block if LIMS adapter query results are empty', async () => {

@@ -75,6 +75,56 @@ describe('LIMS submissions data access', () => {
     })
   })
 
+  test('keeps results availability and sample alerts separate from submission status', async () => {
+    process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([{
+      submissionId: 'S-1',
+      status: 'In Progress',
+      resultsAvailable: true,
+      samplesOverdue: true,
+      samplesMissing: false
+    }, {
+      submissionId: 'S-2',
+      isDigital: false,
+      resultsAvailable: false,
+      samplesMissing: true
+    }, {
+      submissionId: 'S-3',
+      resultsAvailable: true
+    }]), { status: 200 }))
+
+    const results = await getLimsSubmissions('PVS001')
+    const [result, noStatus, resultsAvailableWithoutStatus] = results
+
+    expect(result).toMatchObject({
+      statuses: ['In progress'],
+      limsResultsAvailable: true,
+      samplesOverdue: true,
+      samplesMissing: false
+    })
+    expect(noStatus).toMatchObject({
+      statuses: ['Submitted'],
+      samplesMissing: true
+    })
+    expect(resultsAvailableWithoutStatus).toMatchObject({
+      statuses: ['Submitted'],
+      limsResultsAvailable: true
+    })
+  })
+
+  test('filters samples overdue independently of submission status', async () => {
+    process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([
+      { submissionId: 'S-1', status: 'In Progress', samplesOverdue: true },
+      { submissionId: 'S-2', status: 'Submitted', samplesOverdue: false }
+    ]), { status: 200 }))
+
+    const results = await getLimsSubmissions('PVS001', { status: 'samples_overdue' })
+
+    expect(results.map(({ id }) => id)).toEqual(['S-1'])
+    expect(results[0].statuses).toEqual(['In progress'])
+  })
+
   test('filters submissions by status, client, and clinician', async () => {
     process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([

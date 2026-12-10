@@ -46,8 +46,6 @@
                     <strong class="govuk-tag govuk-tag--orange {{ marginClass }}">Draft</strong>
                   {% elif tag | lower == 'submitted' %}
                     <strong class="govuk-tag app-tag--submitted {{ marginClass }}">Submitted</strong>
-                  {% elif tag | lower == 'samples overdue' %}
-                    <strong class="govuk-tag app-tag--overdue {{ marginClass }}">Samples overdue</strong>
                   {% elif tag | lower == 'cancelled' %}
                     <strong class="govuk-tag govuk-tag--purple {{ marginClass }}">Cancelled</strong>
                   {% elif tag | lower == 'in progress' %}
@@ -58,13 +56,14 @@
                     <strong class="govuk-tag govuk-tag--blue {{ marginClass }}">{{ tag }}</strong>
                   {% endif %}
                 {% endfor %}
-                {% if 'All tests complete' in submission.statuses %}
-                  <div>
-                    <a class="govuk-link" href="/test-result?id={{ submission.id | urlencode }}">View results</a>
-                    {% if submission.pdfUrl %}
-                      <a class="govuk-link govuk-!-margin-left-2" href="{{ submission.pdfUrl }}">View PDF</a>
-                    {% endif %}
-                  </div>
+                {% if submission.samplesOverdue %}
+                  <strong class="govuk-tag app-tag--overdue">Samples overdue</strong>
+                {% elif submission.samplesMissing %}
+                  <strong class="govuk-tag app-tag--overdue">Samples Missing</strong>
+                {% endif %}
+                {% if submission.limsResultsAvailable %}
+                  <a class="govuk-link" href="/reports/report?submissionId={{ submission.id | urlencode }}">View results</a>
+                  <a class="govuk-link govuk-!-margin-left-2" href="/reports/pdf?draftSubmissionId={{ submission.id | urlencode }}">View PDF</a>
                 {% endif %}
               </div>
             </div>
@@ -102,7 +101,7 @@
               <p class="govuk-body govuk-!-margin-top-4 govuk-!-margin-bottom-0">Submission contains no tests.</p>
             {% else %}
               <div class="govuk-!-margin-top-3 govuk-body-s">
-                <div class="app-result-card__test-row govuk-!-padding-bottom-2">
+                <div class="app-result-card__test-row app-result-card__test-row--header govuk-!-padding-bottom-2">
                   <div class="app-result-card__test-col--name">
                     <span class="app-result-card__test-label">Test name</span>
                   </div>

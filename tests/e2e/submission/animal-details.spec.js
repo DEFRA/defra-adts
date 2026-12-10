@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test'
 
 const goToCattleDetails = async (page) => {
   await page.goto('/submission-02-species')
+  await expect(page.locator('.autocomplete__input')).toBeVisible()
   await page.getByRole('combobox', { name: 'Species' }).fill('Cattle')
   await page.getByRole('option', { name: 'Cattle', exact: true }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/submission-02-animal-details$/)
+  await expect(page.locator('.autocomplete__input')).toBeVisible()
 }
 
 const radioLabels = (page, group) =>
@@ -120,6 +122,7 @@ test.describe('Animal details page', () => {
   test('shows the new species and removes cattle options after changing species', async ({ page }) => {
     await page.getByRole('link', { name: 'Change species' }).click()
     await expect(page).toHaveURL(/\/submission-02-species$/)
+    await expect(page.locator('.autocomplete__input')).toBeVisible()
 
     await page.getByRole('combobox', { name: 'Species' }).fill('Chicken')
     await page.getByRole('option', { name: /^Chicken/ }).first().click()

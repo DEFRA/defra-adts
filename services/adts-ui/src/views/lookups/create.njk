@@ -1,0 +1,39 @@
+{% extends "lookups/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/lookupField.njk" import lookupHeaders, lookupRowCells %}
+{% from "macros/lookupErrors.njk" import lookupErrorSummary, lookupUnsavedWarning %}
+
+{% block beforeContent %}
+  <nav aria-label="Back navigation">
+    <a href="{{ cancelUrl }}" class="govuk-back-link" data-lookup-leave>Back to {{ definition.label }}</a>
+  </nav>
+{% endblock %}
+
+{% block content %}
+  {{ lookupErrorSummary(errors) }}
+  {{ lookupUnsavedWarning() }}
+
+  <h1 class="govuk-heading-l">Create {{ definition.label }} Lookup Table Values</h1>
+  <p class="govuk-body">Complete the rows you need. Blank rows are ignored. All completed rows are saved together, or none are.</p>
+
+  <form method="post" action="/crud/{{ definition.number }}/create" novalidate data-lookup-form>
+    <table class="govuk-table app-lookup-table">
+      <caption class="govuk-table__caption govuk-visually-hidden">New {{ definition.label }} items</caption>
+      <thead class="govuk-table__head">
+        <tr class="govuk-table__row">{{ lookupHeaders(definition, false) }}</tr>
+      </thead>
+      <tbody class="govuk-table__body">
+        {% for row in rows %}
+          <tr class="govuk-table__row" id="row-{{ row.row }}">
+            {{ lookupRowCells(definition, row, "create", speciesOptions, errors) }}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="govuk-button-group">
+      {{ govukButton({ text: "Save changes", classes: "govuk-button--success", preventDoubleClick: true }) }}
+      <a class="govuk-link" href="{{ cancelUrl }}" data-lookup-leave>Cancel</a>
+    </div>
+  </form>
+{% endblock %}

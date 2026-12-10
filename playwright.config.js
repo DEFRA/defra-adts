@@ -66,6 +66,7 @@ webServer: [
     env: {
       PORT: '3200',
       NODE_ENV: 'development',
+      ADMIN_ACCESS_MODE: 'none',
       SUBMISSIONS_SERVICE_URL: 'http://127.0.0.1:3100',
       LOCAL_DRAFT_OWNER_ID: 'local-e2e',
       DYNAMODB_ENDPOINT: 'http://localhost:8000',
@@ -83,6 +84,7 @@ webServer: [
     env: {
       PORT: '3000',
       NODE_ENV: 'test',
+      ADMIN_ACCESS_MODE: 'none',
       AUTH_MODE: 'mock',
       SESSION_SECRET: 'e2e-test-session-secret-with-at-least-32-characters',
       BACKEND_SERVICE_URL: 'http://127.0.0.1:3200'

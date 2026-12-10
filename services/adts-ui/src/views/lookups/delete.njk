@@ -1,0 +1,48 @@
+{% extends "lookups/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+
+{% block beforeContent %}
+  <nav aria-label="Back navigation">
+    <a href="{{ cancelUrl }}" class="govuk-back-link">Back to {{ definition.label }}</a>
+  </nav>
+{% endblock %}
+
+{% block content %}
+  {% if message %}
+    {{ govukErrorSummary({ titleText: "There is a problem", errorList: [{ text: message }] }) }}
+  {% endif %}
+
+  <h1 class="govuk-heading-xl">Delete lookup table item</h1>
+  <p class="govuk-body govuk-!-margin-bottom-6">Confirm that you want to delete the record from table {{ definition.code }} &hellip;</p>
+
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-visually-hidden">Record to delete</caption>
+    <tbody class="govuk-table__body">
+      {% for detail in details %}
+        <tr class="govuk-table__row">
+          <th scope="row" class="govuk-table__header govuk-!-font-weight-regular govuk-!-width-one-half">{{ detail.name }}</th>
+          <td class="govuk-table__cell">{{ detail.value }}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if dependants %}
+    <p class="govuk-body">Remove these first:</p>
+    <ul class="govuk-list govuk-list--bullet">
+      {% if dependants.species_animal_breeds %}<li>{{ dependants.species_animal_breeds }} species animal breed(s)</li>{% endif %}
+      {% if dependants.species_animal_purposes %}<li>{{ dependants.species_animal_purposes }} species animal purpose(s)</li>{% endif %}
+    </ul>
+  {% else %}
+    <form method="post" action="/crud/{{ definition.number }}/delete" novalidate>
+      <input type="hidden" name="code" value="{{ item.code }}">
+      <input type="hidden" name="speciesCode" value="{{ item.speciesCode }}">
+      <input type="hidden" name="version" value="{{ item.version }}">
+      {{ govukButton({ text: "Confirm delete", classes: "govuk-button--warning", preventDoubleClick: true }) }}
+      <p class="govuk-body"><a class="govuk-link" href="{{ cancelUrl }}">Cancel</a></p>
+    </form>
+  {% endif %}
+
+  {% if dependants %}<p class="govuk-body"><a class="govuk-link" href="{{ cancelUrl }}">Back to {{ definition.label }}</a></p>{% endif %}
+{% endblock %}

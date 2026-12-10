@@ -49,6 +49,34 @@ test.describe('Page-level accessibility', () => {
 
     await checkAccessibility(page)
   })
+
+  test('Lookup management page has no critical or serious axe violations', async ({ page }) => {
+    await page.goto('/crud/')
+    await expect(page.getByRole('heading', { name: 'Lookups Management' })).toBeVisible()
+
+    await checkAccessibility(page)
+  })
+
+  test('Lookup edit page has no critical or serious axe violations', async ({ page }) => {
+    await page.goto('/crud/6/edit')
+    await expect(page.getByRole('heading', { name: 'Edit Species Lookup Table' })).toBeVisible()
+
+    await checkAccessibility(page)
+  })
+
+  test('Lookup create page has no critical or serious axe violations', async ({ page }) => {
+    await page.goto('/crud/6/create')
+    await expect(page.getByRole('heading', { name: 'Create Species Lookup Table Values' })).toBeVisible()
+
+    await checkAccessibility(page)
+  })
+
+  test('Lookup delete confirmation has no critical or serious axe violations', async ({ page }) => {
+    await page.goto('/crud/6/delete?code=CATTLE')
+    await expect(page.getByRole('heading', { name: 'Delete lookup table item' })).toBeVisible()
+
+    await checkAccessibility(page)
+  })
 })
 
 test.describe('Interactive accessibility states', () => {

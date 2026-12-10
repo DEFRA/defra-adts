@@ -229,6 +229,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('href="/test-result?id=123456"')
     expect(response.payload).toContain('govuk-tag--green')
+    expect(response.payload).toContain('govuk-tag--teal')
     expect(response.payload).toContain('View results')
     expect(response.payload).toContain('In progress')
     expect(response.payload).toContain('href="https://documents.example.gov/reports/123456.pdf"')

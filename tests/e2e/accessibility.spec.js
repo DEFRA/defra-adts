@@ -52,6 +52,35 @@ test.describe('Page-level accessibility', () => {
 })
 
 test.describe('Interactive accessibility states', () => {
+  test('Dashboard search controls follow keyboard tab order', async ({ page }) => {
+    await page.goto('/')
+
+    const controls = [
+      page.getByLabel('Client'),
+      page.getByLabel('Clinician'),
+      page.getByLabel('Status'),
+      page.getByLabel('Submitted date'),
+      page.getByRole('button', { name: 'Search' })
+    ]
+
+    await controls[0].focus()
+    await expect(controls[0]).toBeFocused()
+
+    for (const control of controls.slice(1)) {
+      await page.keyboard.press('Tab')
+      await expect(control).toBeFocused()
+    }
+  })
+
+  test('Dashboard status filter can be operated with the keyboard', async ({ page }) => {
+    await page.goto('/')
+
+    const status = page.getByLabel('Status')
+    await status.focus()
+    await page.keyboard.press('d')
+    await expect(status).toHaveValue('draft')
+  })
+
   test('Client autocomplete suggestions have no critical or serious axe violations', async ({ page }) => {
     await page.goto('/submission-01-client-details')
     const clientInput = page.getByLabel('Client')

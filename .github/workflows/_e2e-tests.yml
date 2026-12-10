@@ -40,6 +40,31 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
+      - name: Install Firefox and WebKit for PR visual checks
+        if: github.event_name == 'pull_request'
+        run: npx playwright install --with-deps firefox webkit
+
+      - name: Check for complete Ubuntu visual baselines
+        id: visual_baselines
+        shell: bash
+        run: |
+          dashboard_snapshot_dir="tests/e2e/visual/dashboard.spec.js-snapshots"
+          results_snapshot_dir="tests/e2e/visual/results.spec.js-snapshots"
+          missing=0
+          for browser in chromium firefox webkit; do
+            for viewport in desktop mobile; do
+              if [[ ! -f "${dashboard_snapshot_dir}/dashboard-visual-${browser}-${viewport}-linux.png" ||
+                    ! -f "${results_snapshot_dir}/search-results-visual-${browser}-${viewport}-linux.png" ]]; then
+                missing=1
+              fi
+            done
+          done
+          if [[ "${missing}" == "1" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Verify Docker engine and Compose
         env:
           TEST_CONTAINER_ENGINE: docker
@@ -56,6 +81,21 @@ jobs:
           DOCKER_HOST: unix:///var/run/docker.sock
         run: npm run test:e2e:chromium
 
+      - name: Bootstrap Ubuntu visual baselines when missing
+        id: visual_baseline_bootstrap
+        if: github.event_name == 'pull_request' && steps.visual_baselines.outputs.ready != 'true'
+        run: npm run test:e2e:visual -- --update-snapshots
+
+      - name: Require reviewed Ubuntu baselines to be committed
+        if: github.event_name == 'pull_request' && steps.visual_baseline_bootstrap.outcome == 'success'
+        run: |
+          echo "::error::Review the dashboard-visual-baselines artifact, commit its Linux snapshots, and rerun CI."
+          exit 1
+
+      - name: Run dashboard visual regression (all browsers and viewports)
+        if: github.event_name == 'pull_request'
+        run: npm run test:e2e:visual
+
       - name: Stop local DynamoDB containers
         if: always()
         env:
@@ -63,6 +103,16 @@ jobs:
           DOCKER_CONTEXT: default
           DOCKER_HOST: unix:///var/run/docker.sock
         run: npm run test:db:down
+
+      - name: Upload bootstrapped Ubuntu visual baselines
+        if: always() && steps.visual_baseline_bootstrap.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-visual-baselines-${{ github.run_id }}
+          path: |
+            tests/e2e/visual/dashboard.spec.js-snapshots/*-linux.png
+            tests/e2e/visual/results.spec.js-snapshots/*-linux.png
+          retention-days: 7
 
       - name: Upload Playwright report on failure
         if: failure()
@@ -79,3 +129,11 @@ jobs:
           name: playwright-report-success
           path: playwright-report/
           retention-days: 3
+
+      - name: Upload Playwright test results on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7

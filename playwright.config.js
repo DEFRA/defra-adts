@@ -7,6 +7,7 @@ process.env.TEST_RUN_ID = testRunId
 
 const config = {
   testDir: './tests/e2e',
+  testIgnore: '**/visual/**/*.spec.js',
   globalSetup: './tests/e2e/global-setup.js',
 
   forbidOnly: !!process.env.CI,

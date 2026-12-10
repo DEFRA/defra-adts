@@ -12,7 +12,8 @@ See [ADTS Test Strategy v1.3](../../docs/test-strategy/README.md) for how this l
 |---|---|---|
 | `smoke/` | Application-level smoke checks — the service is up and the key pages render | Before promotion to Preprod, Prod, and on release pipelines |
 | `journeys/` | Full user journeys that cross services (e.g. sick animal submission end-to-end) | On merge to main, nightly, pre-release |
-| `dashboard/` | Dashboard-specific journeys and acceptance tests (DASH-* tickets) | On every PR that touches UI, submissions service, or E2E config (see path filters in `.github/workflows/e2e-tests.yml`) |
+| `dashboard/` | Dashboard-specific journeys and acceptance tests (DASH-* tickets) | On every PR that touches UI, submissions service, or E2E config (see path filters in `.github/workflows/adts-services_build.yml`) |
+| `visual/` | Dashboard and populated search-results Playwright visual checks with committed screenshot baselines | Full browser/viewport matrix on every PR |
 | `pages/` | Page Object files — selectors and page-level actions in one place | — |
 | `fixtures/` | Reusable setup — test users, authenticated states. **Never store real credentials here.** | — |
 | `utils/` | Shared helpers (e.g. `axe.js` for WCAG 2.2 AA accessibility checks) | — |
@@ -26,8 +27,11 @@ From the repo root:
 # One-off: install deps across root and every service
 npm run install:all
 
-# One-off: install Playwright browsers (Chromium is what CI uses)
+# One-off: install Chromium for functional E2E
 npx playwright install chromium
+
+# Install all engines for the visual regression suite
+npx playwright install chromium firefox webkit
 ```
 
 Node version required: **24.x**.
@@ -36,7 +40,7 @@ The E2E suite requires Docker with the Compose plugin and host port `8000` avail
 
 ## Running tests locally
 
-**From the repo root, not from `tests/e2e/`.** Playwright config lives at `./playwright.config.js`.
+**From the repo root, not from `tests/e2e/`.** Functional E2E uses `./playwright.config.js`; visual checks use `./playwright.visual.config.js`.
 
 ### The common commands
 
@@ -47,11 +51,20 @@ npm run test:e2e
 # Chromium only (matches CI exactly)
 npm run test:e2e:chromium
 
+# Dashboard visual check (Chromium, Firefox, and WebKit at desktop and mobile widths)
+npm run test:e2e:visual
+
+# Fast local dashboard visual check (Chromium desktop/mobile only)
+npm run test:e2e:visual:chromium
+
 # Playwright UI mode — step through, see traces, re-run from any step
 npm run test:e2e:ui
 
 # After a run, open the HTML report
 npm run test:e2e:report
+
+# Open the visual test report
+npm run test:e2e:visual:report
 ```
 
 ### Running a subset
@@ -61,21 +74,21 @@ npm run test:e2e:report
 npx playwright test tests/e2e/smoke
 
 # One file
-npx playwright test tests/e2e/dashboard/dash-12-submission-management.spec.js
+npx playwright test tests/e2e/dashboard/dashboard-submission-management.spec.js
 
 # By test name
-npx playwright test --grep "DASH-02"
-npx playwright test --grep "AC6: Submitted date value is preserved"
+npx playwright test --grep "Dashboard filter persistence"
+npx playwright test --grep "all filter values persist"
 ```
 
 ### Debugging a failing test
 
 ```bash
 # Watch the browser as the test runs
-npx playwright test --grep "DASH-02" --headed
+npx playwright test --grep "Dashboard filter persistence" --headed
 
 # Step through interactively
-npx playwright test --grep "AC6" --debug
+npx playwright test --grep "all filter values persist" --debug
 ```
 
 ## Local database and services
@@ -133,6 +146,12 @@ After every run:
 
 Both folders are gitignored.
 
+Visual baselines are stored beside their specs in `*-snapshots/` directories and should be committed after review. Screenshot rendering differs by operating system, so CI uses Ubuntu-specific baselines. If those baselines are missing, the E2E workflow generates and uploads a `dashboard-visual-baselines-*` artifact, then fails until you review and commit those images. For intentional visual changes, run the **Generate visual baselines** workflow from the branch being updated, review its artifact, and commit the updated images.
+
+The visual Playwright config starts the UI on port 3001 and a deterministic submissions stub on port 3201; it does not start the cross-service E2E stack or DynamoDB.
+
+See [`visual/README.md`](visual/README.md) for running the visual suite and triaging screenshot failures.
+
 In CI, the Playwright report is uploaded as a workflow artifact (`playwright-report` on failure, `playwright-report-success` on green runs — kept 7 and 3 days respectively).
 
 ## When to add a test here vs elsewhere
@@ -175,4 +194,4 @@ A quick checklist:
 4. Prefer `getByLabel`, `getByRole`, `getByText` over CSS/XPath selectors — accessible selectors are more stable and test accessibility by default.
 5. Add each new user-facing page to `accessibility.spec.js`; keep axe scans out of individual behaviour tests.
 6. Keep assertions user-visible: `getByLabel('Status').toHaveValue('draft')` not `.app-status-dropdown[value="draft"]`.
-7. Tag the test file with `@story <TICKET>` and `@acs <AC list>` in a JSDoc at the top so traceability back to tickets is clear.
+7. Name test files and cases after the page and user-visible behaviour; avoid ticket and acceptance-criteria codes in names.

@@ -155,7 +155,7 @@ const unmatchedEntry = (error, rows) => {
 
 const rowEntry = (error, source, fieldNames, labelRow) => {
   const field = fieldNames.has(error.field) ? error.field : undefined
-  const id = field ? `${field}-${source.row}` : `row-${source.row}`
+  const id = field ? `${field}_${source.row}` : `row-${source.row}`
   const text = error.message || 'Enter a valid value'
   return {
     entry: { text: `${labelRow(source)}: ${text}`, href: `#${id}` },

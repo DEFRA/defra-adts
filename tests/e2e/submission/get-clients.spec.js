@@ -55,6 +55,7 @@ test.describe('Client lookup via LIMS', () => {
 
     await page.getByRole('link', { name: 'Back', exact: true }).click()
     await expect(page).toHaveURL(/\/submission-01-client-details$/)
+    await expect(clientAutocomplete(page)).toBeVisible()
     await clientAutocomplete(page).fill('')
     await page.getByRole('button', { name: 'Continue' }).click()
 
@@ -133,4 +134,3 @@ test.describe('Client lookup via LIMS', () => {
     await expect(page.getByRole('heading', { name: 'Edit animal address' })).toBeVisible()
   })
 })
- 

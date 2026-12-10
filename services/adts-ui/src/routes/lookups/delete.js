@@ -41,7 +41,7 @@ const findItem = async (definition, code, speciesCode) => {
 
 const renderConfirm = (h, definition, item, { message, dependants, status = 200 } = {}) =>
   h.view('lookups/delete.njk', {
-    pageTitle: `Delete ${descriptionOf(definition, item)}`,
+    pageTitle: `${message ? 'Error: ' : ''}Delete ${descriptionOf(definition, item)}`,
     definition,
     item,
     details: toDetails(definition, item),

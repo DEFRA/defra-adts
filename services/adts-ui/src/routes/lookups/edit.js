@@ -31,7 +31,7 @@ const noErrors = () => ({ summary: [], byField: {}, general: [] })
 
 const renderEdit = (h, request, definition, { data, speciesOptions, rows, errors = noErrors(), status = 200 }) =>
   h.view('lookups/edit.njk', {
-    pageTitle: `Edit ${definition.label} Lookup Table`,
+    pageTitle: `${errors.summary.length ? 'Error: ' : ''}Edit ${definition.label} Lookup Table`,
     definition,
     rows,
     page: data.page,

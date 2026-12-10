@@ -176,7 +176,7 @@ describe('Lookup pages', () => {
       expect(response.statusCode).toBe(400)
       expect(response.payload).toContain('There is a problem')
       expect(response.payload).toContain('Item 1: Description is required')
-      expect(response.payload).toContain('href="#description-0"')
+      expect(response.payload).toContain('href="#description_0"')
     })
 
     test('reports a conflict when another administrator changed an item', async () => {

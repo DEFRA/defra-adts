@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from '@jest/globals'
 import { auditEvents, breedItems, speciesItems, startAdminServer } from '../helpers/adminServer.js'
+import { referenceItem } from '../helpers/fakeReferenceTable.js'
 
 describe('PUT /admin/lookups/{type}/items', () => {
   let admin
@@ -39,6 +40,28 @@ describe('PUT /admin/lookups/{type}/items', () => {
     expect(response.result).toEqual({ updated: 1 })
     expect(stored('REF#SPECIES|ORDER#0002#SHEEP')).toBeUndefined()
     expect(stored('REF#SPECIES|ORDER#0009#SHEEP')).toMatchObject({ index: 9, version: 1, GSI1SK: 'SHEEP' })
+  })
+
+  test('allows duplicate sex-group display orders and sorts ties by code', async () => {
+    await admin.stop()
+    admin = await startAdminServer([
+      ...speciesItems(),
+      ...breedItems(),
+      referenceItem('SEX_GROUP', { code: 'FEMALE', index: 3, description: 'Female', excludeAvian: false }),
+      referenceItem('SEX_GROUP', { code: 'MALE', index: 4, description: 'Male', excludeAvian: false })
+    ])
+
+    const updated = await put('sex_groups', [{
+      code: 'MALE',
+      version: 0,
+      values: { description: 'Male', excludeAvian: false, index: 3 }
+    }])
+    const listed = await admin.server.inject({ method: 'GET', url: '/admin/lookups/sex_groups' })
+
+    expect(updated.statusCode).toBe(200)
+    expect(updated.result).toEqual({ updated: 1 })
+    expect(listed.result.items.map(({ code }) => code)).toEqual(['FEMALE', 'MALE'])
+    expect(listed.result.items.map(({ values }) => values.index)).toEqual([3, 3])
   })
 
   test('matches breeds by species and code and defaults the user', async () => {

@@ -29,7 +29,7 @@ const noErrors = () => ({ summary: [], byField: {}, general: [] })
 
 const renderCreate = (h, definition, speciesOptions, rows, errors = noErrors(), status = 200) =>
   h.view('lookups/create.njk', {
-    pageTitle: `Create ${definition.label} Lookup Table Values`,
+    pageTitle: `${errors.summary.length ? 'Error: ' : ''}Create ${definition.label} Lookup Table Values`,
     definition,
     rows,
     speciesOptions,

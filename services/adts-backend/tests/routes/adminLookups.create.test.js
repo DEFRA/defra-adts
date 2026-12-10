@@ -34,6 +34,21 @@ describe('POST /admin/lookups/{type}/items', () => {
     expect(Number.isNaN(Date.parse(events[0].timestamp))).toBe(false)
   })
 
+  test('accepts the maximum of ten completed items in one request', async () => {
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      code: `TEN${String(index).padStart(2, '0')}`,
+      values: { description: `Ten row item ${index}`, index: 100 + index }
+    }))
+
+    const response = await post('species', items)
+
+    expect(response.statusCode).toBe(201)
+    expect(response.result).toEqual({ created: 10 })
+    for (const item of items) {
+      expect([...admin.table.rows.values()].some((stored) => stored.code === item.code)).toBe(true)
+    }
+  })
+
   test('audits as unauthenticated when no user header is sent', async () => {
     await post('counties', [{ code: 'AB', values: { name: 'Argyll' } }])
     expect(auditEvents(admin.info)[0].user).toBe('unauthenticated')

@@ -65,32 +65,27 @@ const getResumePath = (draft) => {
   return resumePaths[draft.lastSavedPage]
 }
 
-const drafts = (server, submissionFormStateKey) => {
-  server.route({
-    method: 'GET',
-    path: '/drafts/{draftId}/continue',
-    handler: async (request, h) => {
-      const result = await safeLoad(() => getDraft(request.params.draftId, request))
-      if (result.error) {
-        const statusCode = result.error.statusCode === NOT_FOUND ? NOT_FOUND : BAD_GATEWAY
-        return draftError(h, statusCode, 'We could not load this draft. Try again later.')
-      }
+const continueDraft = (submissionFormStateKey) => async (request, h) => {
+  const result = await safeLoad(() => getDraft(request.params.draftId, request))
+  if (result.error) {
+    const statusCode = result.error.statusCode === NOT_FOUND ? NOT_FOUND : BAD_GATEWAY
+    return draftError(h, statusCode, 'We could not load this draft. Try again later.')
+  }
 
-      const draft = result.data
-      if (!isContinuableDraft(draft, request.params.draftId) || !hasResumableState(draft)) {
-        return draftError(h, UNPROCESSABLE, UNAVAILABLE_MESSAGE)
-      }
-      const resumePath = getResumePath(draft)
+  const draft = result.data
+  if (!isContinuableDraft(draft, request.params.draftId) || !hasResumableState(draft)) {
+    return draftError(h, UNPROCESSABLE, UNAVAILABLE_MESSAGE)
+  }
+  const resumePath = getResumePath(draft)
 
-      clearPreviousTestSearch(request)
-      request.yar.set(submissionFormStateKey, {
-        draftId: draft.draftId,
-        draftRevision: draft.revision,
-        lastSavedPage: draft.lastSavedPage,
-        formData: draft.formData
-      })
-      request.yar.touch()
-
+  clearPreviousTestSearch(request)
+  request.yar.set(submissionFormStateKey, {
+    draftId: draft.draftId,
+    draftRevision: draft.revision,
+    lastSavedPage: draft.lastSavedPage,
+    formData: draft.formData
+  })
+  request.yar.touch()
   return h.redirect(resumePath)
 }
 

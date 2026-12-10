@@ -21,8 +21,8 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@defra/hapi-oidc-auth": "github:DEFRA/hapi-oidc-auth#5dd8d1f0b996d934e2eb2806effc8d31437f38f1",
-    "@defra/hapi-oidc-auth-defra-id": "github:DEFRA/hapi-oidc-auth-defra-id#716f76af852838c2af70aa48a76a2c31df32494f",
+    "@defra/hapi-oidc-auth": "^0.4.1",
+    "@defra/hapi-oidc-auth-defra-id": "^0.1.0",
     "@hapi/hapi": "21.4.12",
     "@hapi/inert": "7.1.2",
     "@hapi/vision": "7.0.3",

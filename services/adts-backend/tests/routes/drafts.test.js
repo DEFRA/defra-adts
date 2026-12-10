@@ -80,6 +80,9 @@ describe('Draft save route', () => {
   const post = (payload, headers = {}) =>
     server.inject({ method: 'POST', url: '/drafts', payload, headers })
 
+  const remove = (draftId, headers = {}) =>
+    server.inject({ method: 'DELETE', url: `/drafts/${draftId}`, headers })
+
   test('creates a DynamoDB draft using the local development owner', async () => {
     mockMappingThen({})
 

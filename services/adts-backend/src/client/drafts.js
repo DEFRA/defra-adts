@@ -75,7 +75,7 @@ const timestamp = (date) => {
 }
 
 const toDraft = (item) => ({
-  draftId: item.draftId,
+  draftId: item.draftId ?? item.submissionId,
   ownerId: item.ownerId,
   lastSavedPage: item.lastSavedPage,
   formData: item.formData,
@@ -149,7 +149,7 @@ export const updateDraft = async (docClient, {
   validateRevision(revision)
 
   const existing = await getDraft(docClient, { draftId, ownerId })
-  if (existing.status !== 'draft') {
+  if (typeof existing.status !== 'string' || existing.status.toLowerCase() !== 'draft') {
     throw new DraftConflictError()
   }
 
@@ -160,7 +160,7 @@ export const updateDraft = async (docClient, {
       TableName: submissionsTable(),
       Key: { PK: `DRAFT#${draftId}` },
       UpdateExpression: 'SET #lastSavedPage = :lastSavedPage, #formData = :formData, #updatedAt = :updatedAt, #revision = #revision + :one',
-      ConditionExpression: 'ownerId = :ownerId AND #revision = :expectedRevision AND #status = :draft',
+      ConditionExpression: 'ownerId = :ownerId AND #revision = :expectedRevision AND #status = :expectedStatus',
       ExpressionAttributeNames: {
         '#lastSavedPage': 'lastSavedPage',
         '#formData': 'formData',
@@ -175,7 +175,7 @@ export const updateDraft = async (docClient, {
         ':ownerId': ownerId,
         ':expectedRevision': revision,
         ':one': 1,
-        ':draft': 'draft'
+        ':expectedStatus': existing.status
       },
       ReturnValues: 'ALL_NEW'
     }))

@@ -145,7 +145,8 @@ describe('draft persistence', () => {
     const command = docClient.send.mock.calls[1][0].input
     expect(command.ConditionExpression).toContain('#revision = :expectedRevision')
     expect(command.ConditionExpression).toContain('ownerId = :ownerId')
-    expect(command.ConditionExpression).toContain('#status = :draft')
+    expect(command.ConditionExpression).toContain('#status = :expectedStatus')
+    expect(command.ExpressionAttributeValues[':expectedStatus']).toBe('draft')
     expect(command.UpdateExpression).toContain('#revision = #revision + :one')
     expect(command.UpdateExpression).not.toContain('createdAt')
   })

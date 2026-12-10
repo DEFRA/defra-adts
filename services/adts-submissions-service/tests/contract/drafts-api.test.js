@@ -127,7 +127,7 @@ describe('LIMS draft create and update API', () => {
 
   test('rejects missing or extra top-level fields before contacting LIMS', async () => {
     const missingField = validDraft()
-    delete missingField.herdTotal
+    delete missingField.clientName
     const extraField = { ...validDraft(), submissionId: 'SHOULD-NOT-BE-SENT' }
 
     const missingResponse = await server.inject({ method: 'POST', url: '/v1/drafts', payload: missingField })
@@ -136,6 +136,21 @@ describe('LIMS draft create and update API', () => {
     expect(missingResponse.statusCode).toBe(400)
     expect(extraResponse.statusCode).toBe(400)
     expect(limsClient.request).not.toHaveBeenCalled()
+  })
+
+  test('treats clinical sign duration and herd impact numbers as optional but rejects negatives', () => {
+    const optional = validDraft()
+    delete optional.clinicalSignDurationId
+    delete optional.clinicalSign2Id
+    delete optional.clinicalSign3Id
+    ;['herdTotal', 'herdBreedingTotal', 'herdAffectedTotal', 'herdAffectedIncDead', 'herdDeadTotal'].forEach((k) => delete optional[k])
+
+    expect(draftBody.validate(optional).error).toBeUndefined()
+    expect(draftBody.validate({ ...validDraft(), clinicalSign1Id: '' }).error).toBeDefined()
+    expect(draftBody.validate({ ...validDraft(), clinicalSignDurationId: '-1' }).error).toBeDefined()
+    expect(draftBody.validate({ ...validDraft(), clinicalSignDurationId: '0_3' }).error).toBeUndefined()
+    expect(draftBody.validate({ ...validDraft(), herdDeadTotal: '-1' }).error).toBeDefined()
+    expect(draftBody.validate({ ...validDraft(), herdTotal: 'abc' }).error).toBeDefined()
   })
 
   test('rejects invalid clinician length and nested product sample data', async () => {

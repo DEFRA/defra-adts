@@ -13,6 +13,100 @@ jest.unstable_mockModule('accessible-autocomplete', () => ({
 const documentDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'document')
 const windowDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'window')
 
+const createSearchResults = (sampleTypeOptions = []) => ({
+  setAttribute: jest.fn(),
+  replaceChildren: jest.fn(),
+  replaceWith: jest.fn(),
+  querySelectorAll: jest.fn(() => sampleTypeOptions)
+})
+
+const createSearchPage = ({
+  mode = 'manual',
+  searchTerm = 'smear',
+  category = 'ENTERIC',
+  sampleType = 'Swab',
+  updatedResults = createSearchResults()
+} = {}) => {
+  const results = createSearchResults()
+  const input = { value: searchTerm, addEventListener: jest.fn() }
+  const continueSearchTermInput = { value: '' }
+  const continueClinicalCategoryInput = { value: '' }
+  const continueSampleTypeInput = { value: '' }
+  const continueForm = { addEventListener: jest.fn() }
+  const searchForm = {
+    dataset: { resultsUrl: '/submission-04-tests/results' },
+    querySelector: jest.fn((selector) => {
+      if (selector === '[data-test-search-input]') return input
+      return null
+    }),
+    addEventListener: jest.fn()
+  }
+  const advisorCategory = { value: category, addEventListener: jest.fn() }
+  const advisorSampleType = {
+    value: sampleType,
+    addEventListener: jest.fn(),
+    replaceChildren: jest.fn(),
+    add: jest.fn()
+  }
+  const advisorForm = {
+    dataset: { resultsUrl: '/submission-04-tests/results' },
+    querySelector: jest.fn((selector) => {
+      if (selector === '[data-advisor-category]') return advisorCategory
+      if (selector === '[data-advisor-sample-type]') return advisorSampleType
+      return null
+    }),
+    addEventListener: jest.fn()
+  }
+  const template = {
+    content: { querySelector: jest.fn(() => updatedResults) }
+  }
+  const createdElements = []
+
+  globalThis.document = {
+    body: {},
+    querySelector: jest.fn((selector) => {
+      if (selector === '[data-test-search-form]') {
+        return mode === 'manual' ? searchForm : null
+      }
+      if (selector === '[data-advisor-form]') {
+        return mode === 'advisor' ? advisorForm : null
+      }
+      if (selector === '[data-continue-search-term]') return continueSearchTermInput
+      if (selector === '[data-continue-clinical-category]') return continueClinicalCategoryInput
+      if (selector === '[data-continue-sample-type]') return continueSampleTypeInput
+      if (selector === '[data-test-continue-form]') return continueForm
+      if (selector === '[data-test-results]') return results
+      return null
+    }),
+    querySelectorAll: jest.fn().mockReturnValue([]),
+    createElement: jest.fn((tagName) => {
+      if (tagName === 'template') return template
+      const element = { className: '', textContent: '' }
+      createdElements.push(element)
+      return element
+    })
+  }
+  globalThis.window.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    text: jest.fn().mockResolvedValue('<div data-test-results></div>')
+  })
+
+  return {
+    results,
+    updatedResults,
+    input,
+    continueSearchTermInput,
+    continueClinicalCategoryInput,
+    continueSampleTypeInput,
+    continueForm,
+    searchForm,
+    advisorCategory,
+    advisorSampleType,
+    advisorForm,
+    createdElements
+  }
+}
+
 describe('client initialization', () => {
   beforeEach(() => {
     jest.resetModules()
@@ -154,6 +248,132 @@ describe('client initialization', () => {
     expect(initAll).toHaveBeenCalledTimes(1)
     expect(globalThis.document.querySelector).toHaveBeenCalledWith('select#client')
     expect(enhanceSelectElement).not.toHaveBeenCalled()
+  })
+
+  test('shows same-case details only when Yes is selected', async () => {
+    const listeners = new Map()
+    const radios = ['no', 'yes'].map((value) => ({
+      value,
+      checked: value === 'no',
+      addEventListener: jest.fn((type, listener) => listeners.set(value, listener))
+    }))
+    const contactMethod = { hidden: false }
+    const previousSubmissionReference = { hidden: true }
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn((selector) => {
+        if (selector === '#contact-method') return contactMethod
+        if (selector === '#previous-submission-reference') return previousSubmissionReference
+        return null
+      }),
+      querySelectorAll: jest.fn((selector) => {
+        if (selector === 'input[name="contactedAboutSameCase"]') return radios
+        return []
+      })
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(contactMethod.hidden).toBe(true)
+    expect(previousSubmissionReference.hidden).toBe(true)
+
+    radios[0].checked = false
+    radios[1].checked = true
+    listeners.get('yes')()
+
+    expect(contactMethod.hidden).toBe(false)
+    expect(previousSubmissionReference.hidden).toBe(false)
+  })
+
+  test('tracks clinical-sign priority and disables choices after three are selected', async () => {
+    const makeRank = () => ({
+      dataset: {},
+      setAttribute: jest.fn(),
+      hidden: false,
+      textContent: ''
+    })
+    const makeCheckbox = (value, checked, existingRank, hasLabel = true) => {
+      let rank = existingRank
+      const label = {
+        querySelector: jest.fn(() => rank),
+        prepend: jest.fn((newRank) => { rank = newRank })
+      }
+      const checkbox = {
+        value,
+        checked,
+        disabled: false,
+        closest: jest.fn(() => hasLabel
+          ? { querySelector: jest.fn(() => label) }
+          : null),
+        addEventListener: jest.fn()
+      }
+      return { checkbox, getRank: () => rank }
+    }
+
+    const first = makeCheckbox('sign-a', true, makeRank())
+    const second = makeCheckbox('sign-b', true)
+    const third = makeCheckbox('sign-c', false)
+    const noLabel = makeCheckbox('sign-d', false, null, false)
+    const checkboxes = [first, second, third, noLabel].map(({ checkbox }) => checkbox)
+    const clinicalSignOrder = { value: 'sign-b,sign-a' }
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn((selector) =>
+        selector === '#clinicalSignOrder' ? clinicalSignOrder : null
+      ),
+      querySelectorAll: jest.fn((selector) =>
+        selector === '.app-clinical-signs input[type="checkbox"]' ? checkboxes : []
+      ),
+      createElement: jest.fn(makeRank)
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(first.getRank().textContent).toBe('2 ')
+    expect(second.getRank().textContent).toBe('1 ')
+    expect(third.getRank().hidden).toBe(true)
+    expect(noLabel.checkbox.closest).toHaveBeenCalled()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a')
+
+    third.checkbox.checked = true
+    third.checkbox.addEventListener.mock.calls[0][1]()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a,sign-c')
+    expect(third.getRank().textContent).toBe('3 ')
+    expect(noLabel.checkbox.disabled).toBe(true)
+
+    first.checkbox.addEventListener.mock.calls[0][1]()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a,sign-c')
+
+    third.checkbox.checked = false
+    third.checkbox.addEventListener.mock.calls[0][1]()
+    expect(clinicalSignOrder.value).toBe('sign-b,sign-a')
+    expect(third.getRank().hidden).toBe(true)
+    expect(noLabel.checkbox.disabled).toBe(false)
+  })
+
+  test('updates the written-history character counter on input', async () => {
+    const writtenHistory = {
+      value: '',
+      getAttribute: jest.fn(() => '1000'),
+      addEventListener: jest.fn()
+    }
+    const counter = { textContent: '' }
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn((selector) => {
+        if (selector === '#writtenHistory') return writtenHistory
+        if (selector === '#writtenHistory-counter') return counter
+        return null
+      }),
+      querySelectorAll: jest.fn().mockReturnValue([])
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(counter.textContent).toBe('1000 characters remaining.')
+    writtenHistory.value = 'some clinical history'
+    writtenHistory.addEventListener.mock.calls[0][1]()
+    expect(counter.textContent).toBe('979 characters remaining.')
   })
 
   test('formats CPH input while typing and preserves deletion at separators', async () => {
@@ -392,8 +612,13 @@ describe('client initialization', () => {
     const yesRadio = { checked: false, value: 'yes', addEventListener: jest.fn() }
     const noRadio = { checked: false, value: 'no', addEventListener: jest.fn() }
     const contactMethod = { hidden: false }
+    const previousSubmissionReference = { hidden: false }
     globalThis.document = {
-      querySelector: jest.fn((selector) => selector === '#contact-method' ? contactMethod : null),
+      querySelector: jest.fn((selector) => {
+        if (selector === '#contact-method') return contactMethod
+        if (selector === '#previous-submission-reference') return previousSubmissionReference
+        return null
+      }),
       querySelectorAll: jest.fn((selector) => selector === 'input[name="contactedAboutSameCase"]'
         ? [noRadio, yesRadio]
         : [])
@@ -402,14 +627,17 @@ describe('client initialization', () => {
     await import('../../src/client/all.js')
 
     expect(contactMethod.hidden).toBe(true)
+    expect(previousSubmissionReference.hidden).toBe(true)
     yesRadio.checked = true
     yesRadio.addEventListener.mock.calls[0][1]()
     expect(contactMethod.hidden).toBe(false)
+    expect(previousSubmissionReference.hidden).toBe(false)
 
     yesRadio.checked = false
     noRadio.checked = true
     noRadio.addEventListener.mock.calls[0][1]()
     expect(contactMethod.hidden).toBe(true)
+    expect(previousSubmissionReference.hidden).toBe(true)
   })
 
   test('enhances each county select using its own default value', async () => {
@@ -452,6 +680,27 @@ describe('client initialization', () => {
       inputClasses: 'govuk-!-width-one-half',
       selectElement: speciesSelect
     })
+  })
+
+  test('submits the advice selection when its radio choice changes', async () => {
+    const adviceRadios = [
+      { addEventListener: jest.fn() },
+      { addEventListener: jest.fn() }
+    ]
+    const adviceForm = {
+      querySelectorAll: jest.fn(() => adviceRadios),
+      requestSubmit: jest.fn()
+    }
+    globalThis.document = {
+      querySelector: jest.fn((selector) => selector === '#advice-form' ? adviceForm : null),
+      querySelectorAll: jest.fn().mockReturnValue([])
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(adviceForm.querySelectorAll).toHaveBeenCalledWith('input[name="advice"]')
+    adviceRadios[1].addEventListener.mock.calls[0][1]()
+    expect(adviceForm.requestSubmit).toHaveBeenCalledTimes(1)
   })
 
   test('enhances the breed select without a default value', async () => {
@@ -515,5 +764,133 @@ describe('client initialization', () => {
 
     expect(animalIdInputs.slice(0, 3).every((input) => !input.hidden)).toBe(true)
     expect(animalIdInputs.slice(3).every((input) => input.hidden)).toBe(true)
+  })
+
+  test('debounces manual test searches and replaces the results fragment', async () => {
+    const page = createSearchPage()
+    await import('../../src/client/all.js')
+
+    jest.useFakeTimers()
+    try {
+      page.input.addEventListener.mock.calls[0][1]()
+      await jest.advanceTimersByTimeAsync(250)
+    } finally {
+      jest.useRealTimers()
+    }
+
+    expect(globalThis.window.fetch).toHaveBeenCalledWith(
+      '/submission-04-tests/results?searchTerm=smear&advice=no',
+      { headers: { Accept: 'text/html' } }
+    )
+    expect(page.results.replaceWith).toHaveBeenCalledWith(page.updatedResults)
+    expect(page.updatedResults.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+    expect(page.continueSearchTermInput.value).toBe('smear')
+
+    page.input.value = 'last search'
+    page.continueForm.addEventListener.mock.calls[0][1]()
+    expect(page.continueSearchTermInput.value).toBe('last search')
+  })
+
+  test('clears empty manual searches and displays an error for an invalid fragment', async () => {
+    const emptySearchPage = createSearchPage({ searchTerm: '  ' })
+    await import('../../src/client/all.js')
+    const submitHandler = emptySearchPage.searchForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    submitHandler({ preventDefault: jest.fn() })
+
+    expect(globalThis.window.fetch).toHaveBeenCalledWith(
+      '/submission-04-tests/results?searchTerm=&advice=no',
+      { headers: { Accept: 'text/html' } }
+    )
+    expect(emptySearchPage.results.replaceChildren).toHaveBeenCalledWith()
+    expect(emptySearchPage.results.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+    expect(emptySearchPage.continueSearchTermInput.value).toBe('')
+
+    jest.resetModules()
+    jest.clearAllMocks()
+    globalThis.window = { MutationObserver: mutationObserver }
+    const invalidFragmentPage = createSearchPage({ updatedResults: null })
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    await import('../../src/client/all.js')
+    const invalidSubmitHandler = invalidFragmentPage.searchForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    invalidSubmitHandler({ preventDefault: jest.fn() })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(invalidFragmentPage.results.replaceChildren).toHaveBeenCalledWith(
+      expect.objectContaining({
+        className: 'govuk-error-message',
+        textContent: 'Tests could not be loaded. Try again later.'
+      })
+    )
+    expect(logError).toHaveBeenCalledWith(
+      'Error searching tests:',
+      'Test search returned an invalid response'
+    )
+    logError.mockRestore()
+  })
+
+  test('loads advisor recommendations and updates available sample types', async () => {
+    const swabOption = { dataset: { sampleTypeOption: 'Swab' } }
+    const bloodOption = { dataset: { sampleTypeOption: 'Blood' } }
+    const updatedResults = createSearchResults([swabOption, bloodOption])
+    const page = createSearchPage({ mode: 'advisor', updatedResults })
+    await import('../../src/client/all.js')
+
+    const submitHandler = page.advisorForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    submitHandler({ preventDefault: jest.fn() })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(globalThis.window.fetch).toHaveBeenCalledWith(
+      '/submission-04-tests/results?advice=yes&clinicalCategory=ENTERIC&sampleType=Swab',
+      { headers: { Accept: 'text/html' } }
+    )
+    expect(page.advisorSampleType.replaceChildren).toHaveBeenCalledWith(
+      expect.objectContaining({ textContent: 'All sample types', value: '' })
+    )
+    expect(page.advisorSampleType.add).toHaveBeenCalledTimes(2)
+    expect(page.advisorSampleType.value).toBe('Swab')
+    expect(page.results.replaceWith).toHaveBeenCalledWith(updatedResults)
+    expect(updatedResults.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+
+    page.advisorCategory.value = 'RESPIRATORY'
+    page.advisorSampleType.value = 'Blood'
+    page.continueForm.addEventListener.mock.calls[0][1]()
+    expect(page.continueClinicalCategoryInput.value).toBe('RESPIRATORY')
+    expect(page.continueSampleTypeInput.value).toBe('Blood')
+  })
+
+  test('clears advisor results without a category and shows a fetch error', async () => {
+    const emptyCategoryPage = createSearchPage({ mode: 'advisor', category: '' })
+    await import('../../src/client/all.js')
+    const submitHandler = emptyCategoryPage.advisorForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    submitHandler({ preventDefault: jest.fn() })
+
+    expect(globalThis.window.fetch).not.toHaveBeenCalled()
+    expect(emptyCategoryPage.results.replaceChildren).toHaveBeenCalledWith()
+    expect(emptyCategoryPage.results.setAttribute).toHaveBeenCalledWith('aria-busy', 'false')
+
+    jest.resetModules()
+    jest.clearAllMocks()
+    globalThis.window = { MutationObserver: mutationObserver }
+    const failedPage = createSearchPage({ mode: 'advisor' })
+    globalThis.window.fetch.mockRejectedValue(new Error('offline'))
+    const logError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    await import('../../src/client/all.js')
+    const failedSubmitHandler = failedPage.advisorForm.addEventListener.mock.calls
+      .find(([event]) => event === 'submit')[1]
+    failedSubmitHandler({ preventDefault: jest.fn() })
+    await new Promise((resolve) => setImmediate(resolve))
+
+    expect(failedPage.results.replaceChildren).toHaveBeenCalledWith(
+      expect.objectContaining({
+        className: 'govuk-error-message',
+        textContent: 'Tests could not be loaded. Try again later.'
+      })
+    )
+    expect(logError).toHaveBeenCalledWith('Error loading recommendations:', 'offline')
+    logError.mockRestore()
   })
 })

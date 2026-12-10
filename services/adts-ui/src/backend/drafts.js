@@ -1,6 +1,12 @@
 import { fetchFromBackend } from './auth.js'
 
-export const createUpdateDraft = async (request, {
+const getLocalDraftOwnerHeader = (request) =>
+  request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
+    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
+    : {}
+
+export const createUpdateDraft = async ({
+  request,
   draftId,
   revision,
   lastSavedPage,
@@ -10,10 +16,12 @@ export const createUpdateDraft = async (request, {
   const response = await fetchFromBackend(
     `${backendBaseUrl}/drafts`,
     request,
-    {},
+    {
+      'Content-Type': 'application/json',
+      ...getLocalDraftOwnerHeader(request)
+    },
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...(draftId && { draftId }),
         ...(revision && { revision }),
@@ -37,13 +45,10 @@ export const createUpdateDraft = async (request, {
 
 export const getDraft = async (draftId, request) => {
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const headers = request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
-    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
-    : {}
   const response = await fetchFromBackend(
     `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
     request,
-    headers
+    getLocalDraftOwnerHeader(request)
   )
 
   if (!response.ok) {

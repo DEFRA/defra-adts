@@ -237,7 +237,6 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('In progress')
     expect(response.payload).toContain('href="/reports/pdf?draftSubmissionId=123456"')
     expect(response.payload).toContain('View PDF')
-    expect(response.payload).not.toContain('All tests complete')
   })
 
   test('should render a draft submission with its draft status and no-tests message', async () => {

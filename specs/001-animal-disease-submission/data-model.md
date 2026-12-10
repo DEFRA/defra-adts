@@ -56,7 +56,7 @@ Open questions: the maximum number of animals per submission and the animal ID f
 |---|---|---|---|---|
 | `clinicalHistory.sampleTakenDate` | Date the sample was taken | Not specified by the ticket; blank is accepted | Use the GOV.UK date input (`govukDateInput`) with separate day, month and year fields. Blank is accepted; a partially completed date reports which parts are missing. Reject invalid or future dates server-side and store accepted values as `yyyy-mm-dd`. | SUB-09 AC1–AC3, supplied screenshot, and user decision to use the standard GOV.UK date input rather than a calendar control. Implemented. |
 
-#### Step 4: Choose tests
+### Step 4: Choose tests
 
 **Evidence**
 
@@ -69,9 +69,25 @@ Open questions: the maximum number of animals per submission and the animal ID f
 | Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
 |---|---|---|---|---|
 | `chooseTests.advice` | Do you need advice choosing tests? | Defaulted to No | No enables keyword search. Yes derives the advisor group and clinical-sign categories from the selected species; no second species-group selection is needed. | SUB-12 and SUB-13. |
-| `chooseTests.tests` | Tests in basket | At least one test required before continuing | Manual terms or the selected clinical category are sent to LIMS product search with the selected species ID. Advisor results are filtered by sample type. Each distinct test appears once, with quantity equal to `animalDetails.numberOfAnimals`; adding the same product again does not create another entry. Adding a product verifies it is still returned by the corresponding search and persists its product ID, display name, and quantity to the draft. Continue is blocked with an error summary when the basket is empty. | SUB-12 AC1–AC3, SUB-13 AC1–AC5, SUB-14 AC1–AC2, and SUB-15 AC1. |
+| `chooseTests.tests` | Tests in basket | At least one test required before continuing | This is the single saved test list used by both Choose tests and Your basket; do not persist a separate `basket.items` copy. Manual terms or the selected clinical category are sent to LIMS product search with the selected species ID. Advisor results are filtered by sample type. Each distinct test appears once, with quantity equal to `animalDetails.numberOfAnimals`; adding the same product again does not create another entry. The list stores product ID, display name, price when available, product type, turnaround values, sample type options, and any selected sample type. Continue is blocked with an error summary when the basket is empty. | SUB-12 AC1–AC3, SUB-13 AC1–AC5, SUB-14 AC1–AC2, and SUB-15 AC1. |
 
-## Client details collection
+### Step 5: Your basket
+
+**Evidence**
+
+- SUB-16 acceptance criteria AC1–AC3 and SUB-17 acceptance criteria AC1–AC3.
+- Screenshot supplied for “Your basket”: selected test name/code, item price, subtotal, VAT, total, and a remove action.
+- SUB-17 screenshots show a sample type selector for products with multiple choices and a test-specific error in the basket error summary when no choice is made.
+
+| Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
+|---|---|---|---|---|
+| `chooseTests.tests` | Tests selected | At least one item to continue | The basket displays and updates the same saved test list as Choose tests; an older `basket.items` value is read for compatibility and folded back into `chooseTests.tests` on update. Each item has a `productId`, display `name`, optional `testCode` (falls back to `productId`), numeric `price` in pounds, product type, optional turnaround values, sample type options, and the selected sample type when applicable. Each item also has optional `samples[]` entries indexed by animal, containing `sampleId` and `poolGroupId`; pool-group values are accepted only when the selected sample type is pooled. | SUB-16 AC1–AC3. Basket display and removal implemented. |
+| `basket.subtotal` | Subtotal | Derived | Sum of item prices multiplied by each item's quantity, rounded to pence. | Screenshot supplied for SUB-16. |
+| `basket.vat` | VAT | Derived | 20% of subtotal, rounded to pence; this rate follows the supplied screenshot. | Screenshot supplied for SUB-16. |
+| `basket.total` | Total | Derived | Subtotal plus VAT. | Screenshot supplied for SUB-16. |
+| `chooseTests.tests[].sampleType` | Sample type | Required only when multiple sample types are available | A single available sample type is auto-selected; no selector/value is shown or saved when the product has no sample type options. With multiple options, require a valid option before continuing and identify the product in the error summary. | SUB-17 AC1–AC3. Implemented. |
+
+### Client details collection
 
 There is no LIMS client create/update operation. The standalone `/create-client`, `/update-client`, and `/edit-client/{clientId}` pages and corresponding home-page actions have been removed. The submission's Step 1 page supports selecting an existing client to prefill the editable form or entering details manually. Values are retained in the report data and used only for that submission; they are not treated as a client-record mutation.
 

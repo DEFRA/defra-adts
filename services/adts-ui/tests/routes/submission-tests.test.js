@@ -19,6 +19,8 @@ const product = {
   productId: 'TC0033MZN',
   name: 'Microscopic exam and staining of a Smear',
   productType: 'Microscopy',
+  maximumTurnaround: 7,
+  averageTurnaround: 5,
   sampleTypes: [{ sampleId: 'SWAB', sampleName: 'Swab' }],
   price: 16.2
 }
@@ -154,6 +156,34 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('<button class="govuk-button" type="submit">Continue</button>')
   })
 
+  test('renders filtered advisor results inside the full page layout', async () => {
+    const speciesResponse = await selectSpecies()
+    const response = await server.inject({
+      method: 'GET',
+      url: `${url}?advice=yes&clinicalCategory=ENTERIC`,
+      headers: { cookie: getCookieHeader(speciesResponse) }
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('/assets/css/application.css')
+    expect(response.payload).toContain('/assets/js/all.js')
+    expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('value="ENTERIC" selected')
+  })
+
+  test('renders filtered manual results inside the full page layout', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: `${url}?advice=no&searchTerm=smear`
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('/assets/css/application.css')
+    expect(response.payload).toContain('/assets/js/all.js')
+    expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('value="smear"')
+  })
+
   test('blocks continuing with an empty basket and displays an error summary', async () => {
     const response = await post({ advice: 'no', intent: 'continue' })
 
@@ -264,6 +294,16 @@ describe('Submission choose tests page', () => {
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe('/submission-05-basket')
+
+    const basketResponse = await server.inject({
+      method: 'GET',
+      url: '/submission-05-basket',
+      headers: { cookie: getCookieHeader(response) }
+    })
+    expect(basketResponse.statusCode).toBe(200)
+    expect(basketResponse.payload).toContain(product.name)
+    expect(basketResponse.payload).toContain('£16.20')
+    expect(basketResponse.payload).toContain('Swab')
   })
 
   test('searches by the entered keyword and displays the result count', async () => {
@@ -276,6 +316,8 @@ describe('Submission choose tests page', () => {
     expect(response.payload).toContain('name="searchTerm" value="smear"')
     expect(response.payload).toContain('1 test found')
     expect(response.payload).toContain(product.name)
+    expect(response.payload).toContain('Maximum turnaround days: 7')
+    expect(response.payload).toContain('Average turnaround days: 5')
     expect(response.payload).toContain('Swab')
     expect(response.payload).toContain('Your basket')
     expect(globalThis.fetch).toHaveBeenCalledWith(
@@ -365,6 +407,8 @@ describe('Submission choose tests page', () => {
 
     expect(addResponse.statusCode).toBe(200)
     expect(addResponse.payload).toContain('has been added to your basket')
+    expect(addResponse.payload).toContain('Maximum turnaround days: 7')
+    expect(addResponse.payload).toContain('Average turnaround days: 5')
     expect(addResponse.request.response.source.context.submissionFormState.formData.chooseTests)
       .toEqual({
         advice: 'yes',
@@ -372,6 +416,10 @@ describe('Submission choose tests page', () => {
           productId: product.productId,
           name: product.name,
           price: product.price,
+          productType: product.productType,
+          maximumTurnaround: product.maximumTurnaround,
+          averageTurnaround: product.averageTurnaround,
+          sampleTypes: product.sampleTypes,
           quantity: 1
         }]
       })
@@ -449,6 +497,10 @@ describe('Submission choose tests page', () => {
           productId: product.productId,
           name: product.name,
           price: product.price,
+          productType: product.productType,
+          maximumTurnaround: product.maximumTurnaround,
+          averageTurnaround: product.averageTurnaround,
+          sampleTypes: product.sampleTypes,
           quantity: 1
         }]
       })
@@ -467,6 +519,10 @@ describe('Submission choose tests page', () => {
             productId: product.productId,
             name: product.name,
             price: product.price,
+            productType: product.productType,
+            maximumTurnaround: product.maximumTurnaround,
+            averageTurnaround: product.averageTurnaround,
+            sampleTypes: product.sampleTypes,
             quantity: 1
           }]
         }
@@ -556,9 +612,18 @@ describe('Submission choose tests page', () => {
             productId: product.productId,
             name: product.name,
             price: product.price,
+            productType: product.productType,
+            maximumTurnaround: product.maximumTurnaround,
+            averageTurnaround: product.averageTurnaround,
+            sampleTypes: product.sampleTypes,
             quantity: 3
           },
-          { productId: otherProduct.productId, name: otherProduct.name, quantity: 3 }
+          {
+            productId: otherProduct.productId,
+            name: otherProduct.name,
+            sampleTypes: otherProduct.sampleTypes,
+            quantity: 3
+          }
         ]
       })
     expect(secondAdd.payload).toContain('Total items')
@@ -633,6 +698,10 @@ describe('Submission choose tests page', () => {
         productId: product.productId,
         name: product.name,
         price: product.price,
+        productType: product.productType,
+        maximumTurnaround: product.maximumTurnaround,
+        averageTurnaround: product.averageTurnaround,
+        sampleTypes: product.sampleTypes,
         quantity: 3
       }])
   })
@@ -656,6 +725,10 @@ describe('Submission choose tests page', () => {
           productId: product.productId,
           name: product.name,
           price: product.price,
+          productType: product.productType,
+          maximumTurnaround: product.maximumTurnaround,
+          averageTurnaround: product.averageTurnaround,
+          sampleTypes: product.sampleTypes,
           quantity: 1
         }]
       })

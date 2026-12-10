@@ -142,6 +142,17 @@
   margin: 30px 0 64px;
 }
 
+.app-basket-remove {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: $govuk-link-colour;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-decoration: underline;
+}
+
 .app-basket-summary {
   background-color: govuk-colour("blue");
   color: govuk-colour("white");

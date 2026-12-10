@@ -23,6 +23,12 @@
           {% if test.productType or test.type %}
             <p class="govuk-body">Test type: {{ test.productType or test.type }}</p>
           {% endif %}
+          {% if test.maximumTurnaround is defined %}
+            <p class="govuk-body-s">Maximum turnaround days: {{ test.maximumTurnaround }}</p>
+          {% endif %}
+          {% if test.averageTurnaround is defined %}
+            <p class="govuk-body-s">Average turnaround days: {{ test.averageTurnaround }}</p>
+          {% endif %}
           {% if test.sampleTypes and test.sampleTypes.length %}
             <p class="govuk-body">Sample type:
               {% for sample in test.sampleTypes %}
@@ -58,6 +64,12 @@
           <p class="govuk-body">({{ test.productId }})</p>
           {% if test.productType or test.type %}
             <p class="govuk-body">Test type: {{ test.productType or test.type }}</p>
+          {% endif %}
+          {% if test.maximumTurnaround is defined %}
+            <p class="govuk-body-s">Maximum turnaround days: {{ test.maximumTurnaround }}</p>
+          {% endif %}
+          {% if test.averageTurnaround is defined %}
+            <p class="govuk-body-s">Average turnaround days: {{ test.averageTurnaround }}</p>
           {% endif %}
           {% if test.sampleTypes and test.sampleTypes.length %}
             <p class="govuk-body">Sample type:

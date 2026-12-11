@@ -1,0 +1,46 @@
+name: Generate visual baselines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate dashboard baselines on Ubuntu
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the selected branch
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            services/adts-ui/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install adts-ui dependencies
+        run: npm ci --prefix services/adts-ui
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Generate dashboard screenshot baselines
+        run: npm run test:e2e:visual:update
+
+      - name: Upload generated baselines
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-visual-baselines-${{ github.run_id }}
+          path: tests/e2e/visual/
+          retention-days: 7

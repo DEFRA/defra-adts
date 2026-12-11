@@ -177,7 +177,8 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(htmlOutput).toContain('14-M0002-02-26')
     expect(htmlOutput).toContain('href="/submissions/14-M0002-02-26"')
     expect(htmlOutput).toContain('View submission 14-M0002-02-26')
-    expect(htmlOutput).toContain('app-tag--submitted')
+    expect(htmlOutput).toContain('govuk-tag--yellow')
+    expect(htmlOutput).toContain('govuk-tag--red')
     expect(htmlOutput).toContain('Samples Missing')
     expect(htmlOutput).toContain('APHA Carmarthen')
     expect(htmlOutput).toContain('OLD MCDONALD')
@@ -426,12 +427,12 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('15-X0001-03-26')
     expect(response.payload).toContain('View submission 14-M0002-02-26')
     expect(response.payload).toContain('View submission 15-X0001-03-26')
-    const overdueMatches = (response.payload.match(/app-tag--overdue/g) || []).length
+    const overdueMatches = (response.payload.match(/govuk-tag--red/g) || []).length
     expect(overdueMatches).toBe(2)
-    const submittedMatches = (response.payload.match(/app-tag--submitted/g) || []).length
+    const submittedMatches = (response.payload.match(/govuk-tag--yellow/g) || []).length
     expect(submittedMatches).toBe(2)
     expect(response.payload).toMatch(
-      /<strong class="govuk-tag app-tag--submitted[^"]*">Submitted<\/strong>[\s\S]*?<strong class="govuk-tag app-tag--overdue">Samples overdue<\/strong>/
+      /<strong class="govuk-tag govuk-tag--yellow[^"]*">Submitted<\/strong>[\s\S]*?<strong class="govuk-tag govuk-tag--red">Samples overdue<\/strong>/
     )
   })
 

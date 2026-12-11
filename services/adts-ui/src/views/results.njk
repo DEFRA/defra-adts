@@ -50,7 +50,7 @@
                   {% if tag | lower == 'draft' %}
                     <strong class="govuk-tag govuk-tag--orange {{ marginClass }}">Draft</strong>
                   {% elif tag | lower == 'submitted' %}
-                    <strong class="govuk-tag app-tag--submitted {{ marginClass }}">Submitted</strong>
+                    <strong class="govuk-tag govuk-tag--yellow {{ marginClass }}">Submitted</strong>
                   {% elif tag | lower == 'cancelled' %}
                     <strong class="govuk-tag govuk-tag--purple {{ marginClass }}">Cancelled</strong>
                   {% elif tag | lower == 'in progress' %}
@@ -62,9 +62,9 @@
                   {% endif %}
                 {% endfor %}
                 {% if submission.samplesOverdue %}
-                  <strong class="govuk-tag app-tag--overdue">Samples overdue</strong>
+                  <strong class="govuk-tag govuk-tag--red">Samples overdue</strong>
                 {% elif submission.samplesMissing %}
-                  <strong class="govuk-tag app-tag--overdue">Samples Missing</strong>
+                  <strong class="govuk-tag govuk-tag--red">Samples Missing</strong>
                 {% endif %}
                 {% if submission.limsResultsAvailable %}
                   <a class="govuk-link" href="/reports/report?submissionId={{ submission.id | urlencode }}">View results</a>

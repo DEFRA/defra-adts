@@ -293,19 +293,3 @@
 .app-result-card__footer {
   text-align: right;
 }
-
-// Status tag color assignments
-.app-tag--submitted {
-  background-color: govuk-colour("yellow") !important;
-  color: $govuk-text-colour !important;
-}
-
-.app-tag--overdue {
-  background-color: govuk-colour("red") !important;
-  color: govuk-colour("white") !important;
-}
-
- .govuk-tag {
-    margin-top: 0 !important;
-    margin-bottom: 0 !important;
-  }

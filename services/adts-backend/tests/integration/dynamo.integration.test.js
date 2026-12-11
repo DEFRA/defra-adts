@@ -109,8 +109,17 @@ describe('GET /submissions with local DynamoDB', () => {
     })
   }
 
-  const draftResult = (id, client, clientFarm, species, clinician, orderSubmitted) => ({
+  const draftResult = (
     id,
+    displayReference,
+    client,
+    clientFarm,
+    species,
+    clinician,
+    orderSubmitted
+  ) => ({
+    id,
+    displayReference,
     statuses: ['Draft'],
     samplesTo: '---',
     client,
@@ -124,6 +133,7 @@ describe('GET /submissions with local DynamoDB', () => {
 
   const draft001 = draftResult(
     'draft-001',
+    3,
     'Acme Farm',
     'North Field',
     'Cattle',
@@ -132,6 +142,7 @@ describe('GET /submissions with local DynamoDB', () => {
   )
   const draft002 = draftResult(
     'draft-002',
+    2,
     'Acme Farm',
     'South Field',
     'Sheep',
@@ -140,6 +151,7 @@ describe('GET /submissions with local DynamoDB', () => {
   )
   const draft003 = draftResult(
     'draft-003',
+    1,
     'Beta Farm',
     'East Field',
     'Goat',

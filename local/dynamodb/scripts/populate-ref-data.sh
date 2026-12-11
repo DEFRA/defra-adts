@@ -2,7 +2,8 @@
 
 set -euo pipefail
 
-ENVIRONMENT="${1:?Environment required (dev, tst, pre, prd)}"
+ENV="${1:?Environment required (dev, tst, pre, prd)}"
+ENVIRONMENT=$(echo $ENV  | tr '[:upper:]' '[:lower:]')
 SEED_FILE_PREFIX="${2:?Seed file prefix required}"
 ENVIRONMENT_PREFIX="${ENVIRONMENT}ldncda"
 TABLE_NAME="${ENVIRONMENT}ldncda-reference-data"

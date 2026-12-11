@@ -1,0 +1,5 @@
+{% macro draftReference(value) %}
+  {% if value %}
+    <p class="govuk-body">Draft reference: <strong>{{ value }}</strong></p>
+  {% endif %}
+{% endmacro %}

@@ -44,11 +44,12 @@ const input = (overrides = {}) => ({
 
 describe('draft persistence', () => {
   test('creates a backend-identified draft with initial lifecycle metadata', async () => {
-    const docClient = clientReturning({})
+    const docClient = clientReturning({ Attributes: { sequence: 1 } }, {})
 
     const draft = await createDraft(docClient, input())
 
     expect(draft).toMatchObject({
+      displayReference: 1,
       ownerId: 'user-123',
       lastSavedPage: 'clientDetails',
       formData: { clientDetails: { name: 'Acme Farm' } },
@@ -59,10 +60,20 @@ describe('draft persistence', () => {
     })
     expect(draft.draftId).toMatch(/^[\da-f-]{36}$/i)
 
-    const command = docClient.send.mock.calls[0][0].input
+    const sequenceCommand = docClient.send.mock.calls[0][0].input
+    expect(sequenceCommand).toMatchObject({
+      TableName: 'adts-submissions',
+      Key: { PK: 'DRAFT_REFERENCE_SEQUENCE#user-123' },
+      UpdateExpression: 'ADD #sequence :one',
+      ExpressionAttributeValues: { ':one': 1 },
+      ReturnValues: 'UPDATED_NEW'
+    })
+
+    const command = docClient.send.mock.calls[1][0].input
     expect(command.TableName).toBe('adts-submissions')
     expect(command.Item).toMatchObject({
       PK: `DRAFT#${draft.draftId}`,
+      displayReference: 1,
       ...draft
     })
     expect(command.ConditionExpression).toBe('attribute_not_exists(PK)')
@@ -203,7 +214,7 @@ describe('draft persistence', () => {
   })
 
   test('dispatches create and update according to whether the draft has an identifier', async () => {
-    const createClient = clientReturning({})
+    const createClient = clientReturning({ Attributes: { sequence: 1 } }, {})
     const created = await createUpdateDraft(createClient, input())
     expect(created.revision).toBe(1)
 
@@ -283,12 +294,14 @@ describe('getDraft', () => {
       userId: 'owner-1',
       revision: 3,
       lastSavedPage: 'submission-02-species',
+      displayReference: 9,
       formData: { animalDetails: { species: 'Sheep' } }
     }
     const docClient = { send: jest.fn().mockResolvedValue({ Item: item }) }
 
     await expect(getStoredDraft(docClient, 'draft-001', 'owner-1')).resolves.toEqual({
       draftId: 'draft-001',
+      displayReference: 9,
       status: 'Draft',
       revision: 3,
       lastSavedPage: 'submission-02-species',
@@ -325,12 +338,14 @@ describe('getDraft', () => {
       ownerId: 'owner-1',
       revision: 1,
       lastSavedPage: 'clientDetails',
+      displayReference: 2,
       formData: { clientDetails: { name: 'Acme Farm' } }
     }
     const docClient = { send: jest.fn().mockResolvedValue({ Item: item }) }
 
     await expect(getStoredDraft(docClient, 'draft-001', 'owner-1')).resolves.toEqual({
       draftId: 'draft-001',
+      displayReference: 2,
       status: 'draft',
       revision: 1,
       lastSavedPage: 'clientDetails',

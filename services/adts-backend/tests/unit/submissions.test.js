@@ -33,6 +33,7 @@ describe('getSubmissions', () => {
       Items: [{
         PK: 'DRAFT#abc',
         draftId: 'abc',
+        displayReference: 6,
         ownerId: 'owner-1',
         status: 'draft',
         updatedAt: '2026-11-19T09:00:00.000Z',
@@ -47,6 +48,7 @@ describe('getSubmissions', () => {
 
     expect(response.results).toEqual([expect.objectContaining({
       id: 'abc',
+      displayReference: 6,
       statuses: ['Draft'],
       client: 'Acme Farm',
       clientFarm: 'Home Farm',

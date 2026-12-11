@@ -422,7 +422,7 @@ describe('Submission client details page', () => {
       if (requestUrl === 'http://localhost:3200/drafts' && options?.method === 'POST') {
         savedDraft = JSON.parse(options.body)
         const revision = (savedDraft.revision || 0) + 1
-        return jsonResponse({ draftId: 'draft-client-clear', revision })
+        return jsonResponse({ draftId: 'draft-client-clear', displayReference: 1, revision })
       }
       if (requestUrl === 'http://localhost:3200/drafts/draft-client-clear') {
         return jsonResponse({

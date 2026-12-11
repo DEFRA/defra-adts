@@ -32,6 +32,7 @@ describe('Continue draft route', () => {
       if (String(url).endsWith('/drafts/draft-001')) {
         return new Response(JSON.stringify({
           draftId: 'draft-001',
+          displayReference: 14,
           status: 'Draft',
           revision: 3,
           lastSavedPage: 'species',
@@ -62,9 +63,12 @@ describe('Continue draft route', () => {
     })
 
     expect(resumedPage.statusCode).toBe(200)
+    expect(resumedPage.payload).toContain('Draft reference:')
+    expect(resumedPage.payload).toContain('<strong>14</strong>')
     expect(resumedPage.payload).toContain('value="Sheep" selected')
     expect(resumedPage.request.response.source.context.submissionFormState).toEqual({
       draftId: 'draft-001',
+      displayReference: 14,
       draftRevision: 3,
       lastSavedPage: 'species',
       formData
@@ -319,6 +323,7 @@ describe('Continue draft route', () => {
   test('shows an interruption page with cancellation and continue choices without deleting the draft', async () => {
     const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       draftId: 'draft-001',
+      displayReference: 8,
       status: 'Draft',
       revision: 1,
       lastSavedPage: 'clientDetails',
@@ -332,6 +337,7 @@ describe('Continue draft route', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('<h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>')
+    expect(response.payload).toContain('Draft reference: 8')
     expect(response.payload).toContain('All submission details will be lost.')
     expect(response.payload).toContain('Are you sure you want to cancel?')
     expect(response.payload).toContain('Yes, cancel this submission')

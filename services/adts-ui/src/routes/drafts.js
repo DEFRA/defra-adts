@@ -81,6 +81,9 @@ const continueDraft = (submissionFormStateKey) => async (request, h) => {
   clearPreviousTestSearch(request)
   request.yar.set(submissionFormStateKey, {
     draftId: draft.draftId,
+    ...(draft.displayReference !== undefined && {
+      displayReference: draft.displayReference
+    }),
     draftRevision: draft.revision,
     lastSavedPage: draft.lastSavedPage,
     formData: draft.formData
@@ -111,7 +114,10 @@ const confirmDraftCancellation = async (request, h) => {
   }
 
   return h.view('draft-cancel.njk', {
-    draftId: request.params.draftId
+    draftId: request.params.draftId,
+    ...(result.data.displayReference !== undefined && {
+      displayReference: result.data.displayReference
+    })
   })
 }
 

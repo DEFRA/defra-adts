@@ -22,6 +22,9 @@ export const getDraft = async (docClient, draftId, ownerId) => {
 
   return {
     draftId: storedDraftId,
+    ...(item.displayReference !== undefined && {
+      displayReference: item.displayReference
+    }),
     status: item.status,
     revision: item.revision,
     lastSavedPage: item.lastSavedPage,

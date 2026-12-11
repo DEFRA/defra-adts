@@ -93,6 +93,7 @@ const registerDraftRoutes = (server, getDynamoClient) => {
 
           return h.response({
             draftId: draft.draftId,
+            displayReference: draft.displayReference,
             revision: draft.revision,
             lastSavedPage: draft.lastSavedPage,
             updatedAt: draft.updatedAt

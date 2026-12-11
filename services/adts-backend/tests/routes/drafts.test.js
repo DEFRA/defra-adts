@@ -84,7 +84,7 @@ describe('Draft save route', () => {
     server.inject({ method: 'DELETE', url: `/drafts/${draftId}`, headers })
 
   test('creates a DynamoDB draft using the local development owner', async () => {
-    mockMappingThen({})
+    mockMappingThen({ Attributes: { sequence: 1 } }, {})
 
     const response = await post({
       lastSavedPage: 'clientDetails',
@@ -93,11 +93,13 @@ describe('Draft save route', () => {
 
     expect(response.statusCode).toBe(201)
     expect(response.result).toMatchObject({
+      displayReference: 1,
       revision: 1,
       lastSavedPage: 'clientDetails'
     })
     expect(response.result.draftId).toMatch(/^[\da-f-]{36}$/i)
-    expect(docClient.send.mock.calls[1][0].input.Item).toMatchObject({
+    expect(docClient.send.mock.calls[2][0].input.Item).toMatchObject({
+      displayReference: 1,
       ownerId: 'local-test-owner',
       lastSavedPage: 'clientDetails',
       formData: { clientDetails: { name: 'Acme Farm' } }
@@ -111,7 +113,7 @@ describe('Draft save route', () => {
     server.app.authMode = 'live'
     process.env.NODE_ENV = 'production'
     delete process.env.LOCAL_DRAFT_OWNER_ID
-    mockMappingThen({})
+    mockMappingThen({ Attributes: { sequence: 1 } }, {})
 
     try {
       const response = await post({
@@ -120,7 +122,7 @@ describe('Draft save route', () => {
       }, { 'x-local-draft-owner-id': 'issuer|subject-123' })
 
       expect(response.statusCode).toBe(201)
-      expect(docClient.send.mock.calls[1][0].input.Item.ownerId).toBe('issuer|subject-123')
+      expect(docClient.send.mock.calls[2][0].input.Item.ownerId).toBe('issuer|subject-123')
     } finally {
       server.app.authMode = originalAuthMode
       process.env.NODE_ENV = originalNodeEnv

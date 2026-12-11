@@ -287,6 +287,33 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('href="/drafts/4457/cancel">Cancel draft 4457</a>')
   })
 
+  test('shows a draft display reference while keeping the UUID in draft action URLs', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      results: [{
+        id: 'internal-uuid',
+        displayReference: 12,
+        statuses: ['Draft'],
+        samplesTo: '---',
+        client: 'Acme Farm',
+        clientFarm: '---',
+        species: '---',
+        clinician: '---',
+        orderSubmitted: '19/Nov/2026',
+        hasTests: false,
+        tests: []
+      }],
+      totalCount: 1
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const response = await server.inject({ method: 'GET', url: '/results?status=draft' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('Draft reference: 12')
+    expect(response.payload).toContain('Continue draft 12')
+    expect(response.payload).toContain('href="/drafts/internal-uuid/continue"')
+    expect(response.payload).not.toContain('Draft Id: internal-uuid')
+  })
+
   test('should render a cancelled submission with the GOV.UK grey status tag', async () => {
     const mockLimsData = {
       results: [

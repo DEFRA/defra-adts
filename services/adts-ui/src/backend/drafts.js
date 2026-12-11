@@ -36,7 +36,15 @@ export const createUpdateDraft = async ({
   }
 
   const draft = await response.json()
-  if (typeof draft.draftId !== 'string' || !Number.isSafeInteger(draft.revision)) {
+  const invalidDisplayReference = draftId
+    ? draft.displayReference !== undefined &&
+      (!Number.isSafeInteger(draft.displayReference) || draft.displayReference < 1)
+    : !Number.isSafeInteger(draft.displayReference) || draft.displayReference < 1
+  if (
+    typeof draft.draftId !== 'string' ||
+    !Number.isSafeInteger(draft.revision) ||
+    invalidDisplayReference
+  ) {
     throw new TypeError('Saving draft returned an invalid response')
   }
 

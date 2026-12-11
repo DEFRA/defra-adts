@@ -30,12 +30,17 @@
         <p class="govuk-body govuk-!-font-weight-bold">{{ totalCount }} submissions matching criteria</p>
 
         {% for submission in results %}
+          {% set draftLabel = submission.displayReference or submission.id %}
           <div class="app-result-card govuk-!-padding-4 govuk-!-margin-bottom-4">
             
             <!-- 1. Header Flex Row: Handles multiple stacked tags dynamically -->
             <div class="app-result-card__header govuk-!-padding-bottom-2 govuk-!-margin-bottom-3">
               <h3 class="govuk-heading-m govuk-!-margin-bottom-0">
-                {% if 'Draft' in submission.statuses %}Draft Id: {% endif %}{{ submission.id }}
+                {% if 'Draft' in submission.statuses %}
+                  {% if submission.displayReference %}Draft reference: {{ draftLabel }}{% else %}Draft Id: {{ draftLabel }}{% endif %}
+                {% else %}
+                  {{ submission.id }}
+                {% endif %}
               </h3>
               
               <div class="app-result-card__tags">
@@ -136,8 +141,8 @@
 
             <div class="app-result-card__footer govuk-body govuk-!-margin-top-4">
               {% if 'Draft' in submission.statuses %}
-                <p class="govuk-body govuk-!-margin-bottom-1"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/continue">Continue draft {{ submission.id }}</a></p>
-                <p class="govuk-body govuk-!-margin-bottom-0"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/cancel">Cancel draft {{ submission.id }}</a></p>
+                <p class="govuk-body govuk-!-margin-bottom-1"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/continue">Continue draft {{ draftLabel }}</a></p>
+                <p class="govuk-body govuk-!-margin-bottom-0"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/cancel">Cancel draft {{ draftLabel }}</a></p>
               {% else %}
                 <a class="govuk-link" href="/submissions/{{ submission.id | urlencode }}">View submission {{ submission.id }}</a>
               {% endif %}

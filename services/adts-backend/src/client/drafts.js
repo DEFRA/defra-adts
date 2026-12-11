@@ -76,6 +76,9 @@ const timestamp = (date) => {
 
 const toDraft = (item) => ({
   draftId: item.draftId ?? item.submissionId,
+  ...(item.displayReference !== undefined && {
+    displayReference: item.displayReference
+  }),
   ownerId: item.ownerId,
   lastSavedPage: item.lastSavedPage,
   formData: item.formData,
@@ -96,9 +99,23 @@ export const createDraft = async (docClient, {
 
   const draftId = randomUUID()
   const createdAt = timestamp(now)
+  const sequence = await docClient.send(new UpdateCommand({
+    TableName: submissionsTable(),
+    Key: { PK: `DRAFT_REFERENCE_SEQUENCE#${ownerId}` },
+    UpdateExpression: 'ADD #sequence :one',
+    ExpressionAttributeNames: { '#sequence': 'sequence' },
+    ExpressionAttributeValues: { ':one': 1 },
+    ReturnValues: 'UPDATED_NEW'
+  }))
+  const displayReference = sequence.Attributes?.sequence
+  if (!Number.isSafeInteger(displayReference) || displayReference < 1) {
+    throw new Error('DynamoDB did not return a valid draft display reference')
+  }
+
   const item = {
     PK: `DRAFT#${draftId}`,
     draftId,
+    displayReference,
     ownerId,
     lastSavedPage,
     formData,

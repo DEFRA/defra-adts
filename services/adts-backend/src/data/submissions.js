@@ -79,6 +79,10 @@ const normaliseItem = (item) => {
 const toSearchResult = (item) => ({
   id: item.submissionId,
   statuses: ['Draft'],
+  ...(Number.isSafeInteger(item.displayReference) &&
+    item.displayReference > 0 && {
+      displayReference: item.displayReference
+    }),
   samplesTo: item.samplesTo || '---',
   client: item.client || '---',
   clientFarm: item.clientFarm || '---',

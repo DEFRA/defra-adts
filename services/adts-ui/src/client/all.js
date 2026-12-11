@@ -1,7 +1,9 @@
 import { initAll } from 'govuk-frontend'
 import accessibleAutocomplete from 'accessible-autocomplete'
+import { initLookupUnsavedWarning } from './lookups.js'
 
 initAll()
+initLookupUnsavedWarning()
 
 const HALF_WIDTH_INPUT_CLASS = 'govuk-!-width-one-half'
 

@@ -17,6 +17,8 @@ import submissionClinicalHistory from './routes/submissionClinicalHistory.js'
 import submissionBasket from './routes/submissionBasket.js'
 import submissionTests from './routes/submissionTests.js'
 import drafts from './routes/drafts.js'
+import lookups from './routes/lookups/index.js'
+import { getAdminAccess } from './adminAccess.js'
 import { registerAuthentication } from './auth.js'
 import {
   clearPvsIdSessionAfterSignOut,
@@ -96,6 +98,9 @@ const createServer = async () => {
   drafts(server, SUBMISSION_FORM_STATE_KEY)
   results(server)
   health(server)
+  if (getAdminAccess().enabled) {
+    lookups(server)
+  }
 
   server.app.buildAccount = authentication.buildAccount
   server.app.getAuthSession = authentication.getAuthSession

@@ -1,0 +1,98 @@
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/select/macro.njk" import govukSelect %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+
+{# One table cell input for a lookup field; rowLabel names the row for assistive technology. #}
+{% macro lookupField(field, row, rowLabel, speciesOptions, errors, readOnlySpecies) %}
+  {% set name = field.name + "_" + row.row %}
+  {% set errorMessage = { text: errors.byField[name] } if errors.byField[name] else undefined %}
+  {% set value = row.values[field.name] %}
+  {% if field.input == "boolean" %}
+    {# Only the text is hidden: hiding the label itself also clips the box drawn by its ::before #}
+    {% set accessibleName = (field.label + " – " + rowLabel) | escape %}
+    {{ govukCheckboxes({
+      classes: "govuk-checkboxes--small",
+      name: name,
+      idPrefix: name,
+      errorMessage: errorMessage,
+      items: [{
+        value: "true",
+        html: '<span class="govuk-visually-hidden">' ~ accessibleName ~ '</span>',
+        checked: value === true
+      }]
+    }) }}
+  {% elif field.input == "species" %}
+    {% if readOnlySpecies %}
+      {{ row.speciesCode }}
+      <input type="hidden" name="originalSpeciesCode_{{ row.row }}" value="{{ row.speciesCode }}">
+    {% else %}
+      {% set items = [{ value: "", text: "Select species" }] %}
+      {% for option in speciesOptions %}
+        {% set items = (items.push({ value: option.value, text: option.text, selected: option.value == value }), items) %}
+      {% endfor %}
+      {{ govukSelect({
+        id: name,
+        name: name,
+        errorMessage: errorMessage,
+        label: { text: field.label + " – " + rowLabel, classes: "govuk-visually-hidden" },
+        items: items
+      }) }}
+    {% endif %}
+  {% else %}
+    {{ govukInput({
+      id: name,
+      name: name,
+      value: value,
+      type: "text",
+      inputmode: "numeric" if field.input == "number" else undefined,
+      classes: "govuk-input--width-5" if field.input == "number" else "govuk-!-width-full",
+      errorMessage: errorMessage,
+      label: { text: field.label + " – " + rowLabel, classes: "govuk-visually-hidden" }
+    }) }}
+  {% endif %}
+{% endmacro %}
+
+{# Table header cells matching lookupRowCells. #}
+{% macro lookupHeaders(definition, withActions) %}
+  {% if definition.speciesScoped %}<th scope="col" class="govuk-table__header">Species</th>{% endif %}
+  <th scope="col" class="govuk-table__header">Code</th>
+  {% for field in definition.fields %}
+    {% if field.input != "species" %}<th scope="col" class="govuk-table__header">{{ field.label }}</th>{% endif %}
+  {% endfor %}
+  {% if withActions %}<th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Actions</span></th>{% endif %}
+{% endmacro %}
+
+{# Table row cells. mode is "edit" (code read-only, delete link) or "create". #}
+{% macro lookupRowCells(definition, row, mode, speciesOptions, errors) %}
+  {% set rowLabel = (row.values.description or row.values.name or row.code) if mode == "edit" else "row " + (row.row + 1) %}
+  {% if definition.speciesScoped %}
+    <td class="govuk-table__cell app-lookup-cell app-lookup-cell--main" data-label="Species">
+      {% for field in definition.fields %}
+        {% if field.input == "species" %}{{ lookupField(field, row, rowLabel, speciesOptions, errors, mode == "edit") }}{% endif %}
+      {% endfor %}
+    </td>
+  {% endif %}
+  <td class="govuk-table__cell app-lookup-cell app-lookup-cell--main" data-label="Code">
+    {% if mode == "edit" %}
+      {{ row.code }}
+      <input type="hidden" name="code_{{ row.row }}" value="{{ row.code }}">
+      <input type="hidden" name="version_{{ row.row }}" value="{{ row.version }}">
+      <input type="hidden" name="originalIndex_{{ row.row }}" value="{{ row.originalIndex }}">
+      <input type="hidden" name="position_{{ row.row }}" value="{{ row.position }}">
+    {% else %}
+      {{ govukInput({
+        id: "code_" + row.row,
+        name: "code_" + row.row,
+        value: row.code,
+        classes: "govuk-input--width-10",
+        errorMessage: { text: errors.byField["code_" + row.row] } if errors.byField["code_" + row.row] else undefined,
+        label: { text: "Code – " + rowLabel, classes: "govuk-visually-hidden" }
+      }) }}
+    {% endif %}
+  </td>
+  {% for field in definition.fields %}
+    {% if field.input != "species" %}
+      <td class="govuk-table__cell app-lookup-cell {{ 'app-lookup-cell--text' if field.input == 'text' else 'app-lookup-cell--extra' }}" data-label="{{ field.label }}">{{ lookupField(field, row, rowLabel, speciesOptions, errors) }}</td>
+    {% endif %}
+  {% endfor %}
+{% endmacro %}

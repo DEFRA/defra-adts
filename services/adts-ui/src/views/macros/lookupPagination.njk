@@ -1,0 +1,12 @@
+{% from "govuk/components/pagination/macro.njk" import govukPagination %}
+
+{# "Previous" and "Next" with the position, for example "2 of 5". #}
+{% macro lookupPagination(page, pageCount, previousUrl, nextUrl) %}
+  {% if pageCount > 1 %}
+    {{ govukPagination({
+      classes: "app-lookup-pagination",
+      previous: { href: previousUrl, labelText: page - 1 ~ " of " ~ pageCount, attributes: { "data-lookup-leave": "" } } if previousUrl else undefined,
+      next: { href: nextUrl, labelText: page + 1 ~ " of " ~ pageCount, attributes: { "data-lookup-leave": "" } } if nextUrl else undefined
+    }) }}
+  {% endif %}
+{% endmacro %}

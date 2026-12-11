@@ -1,0 +1,28 @@
+{% extends "lookups/layout.njk" %}
+{% from "govuk/components/table/macro.njk" import govukTable %}
+
+{% block content %}
+  <h1 class="govuk-heading-l">Lookups Management</h1>
+
+  <table class="govuk-table">
+    <caption class="govuk-table__caption govuk-visually-hidden">Lookup tables</caption>
+    <thead class="govuk-table__head">
+      <tr class="govuk-table__row">
+        <th scope="col" class="govuk-table__header">Lookup Table</th>
+        <th scope="col" class="govuk-table__header">Lookup Table Code</th>
+        <th scope="col" class="govuk-table__header"><span class="govuk-visually-hidden">Action</span></th>
+      </tr>
+    </thead>
+    <tbody class="govuk-table__body">
+      {% for lookup in lookups %}
+        <tr class="govuk-table__row">
+          <th scope="row" class="govuk-table__header govuk-!-font-weight-regular">{{ lookup.label }}</th>
+          <td class="govuk-table__cell">{{ lookup.code }}</td>
+          <td class="govuk-table__cell">
+            <a class="govuk-link" href="/crud/{{ lookup.number }}/edit">Edit<span class="govuk-visually-hidden"> {{ lookup.label }}</span></a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

@@ -45,6 +45,58 @@ const createDocClient = (partitions) => {
 }
 
 describe('getAnimalDetails', () => {
+  test('covers every exclude-avian checkbox combination for avian and non-avian species', async () => {
+    const categoryCodes = ['UNKNOWN', 'MIXED', 'FEMALE', 'MALE', 'CASTRATE']
+    const animals = [
+      { code: 'CHICKEN', isAvian: true },
+      { code: 'CATTLE', isAvian: false }
+    ]
+
+    for (let mask = 0; mask < 2 ** categoryCodes.length; mask++) {
+      const sexGroups = categoryCodes.map((code, index) => ({
+        code,
+        description: code,
+        excludeAvian: Boolean(mask & (1 << index))
+      }))
+
+      for (const animal of animals) {
+        const docClient = createDocClient({
+          [animal.code]: {
+            Items: [referenceItem({
+              type: 'SPECIES',
+              code: animal.code,
+              description: animal.code,
+              order: '0000',
+              index: 0,
+              isAvian: animal.isAvian,
+              isMammal: !animal.isAvian,
+              isRuminant: false
+            })]
+          },
+          'REF#SEX_GROUP': {
+            Items: sexGroups.map(({ code, description, excludeAvian }, index) =>
+              referenceItem({
+                type: 'SEX_GROUP',
+                code,
+                description,
+                order: String(index).padStart(4, '0'),
+                index,
+                excludeAvian
+              }))
+          }
+        })
+
+        const details = await getAnimalDetails(docClient, animal.code)
+        const expected = sexGroups
+          .filter(({ excludeAvian }) => !animal.isAvian || !excludeAvian)
+          .map(({ code }) => code)
+
+        expect(details.sexes.map(({ value }) => value))
+          .toEqual(expected)
+      }
+    }
+  })
+
   test('maps species-specific options, filters applicability, and follows pagination', async () => {
     const docClient = createDocClient({
       123: {

@@ -337,7 +337,7 @@ describe('Continue draft route', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('<h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>')
-    expect(response.payload).toContain('href="/auth/account">My Account</a>')
+    expect(response.payload).toMatch(/<a[^>]*href="\/auth\/account"[^>]*>My Account<\/a>/)
     expect(response.payload).toContain('action="/auth/sign-out"')
     expect(response.payload).toContain('Sign out')
     expect(response.payload).toContain('Draft reference: 8')

@@ -201,9 +201,10 @@ for file in "${VALID_FILES[@]}"; do
 
     while true; do
 
-        aws --endpoint-url http://localhost:8000 --region ${AWS_REGION} --no-cli-pager dynamodb batch-write-item \
+        aws dynamodb batch-write-item \
             --request-items "file://$target_file" \
             --region "$AWS_REGION" \
+            --no-cli-pager \
             --output json > "$response_file"
 
         UNPROCESSED_COUNT=$(

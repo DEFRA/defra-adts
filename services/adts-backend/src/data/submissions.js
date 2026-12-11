@@ -81,8 +81,8 @@ const toSearchResult = (item) => ({
   statuses: ['Draft'],
   ...(Number.isSafeInteger(item.displayReference) &&
     item.displayReference > 0 && {
-      displayReference: item.displayReference
-    }),
+    displayReference: item.displayReference
+  }),
   samplesTo: item.samplesTo || '---',
   client: item.client || '---',
   clientFarm: item.clientFarm || '---',

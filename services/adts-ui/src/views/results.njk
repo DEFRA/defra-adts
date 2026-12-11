@@ -36,8 +36,8 @@
             <!-- 1. Header Flex Row: Handles multiple stacked tags dynamically -->
             <div class="app-result-card__header govuk-!-padding-bottom-2 govuk-!-margin-bottom-3">
               <h3 class="govuk-heading-m govuk-!-margin-bottom-0">
-                {% if 'Draft' in submission.statuses %}
-                  {% if submission.displayReference %}Draft reference: {{ draftLabel }}{% else %}Draft Id: {{ draftLabel }}{% endif %}
+                {% if submission.isDraft %}
+                  Draft ID (reference): {{ draftLabel }}
                 {% else %}
                   {{ submission.id }}
                 {% endif %}
@@ -143,7 +143,7 @@
               {% if 'Draft' in submission.statuses %}
                 <p class="govuk-body govuk-!-margin-bottom-1"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/continue">Continue draft {{ draftLabel }}</a></p>
                 <p class="govuk-body govuk-!-margin-bottom-0"><a class="govuk-link" href="/drafts/{{ submission.id | urlencode }}/cancel">Cancel draft {{ draftLabel }}</a></p>
-              {% else %}
+              {% elif not submission.isDraft %}
                 <a class="govuk-link" href="/submissions/{{ submission.id | urlencode }}">View submission {{ submission.id }}</a>
               {% endif %}
             </div>

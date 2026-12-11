@@ -139,7 +139,7 @@ const cancelDraft = (submissionFormStateKey) => async (request, h) => {
   if (submissionFormState?.draftId === request.params.draftId) {
     request.yar.clear(submissionFormStateKey)
   }
-  return h.redirect('/results?status=draft')
+  return h.redirect('/results?status=cancelled')
 }
 
 const drafts = (server, submissionFormStateKey) => {

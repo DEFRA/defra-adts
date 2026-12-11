@@ -50,6 +50,7 @@ describe('getSubmissions', () => {
       id: 'abc',
       displayReference: 6,
       statuses: ['Draft'],
+      isDraft: true,
       client: 'Acme Farm',
       clientFarm: 'Home Farm',
       species: 'Cattle',
@@ -81,6 +82,7 @@ describe('getSubmissions', () => {
     expect(response.results[0]).toEqual({
       id: 'draft-001',
       statuses: ['Draft'],
+      isDraft: true,
       samplesTo: '---',
       client: '---',
       clientFarm: '---',
@@ -107,6 +109,32 @@ describe('getSubmissions', () => {
     )
 
     expect(response.results.map(({ id }) => id)).toEqual(['matching-draft'])
+  })
+
+  test('returns cancelled drafts only for the cancelled status filter', async () => {
+    const docClient = clientReturning({
+      Items: [
+        draft({ submissionId: 'active-draft' }),
+        draft({
+          submissionId: 'cancelled-draft',
+          status: 'cancelled',
+          displayReference: 9,
+          updatedAt: '2026-11-20T09:00:00.000Z',
+          formData: { clientDetails: { name: 'Acme Farm' } }
+        })
+      ]
+    })
+
+    const response = await getSubmissions(docClient, 'owner-1', { status: 'cancelled' })
+
+    expect(response.results).toEqual([expect.objectContaining({
+      id: 'cancelled-draft',
+      displayReference: 9,
+      statuses: ['Cancelled'],
+      isDraft: true
+    })])
+    expect(docClient.send.mock.calls[0][0].input.ExpressionAttributeValues)
+      .toMatchObject({ ':cancelled': 'Cancelled', ':cancelledLower': 'cancelled' })
   })
 
   test('follows pagination and maps submissions with tests', async () => {
@@ -167,7 +195,13 @@ describe('getSubmissions', () => {
 
     expect(response.results.map(({ id }) => id)).toEqual(['owned-draft'])
     expect(docClient.send.mock.calls[0][0].input.ExpressionAttributeValues)
-      .toEqual({ ':draft': 'Draft', ':draftLower': 'draft', ':ownerId': 'owner-1' })
+      .toEqual({
+        ':draft': 'Draft',
+        ':draftLower': 'draft',
+        ':cancelled': 'Cancelled',
+        ':cancelledLower': 'cancelled',
+        ':ownerId': 'owner-1'
+      })
   })
 
   test('requires a draft owner', async () => {

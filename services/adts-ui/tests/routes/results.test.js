@@ -254,6 +254,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
         {
           id: '4457',
           statuses: ['Draft'],
+          isDraft: true,
           samplesTo: '---',
           client: '---',
           clientFarm: '---',
@@ -281,7 +282,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft Id: 4457')
+    expect(response.payload).toContain('Draft ID (reference): 4457')
     expect(response.payload).toContain('govuk-tag--orange')
     expect(response.payload).toContain('Submission contains no tests.')
     expect(response.payload).toContain('href="/drafts/4457/continue">Continue draft 4457</a>')
@@ -294,6 +295,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
         id: 'internal-uuid',
         displayReference: 12,
         statuses: ['Draft'],
+        isDraft: true,
         samplesTo: '---',
         client: 'Acme Farm',
         clientFarm: '---',
@@ -309,10 +311,10 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     const response = await server.inject({ method: 'GET', url: '/results?status=draft' })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft reference: 12')
+    expect(response.payload).toContain('Draft ID (reference): 12')
     expect(response.payload).toContain('Continue draft 12')
     expect(response.payload).toContain('href="/drafts/internal-uuid/continue"')
-    expect(response.payload).not.toContain('Draft Id: internal-uuid')
+    expect(response.payload).not.toContain('Draft ID (reference): internal-uuid')
   })
 
   test('should render a cancelled submission with the GOV.UK grey status tag', async () => {
@@ -359,6 +361,38 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('Cancelled')
     expect(response.payload).toContain('Salmonella Culture (TC0025)')
     expect(response.payload).toContain('APHA Starcross')
+  })
+
+  test('shows cancelled drafts in search without submission actions', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      results: [{
+        id: 'internal-uuid',
+        displayReference: 12,
+        statuses: ['Cancelled'],
+        isDraft: true,
+        samplesTo: '---',
+        client: 'Acme Farm',
+        clientFarm: '---',
+        species: 'Cattle',
+        clinician: 'Dr Alice Morgan',
+        orderSubmitted: '20/Nov/2026',
+        hasTests: false,
+        tests: []
+      }],
+      totalCount: 1
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/results?status=cancelled'
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toContain('Draft ID (reference): 12')
+    expect(response.payload).toContain('govuk-tag--purple')
+    expect(response.payload).toContain('Cancelled')
+    expect(response.payload).not.toContain('Continue draft 12')
+    expect(response.payload).not.toContain('View submission internal-uuid')
   })
 
   test('should render the all-tests-complete status with the GOV.UK teal tag', async () => {

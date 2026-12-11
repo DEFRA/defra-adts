@@ -256,7 +256,7 @@ describe('Draft save route', () => {
     expect(response.result.error).toBe(error.message)
   })
 
-  test('deletes an owned draft after confirmation', async () => {
+  test('cancels an owned draft after confirmation', async () => {
     mockMappingThen({ Item: existingDraft }, {})
 
     const response = await remove(existingDraft.draftId)
@@ -265,9 +265,11 @@ describe('Draft save route', () => {
     expect(docClient.send).toHaveBeenCalledTimes(2)
     expect(docClient.send.mock.calls[1][0].input).toMatchObject({
       Key: { PK: `DRAFT#${existingDraft.draftId}` },
+      UpdateExpression: 'SET #status = :cancelled, #updatedAt = :updatedAt',
       ExpressionAttributeValues: {
         ':ownerId': 'local-test-owner',
-        ':status': 'draft'
+        ':status': 'draft',
+        ':cancelled': 'cancelled'
       }
     })
   })
@@ -292,7 +294,7 @@ describe('Draft save route', () => {
     })
   })
 
-  test('reports an unexpected storage error when deleting a draft', async () => {
+  test('reports an unexpected storage error when cancelling a draft', async () => {
     mockMappingThen({ Item: existingDraft }, new Error('DynamoDB unavailable'))
     jest.spyOn(console, 'error').mockImplementation(() => {})
 
@@ -303,7 +305,7 @@ describe('Draft save route', () => {
     expect(console.error).toHaveBeenCalledWith('Error cancelling draft:', 'DynamoDB unavailable')
   })
 
-  test('requires an authenticated owner and reports failures when deleting drafts', async () => {
+  test('requires an authenticated owner and reports failures when cancelling drafts', async () => {
     process.env.NODE_ENV = 'production'
     delete process.env.LOCAL_DRAFT_OWNER_ID
     const unauthenticated = await remove(existingDraft.draftId)

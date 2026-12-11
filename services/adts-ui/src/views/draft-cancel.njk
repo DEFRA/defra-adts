@@ -19,9 +19,9 @@
       <a class="govuk-back-link" href="/results?status=draft">Back to draft submissions</a>
       <h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>
       {% if displayReference %}
-        <p class="govuk-body">Draft reference: {{ displayReference }}</p>
+        <p class="govuk-body">Draft ID (reference): {{ displayReference }}</p>
       {% endif %}
-      <p class="govuk-body">All submission details will be lost.</p>
+      <p class="govuk-body">This draft will be saved in your cancelled submissions.</p>
       <p class="govuk-body">Are you sure you want to cancel?</p>
 
       <form method="post" action="/drafts/{{ draftId | urlencode }}/cancel">

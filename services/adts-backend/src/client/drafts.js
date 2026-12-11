@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import {
-  DeleteCommand,
   GetCommand,
   PutCommand,
   UpdateCommand
@@ -210,7 +209,7 @@ export const updateDraft = async (docClient, {
   return toDraft(result.Attributes)
 }
 
-export const deleteDraft = async (docClient, { draftId, ownerId }) => {
+export const deleteDraft = async (docClient, { draftId, ownerId, now = new Date() }) => {
   validateDraftId(draftId)
   validateOwnerId(ownerId)
 
@@ -220,14 +219,20 @@ export const deleteDraft = async (docClient, { draftId, ownerId }) => {
   }
 
   try {
-    await docClient.send(new DeleteCommand({
+    await docClient.send(new UpdateCommand({
       TableName: submissionsTable(),
       Key: { PK: `DRAFT#${draftId}` },
+      UpdateExpression: 'SET #status = :cancelled, #updatedAt = :updatedAt',
       ConditionExpression: 'ownerId = :ownerId AND #status = :status',
-      ExpressionAttributeNames: { '#status': 'status' },
+      ExpressionAttributeNames: {
+        '#status': 'status',
+        '#updatedAt': 'updatedAt'
+      },
       ExpressionAttributeValues: {
         ':ownerId': ownerId,
-        ':status': existing.status
+        ':status': existing.status,
+        ':cancelled': 'cancelled',
+        ':updatedAt': timestamp(now)
       }
     }))
   } catch (error) {

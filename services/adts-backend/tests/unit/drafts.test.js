@@ -230,7 +230,7 @@ describe('draft persistence', () => {
     expect(updated.revision).toBe(2)
   })
 
-  test('deletes only an owned draft and conditions the delete on its current status', async () => {
+  test('cancels only an owned draft and conditions the update on its current status', async () => {
     const docClient = clientReturning(
       { Item: existingDraft({ status: 'Draft' }) },
       {}
@@ -241,15 +241,18 @@ describe('draft persistence', () => {
     expect(docClient.send.mock.calls[1][0].input).toMatchObject({
       TableName: 'adts-submissions',
       Key: { PK: 'DRAFT#draft-123' },
+      UpdateExpression: 'SET #status = :cancelled, #updatedAt = :updatedAt',
       ConditionExpression: 'ownerId = :ownerId AND #status = :status',
       ExpressionAttributeValues: {
         ':ownerId': 'user-123',
-        ':status': 'Draft'
+        ':status': 'Draft',
+        ':cancelled': 'cancelled',
+        ':updatedAt': expect.any(String)
       }
     })
   })
 
-  test('does not delete another user’s draft or a non-draft submission', async () => {
+  test('does not cancel another user’s draft or a non-draft submission', async () => {
     await expect(deleteDraft(clientReturning({ Item: existingDraft({ ownerId: 'user-999' }) }), {
       draftId: 'draft-123',
       ownerId: 'user-123'
@@ -263,7 +266,7 @@ describe('draft persistence', () => {
     expect(nonDraft.send).toHaveBeenCalledTimes(1)
   })
 
-  test('converts a conditional delete race into a draft conflict', async () => {
+  test('converts a conditional cancellation race into a draft conflict', async () => {
     const conditionalError = Object.assign(new Error('conditional check failed'), {
       name: 'ConditionalCheckFailedException'
     })
@@ -275,7 +278,7 @@ describe('draft persistence', () => {
     })).rejects.toBeInstanceOf(DraftConflictError)
   })
 
-  test('propagates unexpected delete storage failures', async () => {
+  test('propagates unexpected cancellation storage failures', async () => {
     const storageError = new Error('DynamoDB unavailable')
     const docClient = clientReturning({ Item: existingDraft() }, storageError)
 

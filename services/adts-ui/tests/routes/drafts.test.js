@@ -63,7 +63,7 @@ describe('Continue draft route', () => {
     })
 
     expect(resumedPage.statusCode).toBe(200)
-    expect(resumedPage.payload).toContain('Draft reference:')
+    expect(resumedPage.payload).toContain('Draft ID (reference):')
     expect(resumedPage.payload).toContain('<strong>14</strong>')
     expect(resumedPage.payload).toContain('value="Sheep" selected')
     expect(resumedPage.request.response.source.context.submissionFormState).toEqual({
@@ -337,11 +337,11 @@ describe('Continue draft route', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('<h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>')
-    expect(response.payload).toMatch(/<a[^>]*href="\/auth\/account"[^>]*>My Account<\/a>/)
+    expect(response.payload).toMatch(/href="\/auth\/account"[^>]*>\s*My Account\s*<\/a>/)
     expect(response.payload).toContain('action="/auth/sign-out"')
     expect(response.payload).toContain('Sign out')
-    expect(response.payload).toContain('Draft reference: 8')
-    expect(response.payload).toContain('All submission details will be lost.')
+    expect(response.payload).toContain('Draft ID (reference): 8')
+    expect(response.payload).toContain('This draft will be saved in your cancelled submissions.')
     expect(response.payload).toContain('Are you sure you want to cancel?')
     expect(response.payload).toContain('Yes, cancel this submission')
     expect(response.payload).toContain('No, continue with submission')
@@ -413,7 +413,7 @@ describe('Continue draft route', () => {
     })
 
     expect(response.statusCode).toBe(302)
-    expect(response.headers.location).toBe('/results?status=draft')
+    expect(response.headers.location).toBe('/results?status=cancelled')
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3200/drafts/draft-001',
       { method: 'DELETE', headers: { 'x-local-draft-owner-id': 'user-456' } }

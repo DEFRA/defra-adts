@@ -135,7 +135,7 @@ const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
   const status = request.query.status?.toLowerCase()
   const ownerId = request.auth.credentials.ownerId
   const shouldGetLims = status !== 'draft'
-  const shouldGetLocalDrafts = !status || status === 'show_all' || status === 'draft'
+  const shouldGetLocalDrafts = !status || ['show_all', 'draft', 'cancelled'].includes(status)
 
   if (status === 'draft' && !ownerId) {
     return h.response({ error: 'Local draft owner is not configured' })

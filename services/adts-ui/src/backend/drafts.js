@@ -36,7 +36,15 @@ export const createUpdateDraft = async ({
   }
 
   const draft = await response.json()
-  if (typeof draft.draftId !== 'string' || !Number.isSafeInteger(draft.revision)) {
+  const invalidDisplayReference = draftId
+    ? draft.displayReference !== undefined &&
+      (!Number.isSafeInteger(draft.displayReference) || draft.displayReference < 1)
+    : !Number.isSafeInteger(draft.displayReference) || draft.displayReference < 1
+  if (
+    typeof draft.draftId !== 'string' ||
+    !Number.isSafeInteger(draft.revision) ||
+    invalidDisplayReference
+  ) {
     throw new TypeError('Saving draft returned an invalid response')
   }
 
@@ -58,4 +66,23 @@ export const getDraft = async (draftId, request) => {
   }
 
   return response.json()
+}
+
+export const deleteDraft = async (draftId, request) => {
+  const backendBaseUrl = process.env.BACKEND_SERVICE_URL
+  const headers = request.server.app.authMode === 'mock' && process.env.LOCAL_DRAFT_OWNER_ID
+    ? { 'x-local-draft-owner-id': process.env.LOCAL_DRAFT_OWNER_ID }
+    : {}
+  const response = await fetchFromBackend(
+    `${backendBaseUrl}/drafts/${encodeURIComponent(draftId)}`,
+    request,
+    headers,
+    { method: 'DELETE' }
+  )
+
+  if (!response.ok) {
+    const error = new Error(`Draft cancellation failed with status ${response.status}`)
+    error.statusCode = response.status
+    throw error
+  }
 }

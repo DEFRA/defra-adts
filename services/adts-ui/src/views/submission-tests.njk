@@ -6,6 +6,7 @@
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
 {% from "macros/serviceHeader.njk" import appServiceHeader %}
+{% from "macros/draftReference.njk" import draftReference %}
 
 {% block pageTitle %}{% if clientSummaryError or searchError or saveError or errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product or errors.basket %}Error: {% endif %}Choose tests – ADTS{% endblock %}
 
@@ -27,6 +28,7 @@
 
   {{ govukBackLink({ text: "Back", href: "/submission-03-clinical-history" }) }}
   {{ submissionProgress(4) }}
+  {{ draftReference(submissionFormState.displayReference) }}
   {{ clientSummaryBar(clientSummary) }}
 
   {% if saveError %}

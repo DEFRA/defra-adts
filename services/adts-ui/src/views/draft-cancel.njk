@@ -1,7 +1,7 @@
 {% extends "govuk/template.njk" %}
 
-{% from "govuk/components/header/macro.njk" import govukHeader %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/serviceHeader.njk" import appServiceHeader %}
 
 {% block pageTitle %}Cancel submission – ADTS{% endblock %}
 
@@ -10,10 +10,7 @@
 {% endblock %}
 
 {% block header %}
-  {{ govukHeader({
-    serviceName: "Animal Disease Testing Service",
-    serviceUrl: "/"
-  }) }}
+  {{ appServiceHeader() }}
 {% endblock %}
 
 {% block content %}

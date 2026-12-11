@@ -121,6 +121,7 @@ describe('GET /submissions with local DynamoDB', () => {
     id,
     displayReference,
     statuses: ['Draft'],
+    isDraft: true,
     samplesTo: '---',
     client,
     clientFarm,

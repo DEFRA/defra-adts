@@ -76,7 +76,7 @@ jobs:
               - 'package.json'
               - 'package-lock.json'
               - '.github/workflows/_e2e-tests.yml'
-            
+
       - name: Display change detection results
         shell: bash
         env:

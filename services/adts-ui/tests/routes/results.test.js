@@ -361,6 +361,34 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('APHA Starcross')
   })
 
+  test('should render the all-tests-complete status with the GOV.UK teal tag', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
+      results: [{
+        id: '16-C0001-11-25',
+        statuses: ['Tests complete'],
+        samplesTo: 'APHA Starcross',
+        client: 'SPOURS, L',
+        clientFarm: 'TWIZELL FARM',
+        species: 'Cattle',
+        clinician: 'Jon Drake',
+        orderSubmitted: '18/Nov/2025',
+        hasTests: true,
+        tests: []
+      }],
+      totalCount: 1
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/results?status=tests_complete'
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload).toMatch(
+      /<strong class="govuk-tag govuk-tag--teal[^"]*">All tests complete<\/strong>/
+    )
+  })
+
   test('should render all submissions when filtered by status=samples_overdue', async () => {
     const mockLimsData = {
       results: [

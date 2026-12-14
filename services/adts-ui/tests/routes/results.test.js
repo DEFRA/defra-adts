@@ -282,7 +282,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft ID (reference): 4457')
+    expect(response.payload).toContain('Draft ID: 4457')
     expect(response.payload).toContain('govuk-tag--orange')
     expect(response.payload).toContain('Submission contains no tests.')
     expect(response.payload).toContain('href="/drafts/4457/continue">Continue draft 4457</a>')
@@ -311,10 +311,10 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     const response = await server.inject({ method: 'GET', url: '/results?status=draft' })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft ID (reference): 12')
+    expect(response.payload).toContain('Draft ID: 12')
     expect(response.payload).toContain('Continue draft 12')
     expect(response.payload).toContain('href="/drafts/internal-uuid/continue"')
-    expect(response.payload).not.toContain('Draft ID (reference): internal-uuid')
+    expect(response.payload).not.toContain('Draft ID: internal-uuid')
   })
 
   test('should render a cancelled submission with the GOV.UK grey status tag', async () => {
@@ -388,7 +388,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft ID (reference): 12')
+    expect(response.payload).toContain('Draft ID: 12')
     expect(response.payload).toContain('govuk-tag--purple')
     expect(response.payload).toContain('Cancelled')
     expect(response.payload).not.toContain('Continue draft 12')

@@ -5,7 +5,7 @@ describe('sanitise', () => {
   test.each([
     ['<script>alert(1)</script>Hello', 'alert(1)Hello'],
     ['<img src=x onerror=alert(1)>Hi', 'Hi'],
-    ['<<script>script>alert(1)', 'alert(1)'],
+    ['<<script>script>alert(1)', 'scriptalert(1)'],
     ['<b>Bold</b> text', 'Bold text'],
     ['temperature > 40', 'temperature  40'],
     ['Service is down. Try again, later!', 'Service is down. Try again, later!'],

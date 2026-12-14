@@ -9,21 +9,31 @@ const isControl = (character) => {
 
 const removeControlCharacters = (value) => [...value].filter((character) => !isControl(character)).join('')
 
-const HTML_TAG = /<[^<>]*>/g
-
+// Single linear pass: drops everything from "<" to the next ">" (or the end), and any stray ">".
+// Output can never contain an angle bracket, so stripping cannot re-assemble a tag.
 const stripTags = (value) => {
-  const stripped = value.replace(HTML_TAG, '')
-  return stripped === value ? value : stripTags(stripped)
+  let output = ''
+  let insideTag = false
+  for (const character of value) {
+    if (character === '<') {
+      insideTag = true
+    } else if (character === '>') {
+      insideTag = false
+    } else if (!insideTag) {
+      output += character
+    }
+  }
+  return output
 }
 
-// Plain-text sanitiser: the message is stored as text, never markup. Remaining angle brackets are removed.
+// Plain-text sanitiser: the message is stored as text, never markup.
 const sanitise = (value) => {
   if (typeof value !== 'string') {
     return ''
   }
 
   const normalised = removeControlCharacters(value.replace(/\r\n?/g, '\n'))
-  return stripTags(normalised).replace(/[<>]/g, '').trim()
+  return stripTags(normalised).trim()
 }
 
 export default sanitise

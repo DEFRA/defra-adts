@@ -71,6 +71,13 @@ test.describe('Page-level accessibility', () => {
     await checkAccessibility(page)
   })
 
+  test('Information message page has no critical or serious axe violations', async ({ page }) => {
+    await page.goto('/information-message')
+    await expect(page.getByRole('heading', { level: 1, name: /information message/ })).toBeVisible()
+
+    await checkAccessibility(page)
+  })
+
   test('Lookup delete confirmation has no critical or serious axe violations', async ({ page }) => {
     await page.goto('/crud/6/delete?code=CATTLE')
     await expect(page.getByRole('heading', { name: 'Delete lookup table item' })).toBeVisible()

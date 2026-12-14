@@ -2,7 +2,7 @@
 
 Server-rendered page. Registered only when admin access is enabled; bypasses the practice-user sign-in in the same way as `/crud`.
 
-## GET /information-messages
+## GET /information-message
 
 Reads the message from the backend and renders the form.
 
@@ -21,11 +21,11 @@ Reads the message from the backend and renders the form.
 5. Radio group, legend "What type of message is this?", inline, name `messageType`, values `Information` and `Error`; none selected when the stored type is not valid
 6. Check box "Display custom message on login page", name `displayOnLoginPage`, value `true`
 7. Green "Save changes" button
-8. "Cancel" link to `/information-messages`
+8. "Cancel" link to `/information-message`
 
 A confirmation banner appears after a successful save: "Information message created", "Information message saved", or "No changes to save".
 
-## POST /information-messages
+## POST /information-message
 
 Form body: `title`, `content`, `messageType`, `displayOnLoginPage` (absent when unticked). The UI forwards the values to `PUT /admin/information-message` ([backend contract](./backend-admin-api.md)).
 

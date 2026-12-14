@@ -16,6 +16,7 @@ import { createPvsIdHandler } from './handlers/pvs-id.js'
 import { registerAuthentication } from './auth.js'
 import registerDraftRoutes from './routes/drafts.js'
 import registerAdminLookupRoutes from './routes/adminLookups.js'
+import registerAdminInformationMessageRoutes from './routes/adminInformationMessage.js'
 import { getAdminAccess } from './adminAccess.js'
 import { getLimsIdForCiId } from './data/ciLimsMapping.js'
 
@@ -329,6 +330,7 @@ const createServer = async ({ docClient } = {}) => {
   registerAnimalDetailsRoute(server, getDynamoClient)
   if (adminAccess.enabled) {
     registerAdminLookupRoutes(server, getDynamoClient)
+    registerAdminInformationMessageRoutes(server, getDynamoClient)
   }
 
   return server

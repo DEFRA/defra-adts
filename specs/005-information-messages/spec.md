@@ -6,13 +6,13 @@
 
 **Status**: Draft
 
-**Input**: User description: "we need a facility to update information messages, these information messages are stored in dynamo. for this spec we are only concerned about the creation and updating of a message. we need a form that has a title box and a content box, both should sanitize the user input. there should also be a way of selecting if this message is an 'Information' message or an 'Error' message. this page will be useable by the super-admin only, please put it on the resource /information-messages". Refinement: the production form screenshot is the reference for the page, and the record to maintain is the one in `local/dynamodb/seed/adts-ref-data-info-messages.json`. The page opens the form directly, the message type is held in the record's `type` field, and a "Display custom message on login page" check box drives the record's `isDisabled` field.
+**Input**: User description: "we need a facility to update information messages, these information messages are stored in dynamo. for this spec we are only concerned about the creation and updating of a message. we need a form that has a title box and a content box, both should sanitize the user input. there should also be a way of selecting if this message is an 'Information' message or an 'Error' message. this page will be useable by the super-admin only, please put it on the resource /information-message". Refinement: the production form screenshot is the reference for the page, and the record to maintain is the one in `local/dynamodb/seed/adts-ref-data-info-messages.json`. The page opens the form directly, the message type is held in the record's `type` field, and a "Display custom message on login page" check box drives the record's `isDisabled` field.
 
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Edit the information message (Priority: P1)
 
-A super-admin opens `/information-messages` and sees the form straight away, matching the production screen:
+A super-admin opens `/information-message` and sees the form straight away, matching the production screen:
 
 - Heading "Edit information message".
 - A "Title" single-line text box, pre-filled with the stored title.
@@ -26,11 +26,11 @@ They change any of the four values and save. The stored message is updated and t
 
 **Why this priority**: This is the whole purpose of the feature: letting a super-admin change the message shown to service users without a code release or direct database access.
 
-**Independent Test**: Open `/information-messages` as a super-admin, change the title, content and type, choose "Save changes", reload, and confirm the new values are shown and stored.
+**Independent Test**: Open `/information-message` as a super-admin, change the title, content and type, choose "Save changes", reload, and confirm the new values are shown and stored.
 
 **Acceptance Scenarios**:
 
-1. **Given** a stored message, **When** the super-admin opens `/information-messages`, **Then** the form is shown with the stored title and content filled in and the stored type selected.
+1. **Given** a stored message, **When** the super-admin opens `/information-message`, **Then** the form is shown with the stored title and content filled in and the stored type selected.
 2. **Given** the form, **When** the super-admin changes the title, content or type and chooses "Save changes", **Then** the stored message is updated and a confirmation is shown.
 3. **Given** the form, **When** the super-admin chooses "Save changes" without changing anything, **Then** the stored message is left as it was and they are told there were no changes to save.
 4. **Given** the form, **When** the super-admin chooses "Cancel", **Then** no changes are stored and they leave the form.
@@ -43,15 +43,15 @@ They change any of the four values and save. The stored message is updated and t
 
 ### User Story 2 - Create the message when none exists (Priority: P1)
 
-When no information message has been stored yet, `/information-messages` shows the same form with the heading "Add information message", empty Title and Content boxes and no type selected. Saving creates the message. From then on the page behaves as in User Story 1.
+When no information message has been stored yet, `/information-message` shows the same form with the heading "Add information message", empty Title and Content boxes and no type selected. Saving creates the message. From then on the page behaves as in User Story 1.
 
 **Why this priority**: The request covers creation as well as updating. In a new or reset environment no message exists, and the super-admin needs to be able to add the first one.
 
-**Independent Test**: Start with no stored message, open `/information-messages`, complete the form and save. Then reload and confirm the page shows "Edit information message" with the saved values.
+**Independent Test**: Start with no stored message, open `/information-message`, complete the form and save. Then reload and confirm the page shows "Edit information message" with the saved values.
 
 **Acceptance Scenarios**:
 
-1. **Given** no stored message, **When** the super-admin opens `/information-messages`, **Then** the form is shown with the heading "Add information message", empty fields, and the "Display custom message on login page" box ticked by default.
+1. **Given** no stored message, **When** the super-admin opens `/information-message`, **Then** the form is shown with the heading "Add information message", empty fields, and the "Display custom message on login page" box ticked by default.
 2. **Given** the empty form, **When** the super-admin enters a title and content, selects "Information" or "Error" and saves, **Then** the message is stored and a confirmation is shown.
 3. **Given** the empty form, **When** the super-admin saves with a missing title, content or type, **Then** the form is redisplayed with an error against each missing field and nothing is stored.
 4. **Given** a message was just created, **When** the super-admin reloads the page, **Then** they see the "Edit information message" form with the saved values, and no second message is created.
@@ -60,7 +60,7 @@ When no information message has been stored yet, `/information-messages` shows t
 
 ### User Story 3 - Restrict the page to super-admins (Priority: P1)
 
-Only an authenticated super-admin can see or use `/information-messages`, including viewing the form and saving. Anyone else is refused and no message content is revealed.
+Only an authenticated super-admin can see or use `/information-message`, including viewing the form and saving. Anyone else is refused and no message content is revealed.
 
 **Why this priority**: The message is shown to service users. Allowing anyone other than a super-admin to change it would let public-facing wording, including error messages, be altered without authority.
 
@@ -68,7 +68,7 @@ Only an authenticated super-admin can see or use `/information-messages`, includ
 
 **Acceptance Scenarios**:
 
-1. **Given** a user who is not signed in, **When** they request `/information-messages` or submit its form, **Then** access is refused and no message content is shown.
+1. **Given** a user who is not signed in, **When** they request `/information-message` or submit its form, **Then** access is refused and no message content is shown.
 2. **Given** a signed-in user who is not a super-admin, **When** they request the page or submit the form, **Then** access is refused and nothing is stored.
 3. **Given** a super-admin, **When** they request the page, **Then** access is granted.
 4. **Given** super-admin sign-in does not exist yet, **When** access is tested, **Then** the testable rule is the shared admin access switch (page unavailable unless the relaxed development mode is on); the per-user super-admin check is applied once sign-in supports it.
@@ -109,7 +109,7 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 
 ### Functional Requirements
 
-- **FR-001**: The system MUST provide a page at `/information-messages` that shows the information message form directly, without an intermediate list.
+- **FR-001**: The system MUST provide a page at `/information-message` that shows the information message form directly, without an intermediate list.
 - **FR-002**: The form MUST match the production screen: heading "Edit information message" (or "Add information message" when none exists), a "Title" text box, a "Content" multi-line text box, the question "What type of message is this?" with side-by-side radio choices "Information" and "Error", a "Display custom message on login page" check box, a green "Save changes" button and a "Cancel" link.
 - **FR-003**: The system MUST maintain the single information message held in the reference data information message record (the record shown in `adts-ref-data-info-messages.json`), pre-filling the form from its stored `title` (Title), `description` (Content) and `type` (message type) values.
 - **FR-004**: The system MUST create the message, with the same fixed identity as the existing record, when none exists, and MUST NOT create a second message once one exists.
@@ -139,7 +139,7 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 
 ### Measurable Outcomes
 
-- **SC-001**: A super-admin can change the title, content or type of the message and save it in under 1 minute from opening `/information-messages`.
+- **SC-001**: A super-admin can change the title, content or type of the message and save it in under 1 minute from opening `/information-message`.
 - **SC-002**: The form matches the production screen in heading, field labels, field order, radio wording and layout, button and link wording, as confirmed by a side-by-side review.
 - **SC-003**: 100% of attempts to view or change the message are refused when the admin access switch is off, and (once super-admin sign-in exists) when the user is anonymous or not a super-admin.
 - **SC-004**: 100% of saved titles and content are free of executable markup when read back, across a test set of common script-injection patterns.
@@ -159,4 +159,4 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 - The check box is the inverse of `isDisabled`: ticking "Display custom message on login page" means the message is not disabled. This is an assumption to confirm.
 - The seed file's `isDisabled` entry uses the DynamoDB binary type marker (`"B": false`), which is not valid for a true/false value; planning must correct the seed to a boolean.
 - Which parts of the service display the message, and how they use its type, is outside this feature.
-- The "Cancel" link reloads `/information-messages`, discarding unsaved changes, because this page is the only one in the feature.
+- The "Cancel" link reloads `/information-message`, discarding unsaved changes, because this page is the only one in the feature.

@@ -157,6 +157,15 @@ describe('unauthenticated access', () => {
     expect(response.statusCode).not.toBe(302)
   })
 
+  test('lets the information message page through without sign-in when admin access is enabled', async () => {
+    setEnv({ ...liveEnv, NODE_ENV: 'test', ADMIN_ACCESS_MODE: 'none', BACKEND_SERVICE_URL: 'http://backend.test' })
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 404 }))
+    server = await createServer()
+
+    expect((await server.inject('/information-message')).statusCode).toBe(200)
+    expect((await server.inject('/')).statusCode).toBe(302)
+  })
+
   test('requires an explicit authentication mode outside tests', async () => {
     setEnv({ ...liveEnv, NODE_ENV: 'development' })
     delete process.env.AUTH_MODE

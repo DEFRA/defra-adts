@@ -31,7 +31,7 @@
 
 ## Notes
 
-- The route `/information-messages` and "existing reference data" come from the request and are user-facing constraints, not implementation choices.
+- The route `/information-message` and "existing reference data" come from the request and are user-facing constraints, not implementation choices.
 - Maximum lengths and plain-text-only sanitising are documented assumptions to confirm in planning.
-- Refined after the production screenshot and seed record were supplied: single form at `/information-messages`, type held in the `type` field.
+- Refined after the production screenshot and seed record were supplied: single form at `/information-message`, type held in the `type` field.
 - Planning must confirm nothing else relies on the legacy `type` value `INFORMATION_MESSAGE`.

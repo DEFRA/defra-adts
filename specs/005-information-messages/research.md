@@ -2,7 +2,7 @@
 
 ## R1. Where the feature lives and how it is gated
 
-- **Decision**: UI route in `adts-ui`, endpoint in `adts-backend`, both registered only when the existing admin access setting is enabled (`ADMIN_ACCESS_MODE=none` and not production). The UI's sign-in bypass (`isAdminPath` in `src/auth.js`) is extended to `/information-messages`.
+- **Decision**: UI route in `adts-ui`, endpoint in `adts-backend`, both registered only when the existing admin access setting is enabled (`ADMIN_ACCESS_MODE=none` and not production). The UI's sign-in bypass (`isAdminPath` in `src/auth.js`) is extended to `/information-message`.
 - **Rationale**: Feature 004 established this switch as the single place where super-admin sign-in will be plugged in later. Reusing it keeps one access decision for all admin pages and satisfies spec FR-015 ("same access rules as the lookup pages").
 - **Alternatives considered**: A separate switch (rejected: two places to change when sign-in arrives); no gating (rejected: unauthenticated public editing).
 
@@ -50,7 +50,7 @@
 
 ## R8. Cancel destination
 
-- **Decision**: "Cancel" is a link to `/information-messages` (GET), which reloads the form from stored values and discards edits.
+- **Decision**: "Cancel" is a link to `/information-message` (GET), which reloads the form from stored values and discards edits.
 - **Rationale**: The form is the only page in this feature; there is no list to return to. Confirmed assumption from the spec.
 
 ## R9. Page features

@@ -6,7 +6,7 @@
 
 ## Summary
 
-Give super-admins a single form at `/information-messages` to create or edit the one information message held in the DynamoDB reference-data table: title, content, type (Information or Error) and a "Display custom message on login page" check box that drives `isDisabled` (inverted). Title and content are sanitised to plain text before storage.
+Give super-admins a single form at `/information-message` to create or edit the one information message held in the DynamoDB reference-data table: title, content, type (Information or Error) and a "Display custom message on login page" check box that drives `isDisabled` (inverted). Title and content are sanitised to plain text before storage.
 
 Approach: no new services or packages. The page is added to the existing `adts-ui` service and the data operations to the existing `adts-backend` service, following the pattern set by feature 004 (lookup administration): the same `ADMIN_ACCESS_MODE` switch gates the UI route and a new backend endpoint, the UI never touches DynamoDB, and the backend validates, sanitises, writes and logs an audit event. The record is addressed by its fixed key (`REF#INFORMATION_MESSAGE` / `ID#1`), so a second message can never be created.
 
@@ -75,9 +75,9 @@ services/adts-backend/tests/                # unit + route tests mirroring the a
 
 services/adts-ui/src/
 ├── app.js                                  # register route inside the existing getAdminAccess().enabled block
-├── auth.js                                 # include /information-messages in isAdminPath
+├── auth.js                                 # include /information-message in isAdminPath
 ├── backend/informationMessage.js           # client for the backend endpoint
-├── routes/informationMessage.js            # GET + POST /information-messages
+├── routes/informationMessage.js            # GET + POST /information-message
 └── views/information-message/index.njk     # the form
 services/adts-ui/tests/                     # route, accessibility tests
 

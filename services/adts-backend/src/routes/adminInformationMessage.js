@@ -40,7 +40,7 @@ const audit = (action, fields, user, timestamp) => {
   console.info(JSON.stringify({ event: 'admin.informationMessage.audit', action, fields, user, timestamp }))
 }
 
-const handleGet = (getDynamoClient) => async (request, h) => {
+const handleGet = (getDynamoClient) => async (_request, h) => {
   try {
     const message = await getMessage(getDynamoClient())
     if (!message) {

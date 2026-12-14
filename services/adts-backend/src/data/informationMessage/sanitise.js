@@ -3,7 +3,7 @@ const LAST_CONTROL = 31
 const DELETE = 127
 
 const isControl = (character) => {
-  const code = character.charCodeAt(0)
+  const code = character.codePointAt(0)
   return code !== NEWLINE && (code <= LAST_CONTROL || code === DELETE)
 }
 
@@ -17,9 +17,11 @@ const stripTags = (value) => {
   for (const character of value) {
     if (character === '<') {
       insideTag = true
-    } else if (character === '>') {
+    }
+    if (character === '>') {
       insideTag = false
-    } else if (!insideTag) {
+    }
+    if (!insideTag && !['<', '>'].includes(character)) {
       output += character
     }
   }

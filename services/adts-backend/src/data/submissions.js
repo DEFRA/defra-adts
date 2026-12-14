@@ -78,7 +78,12 @@ const normaliseItem = (item) => {
 
 const toSearchResult = (item) => ({
   id: item.submissionId,
-  statuses: ['Draft'],
+  statuses: [String(item.status).toLowerCase() === 'cancelled' ? 'Cancelled' : 'Draft'],
+  isDraft: true,
+  ...(Number.isSafeInteger(item.displayReference) &&
+    item.displayReference > 0 && {
+    displayReference: item.displayReference
+  }),
   samplesTo: item.samplesTo || '---',
   client: item.client || '---',
   clientFarm: item.clientFarm || '---',
@@ -92,13 +97,19 @@ const toSearchResult = (item) => ({
 const getSubmissionItems = async (docClient, ownerId, exclusiveStartKey) => {
   const result = await docClient.send(new ScanCommand({
     TableName: submissionsTable(),
-    FilterExpression: '(#status = :draft OR #status = :draftLower) AND (#ownerId = :ownerId OR #userId = :ownerId)',
+    FilterExpression: '(#status = :draft OR #status = :draftLower OR #status = :cancelled OR #status = :cancelledLower) AND (#ownerId = :ownerId OR #userId = :ownerId)',
     ExpressionAttributeNames: {
       '#status': 'status',
       '#ownerId': 'ownerId',
       '#userId': 'userId'
     },
-    ExpressionAttributeValues: { ':draft': 'Draft', ':draftLower': 'draft', ':ownerId': ownerId },
+    ExpressionAttributeValues: {
+      ':draft': 'Draft',
+      ':draftLower': 'draft',
+      ':cancelled': 'Cancelled',
+      ':cancelledLower': 'cancelled',
+      ':ownerId': ownerId
+    },
     ExclusiveStartKey: exclusiveStartKey
   }))
 
@@ -120,8 +131,12 @@ export const getSubmissions = async (docClient, ownerId, filters = {}) => {
 
   const items = (await getSubmissionItems(docClient, ownerId)).map(normaliseItem)
   const cutoff = dateCutoff(filters['submitted-date'])
+  const wantedStatus = filters.status && filters.status !== 'show_all'
+    ? filters.status.toLowerCase()
+    : undefined
   const results = items
     .filter((item) =>
+      (!wantedStatus || String(item.status).toLowerCase() === wantedStatus) &&
       matchesText(item.client, filters.client) &&
       matchesText(item.clinician, filters.clinician) &&
       (!cutoff || new Date(item.submittedAt) >= cutoff)

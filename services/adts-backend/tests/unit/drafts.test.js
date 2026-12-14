@@ -2,6 +2,7 @@ import { describe, expect, jest, test } from '@jest/globals'
 import {
   createDraft,
   createUpdateDraft,
+  deleteDraft,
   DraftConflictError,
   DraftNotFoundError,
   DraftValidationError,
@@ -43,11 +44,12 @@ const input = (overrides = {}) => ({
 
 describe('draft persistence', () => {
   test('creates a backend-identified draft with initial lifecycle metadata', async () => {
-    const docClient = clientReturning({})
+    const docClient = clientReturning({ Attributes: { sequence: 1 } }, {})
 
     const draft = await createDraft(docClient, input())
 
     expect(draft).toMatchObject({
+      displayReference: 1,
       ownerId: 'user-123',
       lastSavedPage: 'clientDetails',
       formData: { clientDetails: { name: 'Acme Farm' } },
@@ -58,10 +60,20 @@ describe('draft persistence', () => {
     })
     expect(draft.draftId).toMatch(/^[\da-f-]{36}$/i)
 
-    const command = docClient.send.mock.calls[0][0].input
+    const sequenceCommand = docClient.send.mock.calls[0][0].input
+    expect(sequenceCommand).toMatchObject({
+      TableName: 'adts-submissions',
+      Key: { PK: 'DRAFT_REFERENCE_SEQUENCE#user-123' },
+      UpdateExpression: 'ADD #sequence :one',
+      ExpressionAttributeValues: { ':one': 1 },
+      ReturnValues: 'UPDATED_NEW'
+    })
+
+    const command = docClient.send.mock.calls[1][0].input
     expect(command.TableName).toBe('adts-submissions')
     expect(command.Item).toMatchObject({
       PK: `DRAFT#${draft.draftId}`,
+      displayReference: 1,
       ...draft
     })
     expect(command.ConditionExpression).toBe('attribute_not_exists(PK)')
@@ -202,7 +214,7 @@ describe('draft persistence', () => {
   })
 
   test('dispatches create and update according to whether the draft has an identifier', async () => {
-    const createClient = clientReturning({})
+    const createClient = clientReturning({ Attributes: { sequence: 1 } }, {})
     const created = await createUpdateDraft(createClient, input())
     expect(created.revision).toBe(1)
 
@@ -217,6 +229,64 @@ describe('draft persistence', () => {
     })
     expect(updated.revision).toBe(2)
   })
+
+  test('cancels only an owned draft and conditions the update on its current status', async () => {
+    const docClient = clientReturning(
+      { Item: existingDraft({ status: 'Draft' }) },
+      {}
+    )
+
+    await deleteDraft(docClient, { draftId: 'draft-123', ownerId: 'user-123' })
+
+    expect(docClient.send.mock.calls[1][0].input).toMatchObject({
+      TableName: 'adts-submissions',
+      Key: { PK: 'DRAFT#draft-123' },
+      UpdateExpression: 'SET #status = :cancelled, #updatedAt = :updatedAt',
+      ConditionExpression: 'ownerId = :ownerId AND #status = :status',
+      ExpressionAttributeValues: {
+        ':ownerId': 'user-123',
+        ':status': 'Draft',
+        ':cancelled': 'cancelled',
+        ':updatedAt': expect.any(String)
+      }
+    })
+  })
+
+  test('does not cancel another user’s draft or a non-draft submission', async () => {
+    await expect(deleteDraft(clientReturning({ Item: existingDraft({ ownerId: 'user-999' }) }), {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBeInstanceOf(DraftNotFoundError)
+
+    const nonDraft = clientReturning({ Item: existingDraft({ status: 'submitted' }) })
+    await expect(deleteDraft(nonDraft, {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBeInstanceOf(DraftConflictError)
+    expect(nonDraft.send).toHaveBeenCalledTimes(1)
+  })
+
+  test('converts a conditional cancellation race into a draft conflict', async () => {
+    const conditionalError = Object.assign(new Error('conditional check failed'), {
+      name: 'ConditionalCheckFailedException'
+    })
+    const docClient = clientReturning({ Item: existingDraft() }, conditionalError)
+
+    await expect(deleteDraft(docClient, {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBeInstanceOf(DraftConflictError)
+  })
+
+  test('propagates unexpected cancellation storage failures', async () => {
+    const storageError = new Error('DynamoDB unavailable')
+    const docClient = clientReturning({ Item: existingDraft() }, storageError)
+
+    await expect(deleteDraft(docClient, {
+      draftId: 'draft-123',
+      ownerId: 'user-123'
+    })).rejects.toBe(storageError)
+  })
 })
 
 describe('getDraft', () => {
@@ -227,12 +297,14 @@ describe('getDraft', () => {
       userId: 'owner-1',
       revision: 3,
       lastSavedPage: 'submission-02-species',
+      displayReference: 9,
       formData: { animalDetails: { species: 'Sheep' } }
     }
     const docClient = { send: jest.fn().mockResolvedValue({ Item: item }) }
 
     await expect(getStoredDraft(docClient, 'draft-001', 'owner-1')).resolves.toEqual({
       draftId: 'draft-001',
+      displayReference: 9,
       status: 'Draft',
       revision: 3,
       lastSavedPage: 'submission-02-species',
@@ -269,12 +341,14 @@ describe('getDraft', () => {
       ownerId: 'owner-1',
       revision: 1,
       lastSavedPage: 'clientDetails',
+      displayReference: 2,
       formData: { clientDetails: { name: 'Acme Farm' } }
     }
     const docClient = { send: jest.fn().mockResolvedValue({ Item: item }) }
 
     await expect(getStoredDraft(docClient, 'draft-001', 'owner-1')).resolves.toEqual({
       draftId: 'draft-001',
+      displayReference: 2,
       status: 'draft',
       revision: 1,
       lastSavedPage: 'clientDetails',

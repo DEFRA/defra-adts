@@ -83,6 +83,7 @@ describe('Backend API contracts', () => {
     expect(response.result.results[0]).toMatchObject({
       id: 'draft-001',
       statuses: ['Draft'],
+      isDraft: true,
       client: 'Acme Farm',
       clinician: 'Dr Alice Morgan'
     })

@@ -25,6 +25,7 @@
       "practiceId": { "S": "practice-123" },
       "userId": { "S": "user-456" },
       "ownerId": { "S": "user-456" },
+      "displayReference": { "N": "3" },
       "status": { "S": "Draft" },
       "revision": { "N": "2" },
       "lastSavedPage": { "S": "submission-02-species" },
@@ -59,6 +60,7 @@
       "practiceId": { "S": "PVS001" },
       "userId": { "S": "b198e14c-19e4-4a94-8953-72b4a1f2c835" },
       "ownerId": { "S": "http://localhost:3400/cdp-defra-id-stub|b198e14c-19e4-4a94-8953-72b4a1f2c835" },
+      "displayReference": { "N": "1" },
       "status": { "S": "Draft" },
       "revision": { "N": "2" },
       "lastSavedPage": { "S": "species" },
@@ -93,6 +95,7 @@
       "practiceId": { "S": "practice-123" },
       "userId": { "S": "user-456" },
       "ownerId": { "S": "user-456" },
+      "displayReference": { "N": "2" },
       "status": { "S": "Draft" },
       "revision": { "N": "1" },
       "lastSavedPage": { "S": "submission-01-client-details" },
@@ -120,6 +123,7 @@
       "practiceId": { "S": "practice-123" },
       "userId": { "S": "user-456" },
       "ownerId": { "S": "user-456" },
+      "displayReference": { "N": "1" },
       "status": { "S": "Draft" },
       "revision": { "N": "1" },
       "lastSavedPage": { "S": "submission-03-clinical-history" },
@@ -148,6 +152,14 @@
       "GSI1SK": { "S": "UPDATED#2025-02-01T10:00:00Z#draft-003" },
       "GSI2PK": { "S": "PRACTICE#practice-123" },
       "GSI2SK": { "S": "UPDATED#2025-02-01T10:00:00Z#draft-003" }
+    } } },
+    { "PutRequest": { "Item": {
+      "PK": { "S": "DRAFT_REFERENCE_SEQUENCE#user-456" },
+      "sequence": { "N": "3" }
+    } } },
+    { "PutRequest": { "Item": {
+      "PK": { "S": "DRAFT_REFERENCE_SEQUENCE#http://localhost:3400/cdp-defra-id-stub|b198e14c-19e4-4a94-8953-72b4a1f2c835" },
+      "sequence": { "N": "1" }
     } } }
   ]
 }

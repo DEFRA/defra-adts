@@ -5,7 +5,6 @@ const statusLabels = {
   submitted: 'Submitted',
   in_progress: 'In progress',
   cancelled: 'Cancelled',
-  samples_overdue: 'Samples overdue',
   tests_complete: 'All tests complete'
 }
 
@@ -20,18 +19,16 @@ const statusKey = (item) => {
   }
 
   const status = String(item.status ?? '').trim()
-  const directStatus = { '': 'draft', Draft: 'draft', Cancelled: 'cancelled' }[status]
-  if (directStatus) {
-    return directStatus
+  if (status) {
+    const normalized = status.toLowerCase().replaceAll(/[\s-]+/g, '_')
+    const aliases = { all_tests_complete: 'tests_complete' }
+    return aliases[normalized] ?? normalized
+  }
+  if (item.draftSubmissionId) {
+    return 'draft'
   }
 
-  const conditionalStatus = [
-    [item.samplesOverdue === true, 'samples_overdue'],
-    [item.resultsAvailable === true, 'tests_complete'],
-    [item.isDigital === false, 'in_progress']
-  ].find(([condition]) => condition)
-
-  return conditionalStatus?.[1] ?? 'submitted'
+  return 'submitted'
 }
 
 const toResult = (item) => {
@@ -50,6 +47,9 @@ const toResult = (item) => {
     result: {
       id,
       statuses: [nullishFallback(statusLabels[key], nullishFallback(item.status, '---'))],
+      limsResultsAvailable: item.resultsAvailable === true,
+      samplesOverdue: item.samplesOverdue === true,
+      samplesMissing: item.samplesMissing === true,
       samplesTo: orFallback(item.samplesTo, '---'),
       client: orFallback(item.clientName, '---'),
       clientFarm: orFallback(item.clientFarm, '---'),
@@ -82,7 +82,8 @@ const filterSubmissions = (records, filters) => {
   return records
     .map(toResult)
     .filter(({ key, result }) =>
-      (!wantedStatus || key === wantedStatus) &&
+      (!wantedStatus ||
+        (wantedStatus === 'samples_overdue' ? result.samplesOverdue : key === wantedStatus)) &&
       matchesText(result.client, filters.client) &&
       matchesText(result.clinician, filters.clinician)
     )

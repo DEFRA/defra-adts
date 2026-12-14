@@ -307,7 +307,7 @@ const readJson = async (request) => {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-// The backend derives the displayed status from status, samplesOverdue, resultsAvailable and isDigital.
+// The LIMS status is displayed independently from results availability and sample alerts.
 const sampleRecord = (overrides) => ({
   draftSubmissionId: '',
   submissionId: '',
@@ -363,11 +363,12 @@ const variedSubmissions = () => {
 
 const seedSubmissions = () => {
   const seeded = [
-    sampleRecord({ submissionId: 'VI-26-900001', isDigital: false }), // In progress
+    sampleRecord({ submissionId: 'VI-26-900001', status: 'In Progress', isDigital: false }), // In progress, results unavailable
     sampleRecord({ submissionId: 'VI-26-900002' }), // Submitted
     sampleRecord({ submissionId: 'VI-26-900003', status: 'Cancelled' }),
     sampleRecord({ submissionId: 'VI-26-900004', samplesOverdue: true }),
     sampleRecord({ submissionId: 'VI-26-900005', resultsAvailable: true }), // All tests complete
+    sampleRecord({ submissionId: 'VI-26-900023', status: 'In Progress', isDigital: false, resultsAvailable: true }),
     ...variedSubmissions()
   ]
   for (const record of seeded) {

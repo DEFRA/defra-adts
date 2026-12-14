@@ -1,5 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals'
 import createServer from '../../src/app.js'
+import {
+  DraftConflictError,
+  DraftNotFoundError,
+  DraftValidationError
+} from '../../src/client/drafts.js'
 
 const existingDraft = {
   PK: 'DRAFT#123e4567-e89b-12d3-a456-426614174000',
@@ -75,8 +80,11 @@ describe('Draft save route', () => {
   const post = (payload, headers = {}) =>
     server.inject({ method: 'POST', url: '/drafts', payload, headers })
 
+  const remove = (draftId, headers = {}) =>
+    server.inject({ method: 'DELETE', url: `/drafts/${draftId}`, headers })
+
   test('creates a DynamoDB draft using the local development owner', async () => {
-    mockMappingThen({})
+    mockMappingThen({ Attributes: { sequence: 1 } }, {})
 
     const response = await post({
       lastSavedPage: 'clientDetails',
@@ -85,11 +93,13 @@ describe('Draft save route', () => {
 
     expect(response.statusCode).toBe(201)
     expect(response.result).toMatchObject({
+      displayReference: 1,
       revision: 1,
       lastSavedPage: 'clientDetails'
     })
     expect(response.result.draftId).toMatch(/^[\da-f-]{36}$/i)
-    expect(docClient.send.mock.calls[1][0].input.Item).toMatchObject({
+    expect(docClient.send.mock.calls[2][0].input.Item).toMatchObject({
+      displayReference: 1,
       ownerId: 'local-test-owner',
       lastSavedPage: 'clientDetails',
       formData: { clientDetails: { name: 'Acme Farm' } }
@@ -103,7 +113,7 @@ describe('Draft save route', () => {
     server.app.authMode = 'live'
     process.env.NODE_ENV = 'production'
     delete process.env.LOCAL_DRAFT_OWNER_ID
-    mockMappingThen({})
+    mockMappingThen({ Attributes: { sequence: 1 } }, {})
 
     try {
       const response = await post({
@@ -112,7 +122,7 @@ describe('Draft save route', () => {
       }, { 'x-local-draft-owner-id': 'issuer|subject-123' })
 
       expect(response.statusCode).toBe(201)
-      expect(docClient.send.mock.calls[1][0].input.Item.ownerId).toBe('issuer|subject-123')
+      expect(docClient.send.mock.calls[2][0].input.Item.ownerId).toBe('issuer|subject-123')
     } finally {
       server.app.authMode = originalAuthMode
       process.env.NODE_ENV = originalNodeEnv
@@ -204,6 +214,7 @@ describe('Draft save route', () => {
 
   test('does not use the local owner fallback in production', async () => {
     process.env.NODE_ENV = 'production'
+    delete process.env.LOCAL_DRAFT_OWNER_ID
 
     const response = await post({
       lastSavedPage: 'clientDetails',
@@ -212,6 +223,7 @@ describe('Draft save route', () => {
 
     expect(response.statusCode).toBe(401)
     expect(docClient.send).not.toHaveBeenCalled()
+    process.env.LOCAL_DRAFT_OWNER_ID = 'local-test-owner'
   })
 
   test('returns a gateway error when DynamoDB cannot save the draft', async () => {
@@ -226,6 +238,85 @@ describe('Draft save route', () => {
     expect(response.statusCode).toBe(502)
     expect(response.result).toEqual({ error: 'Unable to save draft' })
     expect(console.error).toHaveBeenCalledWith('Error saving draft:', 'DynamoDB unavailable')
+  })
+
+  test.each([
+    [new DraftValidationError('Invalid draft'), 400],
+    [new DraftNotFoundError(), 404],
+    [new DraftConflictError(), 409]
+  ])('maps draft save errors to HTTP status %s', async (error, expectedStatus) => {
+    mockMappingThen(error)
+
+    const response = await post({
+      lastSavedPage: 'clientDetails',
+      formData: {}
+    })
+
+    expect(response.statusCode).toBe(expectedStatus)
+    expect(response.result.error).toBe(error.message)
+  })
+
+  test('cancels an owned draft after confirmation', async () => {
+    mockMappingThen({ Item: existingDraft }, {})
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(204)
+    expect(docClient.send).toHaveBeenCalledTimes(2)
+    expect(docClient.send.mock.calls[1][0].input).toMatchObject({
+      Key: { PK: `DRAFT#${existingDraft.draftId}` },
+      UpdateExpression: 'SET #status = :cancelled, #updatedAt = :updatedAt',
+      ExpressionAttributeValues: {
+        ':ownerId': 'local-test-owner',
+        ':status': 'draft',
+        ':cancelled': 'cancelled'
+      }
+    })
+  })
+
+  test('returns not found when the draft does not exist', async () => {
+    mockMappingThen({})
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(404)
+    expect(response.result).toEqual({ error: 'Draft not found' })
+  })
+
+  test('returns conflict when the record is no longer a draft', async () => {
+    mockMappingThen({ Item: { ...existingDraft, status: 'submitted' } })
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(409)
+    expect(response.result).toEqual({
+      error: 'Draft has changed or can no longer be updated'
+    })
+  })
+
+  test('reports an unexpected storage error when cancelling a draft', async () => {
+    mockMappingThen({ Item: existingDraft }, new Error('DynamoDB unavailable'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await remove(existingDraft.draftId)
+
+    expect(response.statusCode).toBe(502)
+    expect(response.result).toEqual({ error: 'Unable to cancel draft' })
+    expect(console.error).toHaveBeenCalledWith('Error cancelling draft:', 'DynamoDB unavailable')
+  })
+
+  test('requires an authenticated owner and reports failures when cancelling drafts', async () => {
+    process.env.NODE_ENV = 'production'
+    delete process.env.LOCAL_DRAFT_OWNER_ID
+    const unauthenticated = await remove(existingDraft.draftId)
+    expect(unauthenticated.statusCode).toBe(401)
+    expect(docClient.send).not.toHaveBeenCalled()
+
+    process.env.NODE_ENV = 'development'
+    process.env.LOCAL_DRAFT_OWNER_ID = 'local-test-owner'
+    mockMappingThen({})
+    const missing = await remove(existingDraft.draftId)
+    expect(missing.statusCode).toBe(404)
   })
 
   test('denies draft creation when the CI user has no LIMS mapping', async () => {

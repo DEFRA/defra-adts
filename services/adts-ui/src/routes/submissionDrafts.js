@@ -24,6 +24,9 @@ export const persistSubmissionDraft = async (
     request.yar.set(submissionFormStateKey, {
       ...submissionFormState,
       draftId: draft.draftId,
+      ...(draft.displayReference !== undefined && {
+        displayReference: draft.displayReference
+      }),
       draftRevision: draft.revision,
       formData
     })

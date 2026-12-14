@@ -75,6 +75,9 @@ const timestamp = (date) => {
 
 const toDraft = (item) => ({
   draftId: item.draftId ?? item.submissionId,
+  ...(item.displayReference !== undefined && {
+    displayReference: item.displayReference
+  }),
   ownerId: item.ownerId,
   lastSavedPage: item.lastSavedPage,
   formData: item.formData,
@@ -95,9 +98,23 @@ export const createDraft = async (docClient, {
 
   const draftId = randomUUID()
   const createdAt = timestamp(now)
+  const sequence = await docClient.send(new UpdateCommand({
+    TableName: submissionsTable(),
+    Key: { PK: `DRAFT_REFERENCE_SEQUENCE#${ownerId}` },
+    UpdateExpression: 'ADD #sequence :one',
+    ExpressionAttributeNames: { '#sequence': 'sequence' },
+    ExpressionAttributeValues: { ':one': 1 },
+    ReturnValues: 'UPDATED_NEW'
+  }))
+  const displayReference = sequence.Attributes?.sequence
+  if (!Number.isSafeInteger(displayReference) || displayReference < 1) {
+    throw new Error('DynamoDB did not return a valid draft display reference')
+  }
+
   const item = {
     PK: `DRAFT#${draftId}`,
     draftId,
+    displayReference,
     ownerId,
     lastSavedPage,
     formData,
@@ -190,6 +207,40 @@ export const updateDraft = async (docClient, {
   }
 
   return toDraft(result.Attributes)
+}
+
+export const deleteDraft = async (docClient, { draftId, ownerId, now = new Date() }) => {
+  validateDraftId(draftId)
+  validateOwnerId(ownerId)
+
+  const existing = await getDraft(docClient, { draftId, ownerId })
+  if (typeof existing.status !== 'string' || existing.status.toLowerCase() !== 'draft') {
+    throw new DraftConflictError()
+  }
+
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: submissionsTable(),
+      Key: { PK: `DRAFT#${draftId}` },
+      UpdateExpression: 'SET #status = :cancelled, #updatedAt = :updatedAt',
+      ConditionExpression: 'ownerId = :ownerId AND #status = :status',
+      ExpressionAttributeNames: {
+        '#status': 'status',
+        '#updatedAt': 'updatedAt'
+      },
+      ExpressionAttributeValues: {
+        ':ownerId': ownerId,
+        ':status': existing.status,
+        ':cancelled': 'cancelled',
+        ':updatedAt': timestamp(now)
+      }
+    }))
+  } catch (error) {
+    if (error.name === 'ConditionalCheckFailedException') {
+      throw new DraftConflictError()
+    }
+    throw error
+  }
 }
 
 export const createUpdateDraft = async (docClient, values) => {

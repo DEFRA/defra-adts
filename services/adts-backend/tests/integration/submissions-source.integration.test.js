@@ -88,4 +88,41 @@ describe('Submissions route source integration', () => {
       client: 'Acme Farm'
     })
   })
+
+  test('includes cancelled drafts in the cancelled submissions search', async () => {
+    docClient.send.mockImplementation(({ input }) => {
+      if (input.TableName === 'adts-ci-lims-mapping') {
+        return Promise.resolve({ Item: { PK: 'user-456', limsId: 'PVS001' } })
+      }
+      return Promise.resolve({
+        Items: [{
+          PK: 'DRAFT#cancelled-draft',
+          draftId: 'cancelled-draft',
+          displayReference: 7,
+          ownerId: 'user-456',
+          status: 'cancelled',
+          updatedAt: '2026-11-20T09:00:00.000Z',
+          formData: { clientDetails: { name: 'Acme Farm' } }
+        }]
+      })
+    })
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('[]', {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' }
+    }))
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/submissions?status=cancelled',
+      headers: { 'x-local-draft-owner-id': 'user-456' }
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.result.results).toEqual([expect.objectContaining({
+      id: 'cancelled-draft',
+      displayReference: 7,
+      statuses: ['Cancelled'],
+      isDraft: true
+    })])
+  })
 })

@@ -36,11 +36,28 @@ test.describe('DASH-12 — Dashboard submission management', () => {
   })
 
   test('AC4: submission count is displayed above the list after search', async ({ page }) => {
-    // The count appears on the /results page after submitting a search.
-    // Empty-state behaviour is covered here; populated behaviour (singular/plural,
-    // actual numbers) will be added once LIMS mock data is available.
     await dashboard.fillClientFilter('OLD MCDONALD')
     await dashboard.submitSearch()
     await expect(page.locator('text=/\\d+ submissions? matching criteria/i')).toBeVisible()
+  })
+
+  test('in-progress submissions show result links only when LIMS results are available', async ({ page }) => {
+    await dashboard.statusFilter.selectOption('in_progress')
+    await dashboard.submitSearch()
+    await expect(page).toHaveURL(/status=in_progress/)
+
+    const resultsAvailableCard = page.locator('.app-result-card')
+      .filter({ hasText: 'VI-26-900023' })
+    await expect(resultsAvailableCard.getByText('In progress', { exact: true })).toBeVisible()
+    await expect(resultsAvailableCard.getByRole('link', { name: 'View results' }))
+      .toHaveAttribute('href', '/reports/report?submissionId=VI-26-900023')
+    await expect(resultsAvailableCard.getByRole('link', { name: 'View PDF' }))
+      .toHaveAttribute('href', '/reports/pdf?draftSubmissionId=VI-26-900023')
+
+    const noResultsCard = page.locator('.app-result-card')
+      .filter({ hasText: 'VI-26-900001' })
+    await expect(noResultsCard.getByText('In progress', { exact: true })).toBeVisible()
+    await expect(noResultsCard.getByRole('link', { name: 'View results' })).toHaveCount(0)
+    await expect(noResultsCard.getByRole('link', { name: 'View PDF' })).toHaveCount(0)
   })
 })

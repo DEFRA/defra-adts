@@ -27,6 +27,7 @@ describe('Submission species page', () => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
           draftId: '123e4567-e89b-12d3-a456-426614174000',
+          displayReference: 1,
           revision: 1
         }), { status: 201 })
       }
@@ -259,6 +260,7 @@ describe('Submission species page', () => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
           draftId: '123e4567-e89b-12d3-a456-426614174000',
+          displayReference: 1,
           revision: 1
         }), { status: 201 })
       }

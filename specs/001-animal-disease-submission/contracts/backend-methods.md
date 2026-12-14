@@ -7,12 +7,12 @@ The UI calls methods provided by `adts-backend`. These names identify the curren
 Creates a draft on the first saved progression, or updates an existing draft on subsequent progressions.
 
 - **Input**: Current complete form snapshot, stable page key being saved, and draft ID/revision when updating an existing draft.
-- **Wire contract**: `POST /drafts` with `{ "lastSavedPage": "...", "formData": { ... } }` to create, or with `draftId` and `revision` added to update. The backend returns the draft ID, new revision, saved page, and update timestamp. Owner identity is never accepted in the request body.
+- **Wire contract**: `POST /drafts` with `{ "lastSavedPage": "...", "formData": { ... } }` to create, or with `draftId` and `revision` added to update. The backend returns the internal draft ID, user-facing display reference, new revision, saved page, and update timestamp. Owner identity is never accepted in the request body.
 - **Allowed page keys**: `clientDetails`, `animalDetails`, `clinicalHistory`, `chooseTests`, `basket`, `deliveryAddress`, `reviewSubmit`, and `printDocuments`. These are stable identifiers, not display labels.
 - **Behavior**: Persist the full snapshot and current page; report a conflict rather than silently overwrite a newer revision.
 - **Continue behavior**: Each successful Continue on an implemented submission page saves its complete updated snapshot before redirecting. The UI updates its Yar state only after the backend confirms the write; on failure it stays on the page and displays an error.
 - **Local development**: The backend may use `LOCAL_DRAFT_OWNER_ID` when no authenticated principal is present and `NODE_ENV=development`. Other environments must derive the owner from the authenticated principal.
-- **Output**: Draft ID, updated revision, and saved page/state needed by the UI session.
+- **Output**: Internal draft ID, display reference, updated revision, and saved page/state needed by the UI session.
 - **Errors**: Validation, revision conflict, unavailable backend/storage dependency, or oversized/unsupported draft.
 
 ## `getDraft`
@@ -21,7 +21,7 @@ Loads one draft when a user resumes it, including from a new UI session.
 
 - **Input**: Draft ID.
 - **Behavior**: Return only a draft the authenticated user is authorized to access.
-- **Output**: Complete saved form data, current revision, lifecycle status, and last saved page key.
+- **Output**: Complete saved form data, display reference when present, current revision, lifecycle status, and last saved page key.
 - **Errors**: Not found or not authorized, or unavailable backend/storage dependency.
 
 For the current UI routes, `lastSavedPage` uses one of these stable keys: `submission-01-client-details`, `submission-02-species`, `submission-02-animal-details`, or `submission-03-clinical-history`. The UI must reject an unknown key rather than restarting the journey.

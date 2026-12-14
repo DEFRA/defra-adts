@@ -7,6 +7,7 @@
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
 {% from "macros/serviceHeader.njk" import appServiceHeader %}
+{% from "macros/draftReference.njk" import draftReference %}
 
 {% block pageTitle %}{% if clientSummaryError or basketError or errors.length or saveError %}Error: {% endif %}Your basket – ADTS{% endblock %}
 
@@ -28,6 +29,7 @@
 
   {{ govukBackLink({ text: "Back", href: addMoreTestsUrl }) }}
   {{ submissionProgress(5) }}
+  {{ draftReference(submissionFormState.displayReference) }}
   {{ clientSummaryBar(clientSummary) }}
 
   {% if saveError %}

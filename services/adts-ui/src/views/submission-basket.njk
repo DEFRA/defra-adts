@@ -4,6 +4,7 @@
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
 {% from "macros/serviceHeader.njk" import appServiceHeader %}
@@ -69,6 +70,27 @@
 
   <form method="post" action="/submission-05-basket">
   {% if basket.items and basket.items.length %}
+    {% for item in basket.items %}
+      {% if item.supportsPairedSerology %}
+        <h2 class="govuk-heading-m">Paired Serology</h2>
+        {% if item.isPackage %}
+          <p class="govuk-body">The package you have chosen must be used for paired serology testing.</p>
+        {% else %}
+          <p class="govuk-body">The sample type you have chosen can be used for paired serology testing.</p>
+        {% endif %}
+        {{ govukRadios({
+          idPrefix: "isSOP-" + item.index,
+          name: "isSOP" + item.index,
+          classes: "govuk-radios--small govuk-radios--inline",
+          fieldset: { legend: { text: "Will the second sample also be sent with this submission?", classes: "govuk-fieldset__legend--s" } },
+          items: [
+            { value: "true", text: "Yes", checked: item.isSOP },
+            { value: "false", text: "No", checked: not item.isSOP }
+          ]
+        }) }}
+      {% endif %}
+    {% endfor %}
+
     <table class="govuk-table">
       <caption class="govuk-visually-hidden">Tests selected and sample details</caption>
       <thead class="govuk-table__head">

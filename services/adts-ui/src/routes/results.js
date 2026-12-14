@@ -15,10 +15,7 @@ const results = (server) => {
       }
     },
     handler: async (request, h) => {
-      const dashboardFilters = request.query.status === 'cancelled'
-        ? { ...request.query, status: 'show_all' }
-        : request.query
-      request.yar.set(HOME_FILTER_STATE_KEY, dashboardFilters)
+      request.yar.set(HOME_FILTER_STATE_KEY, request.query)
       request.yar.touch()
 
       const searchFilters = { ...request.query }

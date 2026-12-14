@@ -112,29 +112,4 @@ describe('Dashboard Filter State Persistence', () => {
     expect(html).toContain('<option value="draft" selected>Draft</option>')
     expect(html).toContain('<option value="6_months" selected>In the last 6 months</option>')
   })
-
-  test('returns to the dashboard with Show all after viewing cancelled submissions', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
-      results: [],
-      totalCount: 0
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-
-    const resultsResponse = await server.inject({
-      method: 'GET',
-      url: '/results?status=cancelled'
-    })
-
-    expect(resultsResponse.statusCode).toBe(200)
-    expect(resultsResponse.payload).toContain('<option value="cancelled" selected>Cancelled</option>')
-
-    const dashboardResponse = await server.inject({
-      method: 'GET',
-      url: '/',
-      headers: { cookie: getCookieHeader(resultsResponse) }
-    })
-
-    expect(dashboardResponse.statusCode).toBe(200)
-    expect(dashboardResponse.request.response.source.context.filteredValues.status).toBe('show_all')
-    expect(dashboardResponse.payload).toContain('<option value="show_all" selected>Show all</option>')
-  })
 })

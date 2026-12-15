@@ -55,7 +55,7 @@ jobs:
           missing=0
           for browser in chromium firefox webkit; do
             for viewport in desktop mobile; do
-              if [[ ! -f "${dashboard_snapshot_dir}/dashboard-visual-${browser}-${viewport}-linux.png" ||
+              if [[ ! -f "${dashboard_snapshot_dir}/dashboard-layout-visual-${browser}-${viewport}-linux.png" ||
                     ! -f "${results_snapshot_dir}/dashboard-search-results-showAll-18months-visual-${browser}-${viewport}-linux.png" ||
                     ! -f "${workflows_snapshot_dir}/dashboard-draft-cancel-confirmation-visual-${browser}-${viewport}-linux.png" ]]; then
                 missing=1

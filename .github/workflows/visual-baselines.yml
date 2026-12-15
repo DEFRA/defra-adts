@@ -43,6 +43,7 @@ jobs:
         with:
           name: visual-baselines-${{ github.run_id }}
           path: |
-            tests/e2e/visual/dashboard.spec.js-snapshots/*-linux.png
-            tests/e2e/visual/results.spec.js-snapshots/*-linux.png
+            tests/e2e/visual/dashboard-layout.spec.js-snapshots/*-linux.png
+            tests/e2e/visual/dashboard-results.spec.js-snapshots/*-linux.png
+            tests/e2e/visual/dashboard-workflows.spec.js-snapshots/*-linux.png
           retention-days: 7

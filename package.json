@@ -29,6 +29,7 @@
     "test:e2e:chromium": "playwright test --project=chromium",
     "test:e2e:debug": "playwright test --debug",
     "test:e2e:report": "playwright show-report",
+    "test:performance": "bash tests/performance/jmeter/run.sh",
     "test": "npm run test:services && npm run test:e2e"
   },
   "devDependencies": {

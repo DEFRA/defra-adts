@@ -105,6 +105,12 @@ Non-functional testing sits outside the functional pyramid but is mandatory befo
 | WAF rule testing | Release pipeline | OWASP Top 10 probes blocked |
 | Container scan | Build stage | 0 critical CVEs |
 
+### Performance load implementation
+
+JMeter test plans live under `tests/performance/jmeter/` and run in a version-pinned Docker image, keeping JMeter and Java out of the application dependencies. Run the initial configurable health-endpoint check with `JMETER_TARGET_URL` and `npm run test:performance`; see the folder README for setup and options. Generated JTL and HTML reports are written under the git-ignored `test-results/jmeter/` directory.
+
+The starter health check validates the runner and report flow only; it is not a representative performance baseline or a release gate. Agree on a representative workload, target environment, and thresholds before using JMeter for performance sign-off. JMeter is not a browser-rendering tool; browser journeys remain covered by Playwright. CI automation is deferred until the target environment is agreed.
+
 ## 4. Accessibility testing
 
 ADTS must meet WCAG 2.2 AA. Accessibility is treated as a first-class non-functional concern.
@@ -196,7 +202,7 @@ Metrics should be reported automatically through the CI/CD pipeline and reviewed
 |---|---|---|
 | Sprint 0 to 1 | Foundations | DoR/DoD agreed, CI skeleton, unit and journey runners configured, SAST and IaC scan on PR |
 | Sprint 2 to 3 | API and contract | API test scaffolding, consumer contracts, service mocking, accessibility checks in CI |
-| Sprint 4 | E2E journeys | Journey tests, performance baselines, k6 or equivalent load profiles |
+| Sprint 4 | E2E journeys | Journey tests, performance baselines, JMeter load profiles |
 | Sprint 5 to 6 | NFT and security | DAST, WAF tests, resource limits, synthetic monitors |
 | Sprint 7 | AI capabilities | PR risk scoring, risk-based test selection, flaky-test triage |
 | Sprint 8 | Release readiness | Release evidence pack automation, feature flag coverage, pre-prod smoke suite |

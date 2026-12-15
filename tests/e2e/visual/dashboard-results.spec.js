@@ -15,5 +15,10 @@ test('dashboard search results match their visual baseline', async ({ page }) =>
   await expect(page.locator('#submission-results-container')
     .getByText('All tests complete', { exact: true })).toBeVisible()
 
+  const hasHorizontalOverflow = await page.evaluate(() =>
+    document.documentElement.scrollWidth > document.documentElement.clientWidth
+  )
+  expect(hasHorizontalOverflow).toBe(false)
+
   await expect(page).toHaveScreenshot('dashboard-search-results-showAll-18months.png', { fullPage: true })
 })

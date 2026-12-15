@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { test as submissionTest } from './fixtures/submission-flow.js'
 import { checkAccessibility } from './utils/axe.js'
 
 test.describe('Page-level accessibility', () => {
@@ -190,4 +191,12 @@ test.describe('Interactive accessibility states', () => {
 
     await checkAccessibility(page)
   })
+})
+
+submissionTest('Clinical history revealed same-case fields have no critical or serious axe violations', async ({ clinicalHistoryPage }) => {
+  const page = clinicalHistoryPage
+  await page.getByRole('radio', { name: 'Yes', exact: true }).check()
+  await expect(page.locator('#previous-submission-reference')).toBeVisible()
+
+  await checkAccessibility(page)
 })

@@ -219,18 +219,20 @@ describe('Submission basket page', () => {
     expect(response.payload).not.toContain('id="poolGroup-0-0"')
   })
 
-  test('shows paired-serology questions before the test list for pairable items', async () => {
+  test('shows each paired-serology question alongside its pairable item', async () => {
     const cookie = await seed('type=paired')
     const response = await server.inject({ method: 'GET', url, headers: { cookie } })
 
     expect(response.statusCode).toBe(200)
     expect(response.payload.match(/Will the second sample also be sent with this submission\?/g))
       .toHaveLength(2)
-    expect(response.payload).toContain('name="isSOP0"')
-    expect(response.payload).toContain('name="isSOP1"')
+    expect(response.payload.indexOf('Bov.Resp.Dis. Serol. Package B'))
+      .toBeLessThan(response.payload.indexOf('name="isSOP0"'))
+    expect(response.payload.indexOf('name="isSOP0"'))
+      .toBeLessThan(response.payload.indexOf('Histophilus somni CFT'))
+    expect(response.payload.indexOf('Histophilus somni CFT'))
+      .toBeLessThan(response.payload.indexOf('name="isSOP1"'))
     expect(response.payload).toMatch(/name="isSOP0"[^>]*value="false"[^>]*checked/)
-    expect(response.payload.indexOf('Paired Serology'))
-      .toBeLessThan(response.payload.indexOf('<table class="govuk-table">'))
     expect(response.payload).toContain('Salmonella test')
   })
 

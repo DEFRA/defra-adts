@@ -70,27 +70,6 @@
 
   <form method="post" action="/submission-05-basket">
   {% if basket.items and basket.items.length %}
-    {% for item in basket.items %}
-      {% if item.supportsPairedSerology %}
-        <h2 class="govuk-heading-m">Paired Serology</h2>
-        {% if item.isPackage %}
-          <p class="govuk-body">The package you have chosen must be used for paired serology testing.</p>
-        {% else %}
-          <p class="govuk-body">The sample type you have chosen can be used for paired serology testing.</p>
-        {% endif %}
-        {{ govukRadios({
-          idPrefix: "isSOP-" + item.index,
-          name: "isSOP" + item.index,
-          classes: "govuk-radios--small govuk-radios--inline",
-          fieldset: { legend: { text: "Will the second sample also be sent with this submission?", classes: "govuk-fieldset__legend--s" } },
-          items: [
-            { value: "true", text: "Yes", checked: item.isSOP },
-            { value: "false", text: "No", checked: not item.isSOP }
-          ]
-        }) }}
-      {% endif %}
-    {% endfor %}
-
     <table class="govuk-table">
       <caption class="govuk-visually-hidden">Tests selected and sample details</caption>
       <thead class="govuk-table__head">
@@ -170,6 +149,28 @@
               <td class="govuk-table__cell govuk-!-font-size-16">{{ item.price }}</td>
             </tr>
           {% endfor %}
+          {% if item.supportsPairedSerology %}
+            <tr class="govuk-table__row">
+              <td class="govuk-table__cell" colspan="5">
+                <h2 class="govuk-heading-m">Paired Serology</h2>
+                {% if item.isPackage %}
+                  <p class="govuk-body">The package you have chosen must be used for paired serology testing.</p>
+                {% else %}
+                  <p class="govuk-body">The sample type you have chosen can be used for paired serology testing.</p>
+                {% endif %}
+                {{ govukRadios({
+                  idPrefix: "isSOP-" + item.index,
+                  name: "isSOP" + item.index,
+                  classes: "govuk-radios--small govuk-radios--inline",
+                  fieldset: { legend: { text: "Will the second sample also be sent with this submission?", classes: "govuk-fieldset__legend--s" } },
+                  items: [
+                    { value: "true", text: "Yes", checked: item.isSOP },
+                    { value: "false", text: "No", checked: not item.isSOP }
+                  ]
+                }) }}
+              </td>
+            </tr>
+          {% endif %}
         </tbody>
       {% endfor %}
     </table>

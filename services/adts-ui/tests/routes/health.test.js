@@ -92,19 +92,19 @@ describe('Healthcheck endpoint', () => {
     const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
 
     expect(fetch).toHaveBeenCalledWith('http://localhost:3200/backend/connection_health/lims')
-    expect(response.statusCode).toBe(200)
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_OK)
     expect(response.result).toEqual({ service: 'submissions-service', status: 'UP' })
   })
 
   test.each([
-    ['a failure status', () => Response.json({ status: 'DOWN' }, { status: 503 })],
-    ['a non-JSON body', () => new Response('bad', { status: 502 })]
+    ['a failure status', () => Response.json({ status: 'DOWN' }, { status: constants.HTTP_STATUS_SERVICE_UNAVAILABLE })],
+    ['a non-JSON body', () => new Response('bad', { status: constants.HTTP_STATUS_BAD_GATEWAY })]
   ])('returns 503 for %s from the backend', async (_name, makeResponse) => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(makeResponse())
 
     const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
 
-    expect(response.statusCode).toBe(503)
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
     expect(response.result.status).toBe('DOWN')
   })
 
@@ -114,7 +114,7 @@ describe('Healthcheck endpoint', () => {
 
     const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
 
-    expect(response.statusCode).toBe(503)
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
     expect(response.result).toEqual({ service: 'backend', status: 'DOWN' })
   })
 })

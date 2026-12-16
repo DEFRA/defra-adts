@@ -5,6 +5,7 @@
  *
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test, jest } from '@jest/globals'
+import { constants } from 'node:http2'
 import createServer from '../../src/app.js'
 
 describe('Healthcheck endpoint', () => {
@@ -102,19 +103,19 @@ describe('Healthcheck endpoint', () => {
     const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
 
     expect(fetch).toHaveBeenCalledWith('http://localhost:3100/health/lims')
-    expect(response.statusCode).toBe(200)
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_OK)
     expect(response.result).toEqual({ service: 'submissions-service', status: 'UP' })
   })
 
   test.each([
-    ['LIMS is down', () => Response.json({ status: 'DOWN', dependency: 'lims' }, { status: 503 })],
-    ['the response is not JSON', () => new Response('bad', { status: 503 })]
+    ['LIMS is down', () => Response.json({ status: 'DOWN', dependency: 'lims' }, { status: constants.HTTP_STATUS_SERVICE_UNAVAILABLE })],
+    ['the response is not JSON', () => new Response('bad', { status: constants.HTTP_STATUS_SERVICE_UNAVAILABLE })]
   ])('returns 503 when %s', async (_name, makeResponse) => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(makeResponse())
 
     const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
 
-    expect(response.statusCode).toBe(503)
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
     expect(response.result.status).toBe('DOWN')
   })
 
@@ -124,7 +125,7 @@ describe('Healthcheck endpoint', () => {
 
     const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
 
-    expect(response.statusCode).toBe(503)
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
     expect(response.result).toEqual({ service: 'submissions-service', status: 'DOWN' })
   })
 })

@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@jest/globals'
 import { loadConfig } from '../../src/config.js'
+import { testCertificatePem } from '../test-utils/certificate.js'
 
 const validEnvironment = {
   LIMS_BASE_URL: 'https://lims.example.test',
@@ -62,22 +63,7 @@ describe('service configuration', () => {
   })
 
   describe('LIMS_CA_CERT', () => {
-    const pem = `-----BEGIN CERTIFICATE-----
-MIICmjCCAYICCQCJPcL8wBf69zANBgkqhkiG9w0BAQsFADAPMQ0wCwYDVQQDDAR0
-ZXN0MB4XDTI2MTIxNjA5NDczOVoXDTM2MTIxMzA5NDczOVowDzENMAsGA1UEAwwE
-dGVzdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBANcktU8BO41bEyOq
-C9ywCqnT4L7nCmqqYqC4gZWvJoNYMpndwsXLeH+uEsNxEltc1ralNbjr3w/qpR6T
-R9bbP7pGTcicfsZcegTEfZ1640Wg8EGPQ6GbDD8TjjAf6XE17SASDrAMfDrbAT5v
-k0Es9OoIYl9ciPrq4CSirfyajdarv+vQyDa5FgxIVVkaZJm1xDK0QwTPRIAB5IUF
-I2OZpH9CfuaRYlLUg/kfbaIZUUhI1ZOG4H5JjA4ycwoQs+G8DWIuRKk/wfUnx4Hw
-BZVfgzA0LOVoerHQ2KMK+TU8ozp+dGaYTqbjSzgc21vvyu94ldhUSz1Fg5DseFyn
-naPrb6UCAwEAATANBgkqhkiG9w0BAQsFAAOCAQEAi3+BXrIue/kFc8LqFLbUJ7rv
-8vRC2o1qT+hgQ7nm8i4P5K0ZE/jpNlo5aSOwlBAmrC9wu7xSlOnnHhkjvEYHC1sP
-38JnjRIJ0J2cAArkn2jmEjOp32sFyYHqX7iU44zn0gqfYqR699A0o/BcDG5fwsL9
-hFB0X0I0lyY13lnybJaH9+/JZmEfDsysWvAP2dHXeAFtP1sf+BRJlwyJ6lsSaAB5
-WK2d0tKy1r4B9M178PbV0Ss28mjD/jEwaEXr/XhtxAC15nCJoSTBrYQ7IsP3918P
-w2YNQECArYsPx2aNyfPKqdPpSuhWJSutIfYWluluU2u1aTcdAlRHbrEyDIxd2Q==
------END CERTIFICATE-----`
+    const pem = testCertificatePem
     const body = pem.split('\n').slice(1, -1).join('')
 
     test('is undefined when not set', () => {

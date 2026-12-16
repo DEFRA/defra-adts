@@ -44,6 +44,12 @@ test.describe('Page-level accessibility', () => {
     await checkAccessibility(page)
   })
 
+  submissionTest('Choose tests page default state has no critical or serious axe violations', async ({ testsPage }) => {
+    await expect(testsPage.getByRole('heading', { name: '4. Choose tests' })).toBeVisible()
+
+    await checkAccessibility(testsPage)
+  })
+
   test('Results page has no critical or serious axe violations', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Search' }).click()
@@ -244,6 +250,49 @@ test.describe('Interactive accessibility states', () => {
   test('Clinical history validation errors have no critical or serious axe violations', async ({ page }) => {
     await page.goto('/submission-03-clinical-history')
     await page.locator('#sampleTakenDate-day').fill('31')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
+    await expect(page.locator('.govuk-error-summary')).toBeFocused()
+
+    await checkAccessibility(page)
+  })
+
+  submissionTest('Choose tests manual results and basket state have no critical or serious axe violations', async ({ testsPage }) => {
+    const page = testsPage
+    const search = page.getByRole('searchbox', {
+      name: /Enter any terms related to the tests you need/
+    })
+    await search.fill('PC0384')
+    const results = page.locator('#test-results')
+    await expect(results.getByRole('heading', { name: 'Bov.Resp.Dis. Serol. Package A' }))
+      .toBeVisible()
+    await checkAccessibility(page)
+
+    await results.getByRole('button', { name: 'Add PC0384 to basket' }).click()
+    await expect(page.locator('.app-basket-summary__list dd').nth(1)).toHaveText('£35.00')
+    await checkAccessibility(page)
+  })
+
+  submissionTest('Choose tests advisor results have no critical or serious axe violations', async ({ testsPage }) => {
+    const page = testsPage
+    await page.getByRole('radio', { name: 'Yes', exact: true }).check()
+    await page.getByLabel('Clinical sign or disease category').selectOption({ label: 'Respiratory' })
+    const sampleType = page.getByLabel('Filter by sample type')
+    await expect(sampleType.locator('option', { name: 'Serum', exact: true })).toHaveCount(1)
+    await sampleType.selectOption({ label: 'Serum' })
+
+    const results = page.locator('#test-results')
+    await expect(results.getByRole('heading', { name: 'Bov.Resp.Dis. Serol. Package B' }))
+      .toBeVisible()
+    await checkAccessibility(page)
+
+    await results.getByRole('button', { name: 'Add PC0385 to basket' }).click()
+    await expect(page.locator('.app-basket-summary__list dd').nth(1)).toHaveText('£76.20')
+    await checkAccessibility(page)
+  })
+
+  submissionTest('Choose tests empty-basket validation state has no critical or serious axe violations', async ({ testsPage }) => {
+    const page = testsPage
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
     await expect(page.locator('.govuk-error-summary')).toBeFocused()

@@ -10,12 +10,11 @@ import { getCounties } from './data/counties.js'
 import { getSpecies } from './data/species.js'
 import { getLimsSubmissionReferences, getLimsSubmissions } from './data/limsSubmissions.js'
 import { createClientsHandler } from './handlers/clients.js'
-import { createPvsIdHandler } from './handlers/pvs-id.js'
+import { createPvsIdHandler, resolvePvsId } from './handlers/pvs-id.js'
 import { registerAuthentication } from './auth.js'
 import registerDraftRoutes from './routes/drafts.js'
 import registerAdminLookupRoutes from './routes/adminLookups.js'
 import { getAdminAccess } from './adminAccess.js'
-import { getLimsIdForCiId } from './data/ciLimsMapping.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -41,29 +40,6 @@ const createProxyGet = (routePath) => async (request, h) => {
     console.error('Error contacting submissions service:', error.message)
     return h.response({ error: 'Unable to reach submissions service' })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const resolvePvsId = async (request, h, getDynamoClient) => {
-  try {
-    const pvsId = await getLimsIdForCiId(
-      getDynamoClient(),
-      request.auth.credentials.subject
-    )
-    if (pvsId) {
-      return { pvsId }
-    }
-
-    return {
-      response: h.response({ error: 'No LIMS practice is associated with this account' })
-        .code(constants.HTTP_STATUS_FORBIDDEN)
-    }
-  } catch (error) {
-    console.error('Error retrieving CI-to-LIMS mapping:', error.message)
-    return {
-      response: h.response({ error: 'Unable to retrieve LIMS ID mapping' })
-        .code(constants.HTTP_STATUS_BAD_GATEWAY)
-    }
   }
 }
 

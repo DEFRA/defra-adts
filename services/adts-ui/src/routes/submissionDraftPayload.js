@@ -1,6 +1,9 @@
+const ADDRESS_LINE_LIMIT = 3
+const ANIMAL_NAME_WIDTH = 3
+
 const text = (value) => typeof value === 'string' ? value.trim() : ''
 
-const addressParts = (address) => text(address).split(', ').slice(0, 3)
+const addressParts = (address) => text(address).split(', ').slice(0, ADDRESS_LINE_LIMIT)
 
 const joinAddress = (details = {}) => [
   details.addressLine1,
@@ -26,22 +29,24 @@ const toPoolGroup = (value) => {
   return Number.isSafeInteger(number) && number >= 0 ? number : null
 }
 
-const toAnimalSamples = (product, animalDetails) => {
-  const samples = Array.isArray(product.samples)
-    ? product.samples
-    : Array.isArray(product.animals)
-      ? product.animals
-      : []
+const getProductSamples = (product) => {
+  if (Array.isArray(product.samples)) return product.samples
+  if (Array.isArray(product.animals)) return product.animals
+  return []
+}
 
-  return samples.map((sample, index) => ({
+const fallbackAnimalName = (index) =>
+  String(index + 1).padStart(ANIMAL_NAME_WIDTH, '0')
+
+const toAnimalSamples = (product, animalDetails) =>
+  getProductSamples(product).map((sample, index) => ({
     animalId: index,
     animalName: text(animalDetails.animalIds?.[index]) ||
       text(sample.animalId) ||
-      String(index + 1).padStart(3, '0'),
+      fallbackAnimalName(index),
     sampleId: text(sample.sampleId),
     poolGroup: toPoolGroup(sample.poolGroupId)
   }))
-}
 
 const sampleTypesWithSelectedTypeFirst = (product) => {
   const sampleTypes = Array.isArray(product.sampleTypes) ? product.sampleTypes : []
@@ -81,7 +86,9 @@ const toProduct = (product, animalDetails) => ({
 
 const toDateSamplesTaken = (value) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(value))
-  return match ? `${match[3]}/${match[2]}/${match[1]}` : null
+  if (!match) return null
+  const [, year, month, day] = match
+  return `${day}/${month}/${year}`
 }
 
 const toContactFlag = (clinicalHistory, method) => {
@@ -91,27 +98,18 @@ const toContactFlag = (clinicalHistory, method) => {
   return clinicalHistory.contactedAboutSameCase === 'no' ? false : null
 }
 
-export const serializeSubmissionDraft = (formData = {}, draftId) => {
-  const clientDetails = formData.clientDetails || {}
-  const animalDetails = formData.animalDetails || {}
-  const clinicalHistory = formData.clinicalHistory || {}
+const productsFromFormData = (formData) => {
+  if (Array.isArray(formData.basket?.items)) return formData.basket.items
+  if (Array.isArray(formData.chooseTests?.tests)) return formData.chooseTests.tests
+  return []
+}
+
+const serializeClientDetails = (formData, clientDetails) => {
   const animalAddress = clientDetails.animalsAtClientAddress === 'no'
     ? clientDetails.animalAddressDetails || {}
     : clientDetails
-  const clinicalSigns = Array.isArray(clinicalHistory.clinicalSigns)
-    ? clinicalHistory.clinicalSigns
-    : []
-  const products = Array.isArray(formData.basket?.items)
-    ? formData.basket.items
-    : Array.isArray(formData.chooseTests?.tests)
-      ? formData.chooseTests.tests
-      : []
-  const ageDetail = animalDetails.ageDetail
-  const ageIndicator = text(ageDetail?.unit).toUpperCase()
 
   return {
-    draftSubmissionId: draftId || null,
-    submissionType: formData.submissionType === 'healthy' ? 'MONI' : 'DIAG',
     pvsId: '',
     clientName: text(clientDetails.name),
     clientFarm: text(clientDetails.farmName) || text(clientDetails.addressLine1),
@@ -129,16 +127,25 @@ export const serializeSubmissionDraft = (formData = {}, draftId) => {
     animalAddress: joinAddress(animalAddress),
     animalPostcode: text(animalAddress.postcode) || null,
     animalCounty: text(animalAddress.county) || null,
-    animalSubCounty: null,
+    animalSubCounty: null
+  }
+}
+
+const serializeAnimalDetails = (animalDetails) => {
+  const animalCount = Number.isSafeInteger(animalDetails.numberOfAnimals) &&
+    animalDetails.numberOfAnimals > 0
+    ? animalDetails.numberOfAnimals
+    : 0
+  const ageDetail = animalDetails.ageDetail
+  const ageIndicator = text(ageDetail?.unit).toUpperCase()
+
+  return {
     animalSpeciesId: text(animalDetails.speciesId),
     animalBreedId: text(animalDetails.breed),
-    animals: Number.isSafeInteger(animalDetails.numberOfAnimals) &&
-      animalDetails.numberOfAnimals > 0
-      ? Array.from({ length: animalDetails.numberOfAnimals }, (_, id) => ({
-        id,
-        name: text(animalDetails.animalIds?.[id]) || String(id + 1).padStart(3, '0')
-      }))
-      : [],
+    animals: Array.from({ length: animalCount }, (_, id) => ({
+      id,
+      name: text(animalDetails.animalIds?.[id]) || fallbackAnimalName(id)
+    })),
     animalSexId: text(animalDetails.sex),
     animalAgeId: text(animalDetails.ageCategory),
     ageDetail: ageDetail?.value === undefined ? null : String(ageDetail.value),
@@ -148,7 +155,15 @@ export const serializeSubmissionDraft = (formData = {}, draftId) => {
     ageIsEstimate: typeof ageDetail?.isEstimate === 'boolean' ? ageDetail.isEstimate : null,
     animalOrganicId: text(animalDetails.organicAccreditation),
     animalPurposeId: text(animalDetails.purpose),
-    animalHousingId: text(animalDetails.keepingType),
+    animalHousingId: text(animalDetails.keepingType)
+  }
+}
+
+const serializeClinicalHistory = (clinicalHistory) => {
+  const [firstClinicalSign, secondClinicalSign, thirdClinicalSign] =
+    Array.isArray(clinicalHistory.clinicalSigns) ? clinicalHistory.clinicalSigns : []
+
+  return {
     dateSamplesTaken: toDateSamplesTaken(clinicalHistory.sampleTakenDate),
     previousSubmissionId: text(clinicalHistory.previousSubmissionReference),
     previousSubmissionContactByPhone: toContactFlag(clinicalHistory, 'phone'),
@@ -158,27 +173,48 @@ export const serializeSubmissionDraft = (formData = {}, draftId) => {
     herdAffectedTotal: text(clinicalHistory.herdAffectedTotal),
     herdAffectedIncDead: text(clinicalHistory.herdAffectedIncDead),
     herdDeadTotal: text(clinicalHistory.herdDeadTotal),
-    clinicalSign1Id: text(clinicalSigns[0]),
-    clinicalSign2Id: text(clinicalSigns[1]),
-    clinicalSign3Id: text(clinicalSigns[2]),
+    clinicalSign1Id: text(firstClinicalSign),
+    clinicalSign2Id: text(secondClinicalSign),
+    clinicalSign3Id: text(thirdClinicalSign),
     clinicalSignDurationId: text(clinicalHistory.clinicalSignDurationId),
-    clinicalHistory: text(clinicalHistory.writtenHistory),
-    products: products.map((product) => toProduct(product, animalDetails)),
-    samplesWillSendToSeparateAddresses:
-      typeof formData.samplesWillSendToSeparateAddresses === 'boolean'
-        ? formData.samplesWillSendToSeparateAddresses
-        : null,
-    canUseSurveillance: formData.canUseSurveillance === true,
-    cancelSubmission: null,
-    masterSubmissionId: null,
-    linkedFirstOfPairSubmissionId: null,
-    sendersReference: text(formData.sendersReference) || null
+    clinicalHistory: text(clinicalHistory.writtenHistory)
+  }
+}
+
+const serializeSubmissionOptions = (formData) => ({
+  samplesWillSendToSeparateAddresses:
+    typeof formData.samplesWillSendToSeparateAddresses === 'boolean'
+      ? formData.samplesWillSendToSeparateAddresses
+      : null,
+  canUseSurveillance: formData.canUseSurveillance === true,
+  cancelSubmission: null,
+  masterSubmissionId: null,
+  linkedFirstOfPairSubmissionId: null,
+  sendersReference: text(formData.sendersReference) || null
+})
+
+export const serializeSubmissionDraft = (formData, draftId) => {
+  const data = formData === undefined ? {} : formData
+  const clientDetails = data.clientDetails || {}
+  const animalDetails = data.animalDetails || {}
+  const clinicalHistory = data.clinicalHistory || {}
+
+  return {
+    draftSubmissionId: draftId || null,
+    submissionType: data.submissionType === 'healthy' ? 'MONI' : 'DIAG',
+    ...serializeClientDetails(data, clientDetails),
+    ...serializeAnimalDetails(animalDetails),
+    ...serializeClinicalHistory(clinicalHistory),
+    products: productsFromFormData(data).map((product) => toProduct(product, animalDetails)),
+    ...serializeSubmissionOptions(data)
   }
 }
 
 const dateFromLims = (value) => {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text(value))
-  return match ? `${match[3]}-${match[2]}-${match[1]}` : ''
+  if (!match) return ''
+  const [, day, month, year] = match
+  return `${year}-${month}-${day}`
 }
 
 const toAddressDetails = (address, postcode, county, cph, farmName) => {
@@ -210,7 +246,7 @@ const inferLastSavedPage = (draft) => {
   return draft.animalSpeciesId ? 'species' : 'clientDetails'
 }
 
-export const deserializeSubmissionDraft = (draft) => {
+const clientDetailsFromDraft = (draft) => {
   const clientDetails = toAddressDetails(
     draft.clientAddress,
     draft.clientPostcode,
@@ -231,93 +267,131 @@ export const deserializeSubmissionDraft = (draft) => {
     )
   }
 
-  const animals = Array.isArray(draft.animals) ? draft.animals : []
-  const products = Array.isArray(draft.products) ? draft.products : []
-  const contactedAboutSameCase =
+  return clientDetails
+}
+
+const contactedAboutSameCaseFromDraft = (draft) => {
+  if (
     draft.previousSubmissionContactByPhone === null ||
     draft.previousSubmissionContactByAphaFarmVisit === null
-      ? ''
-      : draft.previousSubmissionContactByPhone ||
-        draft.previousSubmissionContactByAphaFarmVisit
-        ? 'yes'
-        : 'no'
+  ) {
+    return ''
+  }
+  if (
+    draft.previousSubmissionContactByPhone ||
+    draft.previousSubmissionContactByAphaFarmVisit
+  ) {
+    return 'yes'
+  }
+  return 'no'
+}
+
+const animalDetailsFromDraft = (draft, animals) => {
+  if (!draft.animalSpeciesId) return null
+
+  const animalDetails = {
+    speciesId: text(draft.animalSpeciesId),
+    species: text(draft.animalSpeciesId),
+    numberOfAnimals: animals.length || 1
+  }
+
+  if (draft.animalBreedId) animalDetails.breed = text(draft.animalBreedId)
+  if (draft.animalSexId) animalDetails.sex = text(draft.animalSexId)
+  if (draft.animalAgeId) animalDetails.ageCategory = text(draft.animalAgeId)
+  if (draft.animalPurposeId) animalDetails.purpose = text(draft.animalPurposeId)
+  if (draft.animalHousingId) animalDetails.keepingType = text(draft.animalHousingId)
+  if (draft.animalOrganicId) {
+    animalDetails.organicAccreditation = text(draft.animalOrganicId)
+  }
+  if (animals.length) animalDetails.animalIds = animals.map(({ name }) => text(name))
+  if (draft.ageDetail) {
+    animalDetails.ageDetail = {
+      value: Number(draft.ageDetail),
+      unit: text(draft.ageIndicator),
+      isEstimate: draft.ageIsEstimate === true
+    }
+  }
+
+  return animalDetails
+}
+
+const clinicalHistoryFromDraft = (draft) => {
+  if (!draft.dateSamplesTaken && !draft.clinicalSign1Id && !draft.clinicalHistory) {
+    return null
+  }
+
+  return {
+    sampleTakenDate: dateFromLims(draft.dateSamplesTaken),
+    contactedAboutSameCase: contactedAboutSameCaseFromDraft(draft),
+    previousSubmissionReference: text(draft.previousSubmissionId),
+    contactMethods: [
+      ...(draft.previousSubmissionContactByPhone === true ? ['phone'] : []),
+      ...(draft.previousSubmissionContactByAphaFarmVisit === true ? ['farmVisit'] : [])
+    ],
+    clinicalSigns: [
+      draft.clinicalSign1Id,
+      draft.clinicalSign2Id,
+      draft.clinicalSign3Id
+    ].map(text).filter(Boolean),
+    writtenHistory: text(draft.clinicalHistory),
+    clinicalSignDurationId: text(draft.clinicalSignDurationId),
+    herdTotal: text(draft.herdTotal),
+    herdBreedingTotal: text(draft.herdBreedingTotal),
+    herdAffectedTotal: text(draft.herdAffectedTotal),
+    herdAffectedIncDead: text(draft.herdAffectedIncDead),
+    herdDeadTotal: text(draft.herdDeadTotal)
+  }
+}
+
+const productFromDraft = (product) => {
+  const animalSamples = product.animalSamples || []
+  const restoredProduct = {
+    productId: String(product.productId ?? ''),
+    name: String(product.productId ?? ''),
+    productType: text(product.productType) || 'TEST',
+    sampleTypes: (product.sampleTypes || []).map(({ sampleType }) => ({
+      sampleId: text(sampleType),
+      sampleName: text(sampleType),
+      isPooled: false
+    })),
+    samples: animalSamples.map(({ sampleId, poolGroup }) => ({
+      sampleId: text(sampleId),
+      poolGroupId: poolGroup === null || poolGroup === undefined
+        ? ''
+        : String(poolGroup)
+    }))
+  }
+
+  if (animalSamples.length && product.sampleTypes?.[0]?.sampleType) {
+    restoredProduct.sampleType = text(product.sampleTypes[0].sampleType)
+  }
+
+  return restoredProduct
+}
+
+const testsFromDraft = (products) => {
+  if (!products.length) return {}
+  return {
+    chooseTests: {
+      tests: products.map(productFromDraft)
+    }
+  }
+}
+
+export const deserializeSubmissionDraft = (draft) => {
+  const animals = Array.isArray(draft.animals) ? draft.animals : []
+  const products = Array.isArray(draft.products) ? draft.products : []
+  const animalDetails = animalDetailsFromDraft(draft, animals)
+  const clinicalHistory = clinicalHistoryFromDraft(draft)
 
   return {
     lastSavedPage: inferLastSavedPage(draft),
     formData: {
       submissionType: draft.submissionType === 'MONI' ? 'healthy' : 'sick',
-      clientDetails,
-      ...(draft.animalSpeciesId && {
-        animalDetails: {
-          speciesId: text(draft.animalSpeciesId),
-          species: text(draft.animalSpeciesId),
-          ...(draft.animalBreedId && { breed: text(draft.animalBreedId) }),
-          ...(draft.animalSexId && { sex: text(draft.animalSexId) }),
-          ...(draft.animalAgeId && { ageCategory: text(draft.animalAgeId) }),
-          ...(draft.animalPurposeId && { purpose: text(draft.animalPurposeId) }),
-          ...(draft.animalHousingId && { keepingType: text(draft.animalHousingId) }),
-          ...(draft.animalOrganicId && {
-            organicAccreditation: text(draft.animalOrganicId)
-          }),
-          numberOfAnimals: animals.length || 1,
-          ...(animals.length && { animalIds: animals.map(({ name }) => text(name)) }),
-          ...(draft.ageDetail && {
-            ageDetail: {
-              value: Number(draft.ageDetail),
-              unit: text(draft.ageIndicator),
-              isEstimate: draft.ageIsEstimate === true
-            }
-          })
-        }
-      }),
-      ...(draft.dateSamplesTaken || draft.clinicalSign1Id || draft.clinicalHistory
-        ? {
-            clinicalHistory: {
-              sampleTakenDate: dateFromLims(draft.dateSamplesTaken),
-              contactedAboutSameCase,
-              previousSubmissionReference: text(draft.previousSubmissionId),
-              contactMethods: [
-                ...(draft.previousSubmissionContactByPhone === true ? ['phone'] : []),
-                ...(draft.previousSubmissionContactByAphaFarmVisit === true ? ['farmVisit'] : [])
-              ],
-              clinicalSigns: [
-                draft.clinicalSign1Id,
-                draft.clinicalSign2Id,
-                draft.clinicalSign3Id
-              ].map(text).filter(Boolean),
-              writtenHistory: text(draft.clinicalHistory),
-              clinicalSignDurationId: text(draft.clinicalSignDurationId),
-              herdTotal: text(draft.herdTotal),
-              herdBreedingTotal: text(draft.herdBreedingTotal),
-              herdAffectedTotal: text(draft.herdAffectedTotal),
-              herdAffectedIncDead: text(draft.herdAffectedIncDead),
-              herdDeadTotal: text(draft.herdDeadTotal)
-            }
-          }
-        : {}),
-      ...(products.length && {
-        chooseTests: {
-          tests: products.map((product) => ({
-            productId: String(product.productId ?? ''),
-            name: String(product.productId ?? ''),
-            productType: text(product.productType) || 'TEST',
-            sampleTypes: (product.sampleTypes || []).map(({ sampleType }) => ({
-              sampleId: text(sampleType),
-              sampleName: text(sampleType),
-              isPooled: false
-            })),
-            ...(product.animalSamples?.length && product.sampleTypes?.[0]?.sampleType && {
-              sampleType: text(product.sampleTypes[0].sampleType)
-            }),
-            samples: (product.animalSamples || []).map(({ sampleId, poolGroup }) => ({
-              sampleId: text(sampleId),
-              poolGroupId: poolGroup === null || poolGroup === undefined
-                ? ''
-                : String(poolGroup)
-            }))
-          }))
-        }
-      })
+      clientDetails: clientDetailsFromDraft(draft),
+      ...(animalDetails && { animalDetails }),
+      ...(clinicalHistory && { clinicalHistory }),
+      ...testsFromDraft(products)
     }
   }
 }

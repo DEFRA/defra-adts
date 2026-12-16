@@ -1,35 +1,12 @@
 import Joi from 'joi'
 import { constants } from 'node:http2'
-import { getLimsIdForCiId } from '../data/ciLimsMapping.js'
+import { resolvePvsId } from '../handlers/pvs-id.js'
 
 const draftIdSchema = Joi.object({
   draftId: Joi.string().trim().min(1).required()
 })
 
 const saveDraftSchema = Joi.object().unknown(true)
-
-const resolvePvsId = async (request, h, getDynamoClient) => {
-  try {
-    const pvsId = await getLimsIdForCiId(
-      getDynamoClient(),
-      request.auth.credentials.subject
-    )
-    if (pvsId) {
-      return { pvsId }
-    }
-
-    return {
-      response: h.response({ error: 'No LIMS practice is associated with this account' })
-        .code(constants.HTTP_STATUS_FORBIDDEN)
-    }
-  } catch (error) {
-    console.error('Error retrieving CI-to-LIMS mapping:', error.message)
-    return {
-      response: h.response({ error: 'Unable to retrieve LIMS ID mapping' })
-        .code(constants.HTTP_STATUS_BAD_GATEWAY)
-    }
-  }
-}
 
 const forwardDraftRequest = async (h, path, options = {}) => {
   let response

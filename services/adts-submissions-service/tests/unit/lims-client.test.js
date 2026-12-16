@@ -85,6 +85,17 @@ describe('LIMS client', () => {
     expect(() => createClient(null)).toThrow(/fetch implementation is required/i)
   })
 
+  test.each([
+    ['negative maximum retries', { maxRetries: -1 }],
+    ['fractional maximum retries', { maxRetries: 1.5 }],
+    ['negative retry base delay', { retryBaseDelayMs: -1 }],
+    ['fractional retry base delay', { retryBaseDelayMs: 1.5 }],
+    ['negative retry maximum delay', { retryMaxDelayMs: -1 }],
+    ['fractional retry maximum delay', { retryMaxDelayMs: 1.5 }]
+  ])('rejects %s', (_description, overrides) => {
+    expect(() => createClient(jest.fn(), overrides)).toThrow(/non-negative integer/i)
+  })
+
   test('sends a JSON body and preserves explicitly supplied headers', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(new Response('{"draftId":"DRAFT-1"}', { status: 201 }))
     const client = createClient(fetchImpl, { prefix: '' })

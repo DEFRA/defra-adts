@@ -137,6 +137,21 @@ describe('LIMS draft proxy routes', () => {
     })
   })
 
+  test('preserves no-content responses from the submissions service', async () => {
+    mockMapping()
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 204 })
+    )
+
+    const response = await server.inject({ method: 'GET', url: '/drafts/101' })
+
+    expect(response.statusCode).toBe(204)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/drafts/101?pvsId=PVS001',
+      {}
+    )
+  })
+
   test('denies draft access when the authenticated CI user has no LIMS mapping', async () => {
     mockMapping({})
     fetchSpy = jest.spyOn(globalThis, 'fetch')
@@ -146,6 +161,19 @@ describe('LIMS draft proxy routes', () => {
       url: '/drafts',
       payload: { draftSubmissionId: null }
     })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.result).toEqual({
+      error: 'No LIMS practice is associated with this account'
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('denies draft cancellation when the authenticated CI user has no LIMS mapping', async () => {
+    mockMapping({})
+    fetchSpy = jest.spyOn(globalThis, 'fetch')
+
+    const response = await server.inject({ method: 'DELETE', url: '/drafts/101' })
 
     expect(response.statusCode).toBe(403)
     expect(response.result).toEqual({
@@ -167,6 +195,19 @@ describe('LIMS draft proxy routes', () => {
     expect(response.statusCode).toBe(502)
     expect(response.result).toEqual({ error: 'Unable to retrieve LIMS ID mapping' })
     expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('returns an explicit error when the submissions service responds with invalid JSON', async () => {
+    mockMapping()
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('not json', { status: 200 })
+    )
+
+    const response = await server.inject({ method: 'GET', url: '/drafts/101' })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.result).toEqual({ error: 'Invalid response from submissions service' })
   })
 
   test('forwards service errors and reports transport failures explicitly', async () => {

@@ -193,4 +193,46 @@ describe('LIMS submission draft payload conversion', () => {
       .toEqual(['CAECAL', 'FAECES'])
     expect(restoredTest).not.toHaveProperty('sampleType')
   })
+
+  test('serializes without form data using empty draft defaults', () => {
+    const payload = serializeSubmissionDraft()
+
+    expect(payload).toMatchObject({
+      draftSubmissionId: null,
+      submissionType: 'DIAG',
+      animals: [],
+      products: []
+    })
+  })
+
+  test('uses the legacy animals field when product samples are not provided', () => {
+    const payload = serializeSubmissionDraft({
+      basket: {
+        items: [{
+          productId: 'TC0101',
+          animals: [{ animalId: 'EWE-1', sampleId: 'SWAB' }]
+        }]
+      }
+    })
+
+    expect(payload.products[0].animalSamples).toEqual([{
+      animalId: 0,
+      animalName: 'EWE-1',
+      sampleId: 'SWAB',
+      poolGroup: null
+    }])
+  })
+
+  test.each([
+    ['clinicalHistory', { animalSpeciesId: 'SHEEP', dateSamplesTaken: '13/02/2025' }],
+    ['animalDetails', { animalSpeciesId: 'SHEEP', animalAgeId: 'ADULT' }]
+  ])('infers the %s resume page from LIMS fields', (lastSavedPage, draft) => {
+    expect(deserializeSubmissionDraft(draft).lastSavedPage).toBe(lastSavedPage)
+  })
+
+  test('restores an invalid LIMS sample date as an empty form value', () => {
+    const restored = deserializeSubmissionDraft({ dateSamplesTaken: 'not-a-date' })
+
+    expect(restored.formData.clinicalHistory.sampleTakenDate).toBe('')
+  })
 })

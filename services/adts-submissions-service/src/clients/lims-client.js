@@ -1,5 +1,9 @@
 import { trimSlashes } from '../path-utils.js'
 
+const REQUEST_TIMEOUT_STATUS = 408
+const TOO_MANY_REQUESTS_STATUS = 429
+const SERVER_ERROR_STATUS = 500
+
 const normalizePath = trimSlashes
 
 const validateRelativePath = (path) => {
@@ -58,7 +62,9 @@ const validateRetryOptions = ({ maxRetries, retryBaseDelayMs, retryMaxDelayMs })
 }
 
 const isRetryableStatus = (status) =>
-  status === 408 || status === 429 || status >= 500
+  status === REQUEST_TIMEOUT_STATUS ||
+  status === TOO_MANY_REQUESTS_STATUS ||
+  status >= SERVER_ERROR_STATUS
 
 const retryDelay = (retry, retryBaseDelayMs, retryMaxDelayMs) =>
   Math.min(retryBaseDelayMs * (2 ** retry), retryMaxDelayMs)

@@ -795,6 +795,28 @@ describe('Submission client details page', () => {
     })
   })
 
+  test.each([
+    ['client address', '/submission-01-client-address/start', 'newClientAddress'],
+    ['animal address', '/submission-01-animal-address/start', 'newAnimalAddress']
+  ])('returns to client details when the %s lookup fails', async (_description, route, intent) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    globalThis.fetch.mockRejectedValue(new Error('Client lookup unavailable'))
+
+    const response = await server.inject({
+      method: 'POST',
+      url: route,
+      payload: {
+        intent,
+        clientId: '101',
+        animalAddressClientId: '102',
+        animalsAtClientAddress: 'no'
+      }
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(`${url}?clientLookupError=true`)
+  })
+
   test('shows a GOV.UK error when a manually entered animal address CPH has the wrong format', async () => {
     const response = await server.inject({
       method: 'POST',

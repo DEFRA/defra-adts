@@ -136,11 +136,11 @@ describe('Submission client details page', () => {
   })
 
   test.each([
-    ['/start', 'sick'],
-    ['/start?type=sick', 'sick'],
-    ['/start?type=healthy', 'healthy'],
-    ['/start?type=other', 'sick']
-  ])('starting via %s saves the draft with submission type %s', async (path, expectedType) => {
+    ['/start', 'DIAG'],
+    ['/start?type=sick', 'DIAG'],
+    ['/start?type=healthy', 'MONI'],
+    ['/start?type=other', 'DIAG']
+  ])('starting via %s saves the LIMS draft with submission type %s', async (path, expectedType) => {
     const started = await server.inject({ method: 'GET', url: `${url}${path}` })
     expect(started.statusCode).toBe(302)
     expect(globalThis.fetch).not.toHaveBeenCalledWith('http://localhost:3200/drafts', expect.anything())
@@ -155,7 +155,9 @@ describe('Submission client details page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.submissionType).toBe(expectedType)
+    const savedDraft = JSON.parse(saveRequest[1].body)
+    expect(savedDraft.draftSubmissionId).toBeNull()
+    expect(savedDraft.submissionType).toBe(expectedType)
   })
 
   test('does not advance when the backend returns an invalid draft response', async () => {
@@ -1139,9 +1141,9 @@ describe('Submission client details page', () => {
       payload: { clientId: 'unknown-client' }
     })
 
-    expect(response.statusCode).toBe(502)
+    expect(response.statusCode).toBe(400)
     expect(response.payload).toContain(
-      'Client details could not be loaded. Please try again later or contact ADTS.'
+      'Select a client from the list, or enter client details manually.'
     )
 
     const revisitResponse = await server.inject({
@@ -1185,8 +1187,10 @@ describe('Submission client details page', () => {
       payload: { clientId: '101', animalsAtClientAddress: 'yes' }
     })
 
-    expect(response.statusCode).toBe(400)
-    expect(response.payload).toContain('Select a client from the list')
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain(
+      'Client details could not be loaded. Please try again later or contact ADTS.'
+    )
     expect(console.error).toHaveBeenCalledWith('Error contacting backend server:', 'Adapter unavailable')
 
     expect(response.request.response.source.context.clientOptions).toEqual([

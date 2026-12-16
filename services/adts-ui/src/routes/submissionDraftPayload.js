@@ -43,13 +43,31 @@ const toAnimalSamples = (product, animalDetails) => {
   }))
 }
 
+const sampleTypesWithSelectedTypeFirst = (product) => {
+  const sampleTypes = Array.isArray(product.sampleTypes) ? product.sampleTypes : []
+  const selectedSampleType = sampleTypeValue(product.sampleType)
+  if (!selectedSampleType) {
+    return sampleTypes
+  }
+
+  const selectedIndex = sampleTypes.findIndex((sampleType) =>
+    sampleTypeValue(sampleType) === selectedSampleType)
+  return selectedIndex > 0
+    ? [
+        sampleTypes[selectedIndex],
+        ...sampleTypes.slice(0, selectedIndex),
+        ...sampleTypes.slice(selectedIndex + 1)
+      ]
+    : sampleTypes
+}
+
 const toProduct = (product, animalDetails) => ({
   productId: String(product.productId ?? ''),
   productType: text(product.productType) || text(product.type) || 'TEST',
   isFOP: product.isFOP === true,
   isSOP: product.isSOP === true,
   animalSamples: toAnimalSamples(product, animalDetails),
-  sampleTypes: (Array.isArray(product.sampleTypes) ? product.sampleTypes : [])
+  sampleTypes: sampleTypesWithSelectedTypeFirst(product)
     .map((sampleType) => ({
       packageProductId: text(sampleType?.packageProductId),
       sampleType: sampleTypeValue(sampleType)
@@ -288,7 +306,7 @@ export const deserializeSubmissionDraft = (draft) => {
               sampleName: text(sampleType),
               isPooled: false
             })),
-            ...(product.sampleTypes?.[0]?.sampleType && {
+            ...(product.animalSamples?.length && product.sampleTypes?.[0]?.sampleType && {
               sampleType: text(product.sampleTypes[0].sampleType)
             }),
             samples: (product.animalSamples || []).map(({ sampleId, poolGroup }) => ({

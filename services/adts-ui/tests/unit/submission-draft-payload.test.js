@@ -174,4 +174,23 @@ describe('LIMS submission draft payload conversion', () => {
       }
     })
   })
+
+  test('does not infer an unselected sample type from the available LIMS options', () => {
+    const restored = deserializeSubmissionDraft({
+      products: [{
+        productId: 'TC0331',
+        productType: 'TEST',
+        sampleTypes: [
+          { packageProductId: '', sampleType: 'CAECAL' },
+          { packageProductId: '', sampleType: 'FAECES' }
+        ],
+        animalSamples: []
+      }]
+    })
+
+    const restoredTest = restored.formData.chooseTests.tests[0]
+    expect(restoredTest.sampleTypes.map(({ sampleId }) => sampleId))
+      .toEqual(['CAECAL', 'FAECES'])
+    expect(restoredTest).not.toHaveProperty('sampleType')
+  })
 })

@@ -510,7 +510,7 @@ describe('Submission choose tests page', () => {
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      animalSpeciesId: '1',
+      animalSpeciesId: '',
       products: [{
         productId: product.productId,
         productType: product.productType,
@@ -683,17 +683,13 @@ describe('Submission choose tests page', () => {
       .at(-1)
 
     expect(continueResponse.statusCode).toBe(302)
-    expect(JSON.parse(lastDraftSave[1].body).formData.chooseTests.tests)
-      .toEqual([{
-        productId: product.productId,
-        name: product.name,
-        price: product.price,
-        productType: product.productType,
-        maximumTurnaround: product.maximumTurnaround,
-        averageTurnaround: product.averageTurnaround,
-        sampleTypes: product.sampleTypes,
-        quantity: 3
-      }])
+    const savedDraft = JSON.parse(lastDraftSave[1].body)
+    expect(savedDraft.animals).toHaveLength(3)
+    expect(savedDraft.products[0].productId).toBe(product.productId)
+    expect(savedDraft.products[0].sampleTypes).toEqual([
+      { packageProductId: '', sampleType: 'SWAB' }
+    ])
+    expect(savedDraft.products[0].animalSamples).toEqual([])
   })
 
   test('does not add the same test to the basket twice', async () => {
@@ -990,7 +986,7 @@ describe('Submission choose tests page', () => {
     )
 
     expect(response.statusCode).toBe(502)
-    expect(response.payload).toContain('We could not save your draft. Try again. Your changes have not been saved.')
+    expect(response.payload).toContain('We could not save your draft. Please try again later or contact ADTS.')
   })
 
   test('shows a save error when adding a test cannot be persisted', async () => {
@@ -1011,7 +1007,7 @@ describe('Submission choose tests page', () => {
     })
 
     expect(response.statusCode).toBe(502)
-    expect(response.payload).toContain('We could not save your draft. Try again. Your changes have not been saved.')
+    expect(response.payload).toContain('We could not save your draft. Please try again later or contact ADTS.')
   })
 
   test('shows an error when advisor animal details are unavailable', async () => {

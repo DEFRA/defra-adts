@@ -502,9 +502,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('0 submissions matching criteria')
     expect(response.payload).toContain('No records found matching your query criteria.')
-    expect(response.payload).toContain(
-      'We could not load submissions. Please try again later or contact ADTS.'
-    )
+    expect(response.payload).not.toContain('We could not load submissions.')
   })
 
   test('should preserve an empty submitted-date filter', async () => {
@@ -540,6 +538,9 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
       'http://localhost:3200/submissions?client=&clinician=&submitted-date=18_months'
     )
     expect(response.payload).toContain('No records found matching your query criteria.')
+    expect(response.payload).toContain(
+      'We could not load submissions. Please try again later or contact ADTS.'
+    )
     expect(console.error).toHaveBeenCalledWith(
       'Error contacting backend server:',
       'Backend responded with status: 503'

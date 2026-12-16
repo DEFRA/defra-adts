@@ -1,3 +1,24 @@
 # ==========================
 # OS / Base Image Issues
 # ==========================
+
+# ==========================
+# npm bundled dependencies in base image
+# ==========================
+# node-tar in /usr/local/lib/node_modules/npm/node_modules/tar (npm's own bundled copy, from the
+# defradigital/node base image). Not an application dependency and not loaded by the service at
+# runtime (CMD is `node src/index.js`). Remove when PARENT_VERSION moves to a base image with a patched npm.
+CVE-2026-140238
+CVE-2026-140239
+CVE-2026-140240
+CVE-2026-140241
+CVE-2026-140242
+CVE-2026-140244
+CVE-2026-140245
+CVE-2026-140246
+CVE-2026-140247
+CVE-2026-140248
+CVE-2026-140249
+CVE-2026-140250
+CVE-2026-140251
+CVE-2026-140252

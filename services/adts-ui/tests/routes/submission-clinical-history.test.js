@@ -342,7 +342,7 @@ describe('Submission clinical history page', () => {
         sampleTakenDate: '2024-02-29'
       })
     expect(revisit.request.response.source.context.submissionFormState).toMatchObject({
-        draftId: '123e4567-e89b-12d3-a456-426614174000'
+      draftId: '123e4567-e89b-12d3-a456-426614174000'
     })
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'

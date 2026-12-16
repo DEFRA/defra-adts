@@ -117,9 +117,9 @@ export const serializeSubmissionDraft = (formData = {}, draftId) => {
     animals: Number.isSafeInteger(animalDetails.numberOfAnimals) &&
       animalDetails.numberOfAnimals > 0
       ? Array.from({ length: animalDetails.numberOfAnimals }, (_, id) => ({
-          id,
-          name: text(animalDetails.animalIds?.[id]) || String(id + 1).padStart(3, '0')
-        }))
+        id,
+        name: text(animalDetails.animalIds?.[id]) || String(id + 1).padStart(3, '0')
+      }))
       : [],
     animalSexId: text(animalDetails.sex),
     animalAgeId: text(animalDetails.ageCategory),

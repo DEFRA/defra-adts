@@ -1,5 +1,6 @@
 import { describe, expect, test } from '@jest/globals'
 import { loadConfig } from '../../src/config.js'
+import { testCertificatePem } from '../test-utils/certificate.js'
 
 const validEnvironment = {
   LIMS_BASE_URL: 'https://lims.example.test',
@@ -59,5 +60,27 @@ describe('service configuration', () => {
       ...validEnvironment,
       LIMS_TIMEOUT_MS: 'invalid'
     })).toThrow(expect.not.stringContaining(secret))
+  })
+
+  describe('LIMS_CA_CERT', () => {
+    const pem = testCertificatePem
+    const body = pem.split('\n').slice(1, -1).join('')
+
+    test('is undefined when not set', () => {
+      expect(loadConfig(validEnvironment).lims.caCert).toBeUndefined()
+    })
+
+    test.each([
+      ['PEM text', pem],
+      ['PEM with escaped newlines', pem.replaceAll('\n', String.raw`\n`)],
+      ['bare DER base64', body]
+    ])('accepts %s', (_name, value) => {
+      const { caCert } = loadConfig({ ...validEnvironment, LIMS_CA_CERT: value }).lims
+      expect(caCert).toContain('BEGIN CERTIFICATE')
+    })
+
+    test('rejects an invalid certificate', () => {
+      expect(() => loadConfig({ ...validEnvironment, LIMS_CA_CERT: 'not-a-certificate' })).toThrow(/LIMS_CA_CERT/)
+    })
   })
 })

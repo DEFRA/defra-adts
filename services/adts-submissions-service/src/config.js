@@ -11,7 +11,6 @@ const schema = Joi.object({
   LIMS_CA_CERT: Joi.string().allow('').default(''),
   LIMS_ALLOW_HTTP: Joi.boolean().truthy('true').falsy('false').default(false)
 }).unknown(true)
-
 const PEM_HEADER = '-----BEGIN CERTIFICATE-----'
 const PEM_LINE_LENGTH = 64
 

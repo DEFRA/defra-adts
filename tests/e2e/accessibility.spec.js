@@ -190,4 +190,13 @@ test.describe('Interactive accessibility states', () => {
 
     await checkAccessibility(page)
   })
+
+  test('Choose tests empty-basket validation state has no critical or serious axe violations', async ({ page }) => {
+    await page.goto('/submission-04-tests')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByRole('heading', { name: 'There is a problem' })).toBeVisible()
+    await expect(page.locator('.govuk-error-summary')).toBeFocused()
+
+    await checkAccessibility(page)
+  })
 })

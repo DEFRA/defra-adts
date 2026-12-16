@@ -30,8 +30,12 @@ const toPoolGroup = (value) => {
 }
 
 const getProductSamples = (product) => {
-  if (Array.isArray(product.samples)) return product.samples
-  if (Array.isArray(product.animals)) return product.animals
+  if (Array.isArray(product.samples)) {
+    return product.samples
+  }
+  if (Array.isArray(product.animals)) {
+    return product.animals
+  }
   return []
 }
 
@@ -86,7 +90,9 @@ const toProduct = (product, animalDetails) => ({
 
 const toDateSamplesTaken = (value) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(value))
-  if (!match) return null
+  if (!match) {
+    return null
+  }
   const [, year, month, day] = match
   return `${day}/${month}/${year}`
 }
@@ -99,8 +105,12 @@ const toContactFlag = (clinicalHistory, method) => {
 }
 
 const productsFromFormData = (formData) => {
-  if (Array.isArray(formData.basket?.items)) return formData.basket.items
-  if (Array.isArray(formData.chooseTests?.tests)) return formData.chooseTests.tests
+  if (Array.isArray(formData.basket?.items)) {
+    return formData.basket.items
+  }
+  if (Array.isArray(formData.chooseTests?.tests)) {
+    return formData.chooseTests.tests
+  }
   return []
 }
 
@@ -212,7 +222,9 @@ export const serializeSubmissionDraft = (formData, draftId) => {
 
 const dateFromLims = (value) => {
   const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text(value))
-  if (!match) return ''
+  if (!match) {
+    return ''
+  }
   const [, day, month, year] = match
   return `${year}-${month}-${day}`
 }
@@ -286,30 +298,51 @@ const contactedAboutSameCaseFromDraft = (draft) => {
   return 'no'
 }
 
-const animalDetailsFromDraft = (draft, animals) => {
-  if (!draft.animalSpeciesId) return null
+const optionalAnimalDetails = (draft, animals) => {
+  const animalDetails = {}
 
-  const animalDetails = {
-    speciesId: text(draft.animalSpeciesId),
-    species: text(draft.animalSpeciesId),
-    numberOfAnimals: animals.length || 1
+  if (draft.animalBreedId) {
+    animalDetails.breed = text(draft.animalBreedId)
   }
-
-  if (draft.animalBreedId) animalDetails.breed = text(draft.animalBreedId)
-  if (draft.animalSexId) animalDetails.sex = text(draft.animalSexId)
-  if (draft.animalAgeId) animalDetails.ageCategory = text(draft.animalAgeId)
-  if (draft.animalPurposeId) animalDetails.purpose = text(draft.animalPurposeId)
-  if (draft.animalHousingId) animalDetails.keepingType = text(draft.animalHousingId)
+  if (draft.animalSexId) {
+    animalDetails.sex = text(draft.animalSexId)
+  }
+  if (draft.animalAgeId) {
+    animalDetails.ageCategory = text(draft.animalAgeId)
+  }
+  if (draft.animalPurposeId) {
+    animalDetails.purpose = text(draft.animalPurposeId)
+  }
+  if (draft.animalHousingId) {
+    animalDetails.keepingType = text(draft.animalHousingId)
+  }
   if (draft.animalOrganicId) {
     animalDetails.organicAccreditation = text(draft.animalOrganicId)
   }
-  if (animals.length) animalDetails.animalIds = animals.map(({ name }) => text(name))
+  if (animals.length) {
+    animalDetails.animalIds = animals.map(({ name }) => text(name))
+  }
   if (draft.ageDetail) {
     animalDetails.ageDetail = {
       value: Number(draft.ageDetail),
       unit: text(draft.ageIndicator),
       isEstimate: draft.ageIsEstimate === true
     }
+  }
+
+  return animalDetails
+}
+
+const animalDetailsFromDraft = (draft, animals) => {
+  if (!draft.animalSpeciesId) {
+    return null
+  }
+
+  const animalDetails = {
+    speciesId: text(draft.animalSpeciesId),
+    species: text(draft.animalSpeciesId),
+    numberOfAnimals: animals.length || 1,
+    ...optionalAnimalDetails(draft, animals)
   }
 
   return animalDetails
@@ -370,7 +403,9 @@ const productFromDraft = (product) => {
 }
 
 const testsFromDraft = (products) => {
-  if (!products.length) return {}
+  if (!products.length) {
+    return {}
+  }
   return {
     chooseTests: {
       tests: products.map(productFromDraft)

@@ -11,7 +11,9 @@ The UI performs the browser-facing OIDC sign-in and sends its access token to
 this API as a bearer token. In production, set `AUTH_MODE=live`. The backend
 loads OIDC discovery metadata and validates the token signature, issuer,
 audience, expiry, subject, and the Entra API scope before using its subject as
-the draft owner. The backend accepts both providers:
+the CI-to-LIMS mapping key. LIMS owns durable drafts; the backend uses the
+resolved LIMS practice ID when proxying draft and submission operations. The
+backend accepts both providers:
 
 | Provider | Required live configuration |
 | --- | --- |
@@ -32,23 +34,32 @@ routes remain unauthenticated.
 
 After authentication, the backend resolves the token's CI subject to a LIMS ID
 using the CI-to-LIMS mapping table. Users without a mapping receive `403` and
-cannot look up clients, view submissions, or create drafts. The UI also stores
-the resolved PVS ID in the authenticated session; backend requests resolve the
-mapping independently and never trust a browser-supplied PVS identifier. Draft
-reads and writes remain scoped to the validated issuer-and-subject pair.
+cannot look up clients, view submissions, or create drafts. The UI may retain
+the resolved PVS ID in its authenticated session for display, but backend
+requests resolve the mapping independently and never trust a browser-supplied
+PVS identifier. LIMS is the durable source for drafts and submissions;
+DynamoDB stores reference data and CI-to-LIMS mappings only.
 
-For local development, start the seeded local DynamoDB from the repository root:
+For local development, start the seeded local DynamoDB and LIMS mock from the
+repository root in separate terminals:
 
 ```bash
 ./local/dynamodb/test-db.sh up
+npm run mock:lims
 ```
 
-Then start the submissions service on port 3100 and the backend on port 3200:
+Start the submissions service on port 3100 and the backend on port 3200:
 
 ```bash
-PORT=3100 npm start --prefix services/adts-submissions-service
-NODE_ENV=development AUTH_MODE=mock \
+PORT=3100 \
+LIMS_BASE_URL=http://localhost:8500 \
+LIMS_PREFIX=/LIMSRestAPi/ \
+LIMS_ALLOW_HTTP=true \
+npm start --prefix services/adts-submissions-service
+
+NODE_ENV=development AUTH_MODE=mock AUTH_MOCK_SUBJECT=user-456 \
 DYNAMODB_ENDPOINT=http://localhost:8000 \
+AWS_REGION=eu-west-2 \
 AWS_ACCESS_KEY_ID=local \
 AWS_SECRET_ACCESS_KEY=local \
 PORT=3200 \
@@ -56,10 +67,15 @@ SUBMISSIONS_SERVICE_URL=http://localhost:3100 \
 npm start --prefix services/adts-backend
 ```
 
+The seeded mapping associates `user-456` with the local LIMS practice `PVS001`.
+Set `LIMS_MAX_RETRIES`, `LIMS_RETRY_BASE_DELAY_MS`, and
+`LIMS_RETRY_MAX_DELAY_MS` on the Submission Service to override its retry
+count and backoff delays.
+
 Verify the reference data connection with `curl http://localhost:3200/GetSpecies`.
-It should return the seeded species list. A `502` from this endpoint usually means
-the backend is not configured to use the local DynamoDB or the local database is
-not running; restart the backend after changing its environment variables.
+It should return the seeded species list. A `502` from this endpoint usually
+means the backend is not configured to use local DynamoDB or the local database
+is not running; restart the backend after changing its environment variables.
 
 `GET /submission-references?clientId=<id>&clientName=<name>&clientFarm=<farm>`
 returns matching submitted LIMS references as a string array for the clinical

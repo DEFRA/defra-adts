@@ -8,8 +8,6 @@ import { createDocumentClient } from './data/dynamo.js'
 import { getAnimalDetails } from './data/animalDetails.js'
 import { getCounties } from './data/counties.js'
 import { getSpecies } from './data/species.js'
-import { getDraft } from './data/drafts.js'
-import { getSubmissions } from './data/submissions.js'
 import { getLimsSubmissionReferences, getLimsSubmissions } from './data/limsSubmissions.js'
 import { createClientsHandler } from './handlers/clients.js'
 import { createPvsIdHandler } from './handlers/pvs-id.js'
@@ -132,16 +130,6 @@ const registerConnectionHealthRoute = (server) => {
 }
 
 const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
-  const status = request.query.status?.toLowerCase()
-  const ownerId = request.auth.credentials.ownerId
-  const shouldGetLims = status !== 'draft'
-  const shouldGetLocalDrafts = !status || ['show_all', 'draft', 'cancelled'].includes(status)
-
-  if (status === 'draft' && !ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
   const mapping = await resolvePvsId(request, h, getDynamoClient)
   if ('response' in mapping) {
     return mapping.response
@@ -149,14 +137,7 @@ const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
   const { pvsId } = mapping
 
   try {
-    const [limsResults, localDrafts] = await Promise.all([
-      shouldGetLims ? getLimsSubmissions(pvsId, request.query) : Promise.resolve([]),
-      shouldGetLocalDrafts && ownerId
-        ? getSubmissions(getDynamoClient(), ownerId, request.query)
-        : { results: [] }
-    ])
-    const results = [...localDrafts.results, ...limsResults]
-
+    const results = await getLimsSubmissions(pvsId, request.query)
     return h.response({ results, totalCount: results.length })
   } catch (error) {
     console.error('Error retrieving submissions:', error.message)
@@ -177,32 +158,6 @@ const createSubmissionReferencesHandler = (getDynamoClient) => async (request, h
   } catch (error) {
     console.error('Error retrieving submission references:', error.message)
     return h.response({ error: 'Unable to retrieve submission references' })
-      .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const createDraftHandler = (getDynamoClient) => async (request, h) => {
-  const ownerId = request.auth.credentials.ownerId
-  if (!ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
-  const mapping = await resolvePvsId(request, h, getDynamoClient)
-  if ('response' in mapping) {
-    return mapping.response
-  }
-
-  try {
-    const draft = await getDraft(getDynamoClient(), request.params.draftId, ownerId)
-    if (!draft) {
-      return h.response({ error: 'Draft not found' }).code(constants.HTTP_STATUS_NOT_FOUND)
-    }
-
-    return h.response(draft)
-  } catch (error) {
-    console.error('Error retrieving draft:', error.message)
-    return h.response({ error: 'Unable to retrieve draft' })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
   }
 }
@@ -242,11 +197,6 @@ const registerSubmissionsRoutes = (server, getDynamoClient) => {
         }
       },
       handler: createSubmissionReferencesHandler(getDynamoClient)
-    },
-    {
-      method: 'GET',
-      path: '/drafts/{draftId}',
-      handler: createDraftHandler(getDynamoClient)
     }
   ])
 }

@@ -26,12 +26,12 @@ description: "Implementation tasks for the ADTS Submission Service"
 
 - [ ] T002 Confirm the private Backend-to-service HTTPS route, security-group/network policy restricted to the Backend workload, workload IAM roles for AWS resource permissions, network controls restricting LIMS access (the LIMS API has no username/password authentication), and health-probe policy. Record that no request-level SigV4 check or API Gateway is used in this release in `specs/003-submission-service/research.md` and `services/adts-submissions-service/README.md`. Record accountable risk acceptance and mitigations for both network-only caller trust and current production LIMS HTTP before release; no CA configuration is needed until LIMS enables HTTPS.
 - [X] T003 Create reusable mocked-LIMS request/response and attempt-count helpers in `services/adts-submissions-service/tests/test-utils/lims.js`.
-- [X] T004 [P] Add environment configuration tests for missing/invalid LIMS origin, prefix, timeout, and explicit HTTP-exception settings (no LIMS username/password settings) in `services/adts-submissions-service/tests/unit/config.test.js`.
-- [X] T005 Implement validated environment configuration for LIMS origin/prefix, request deadline, and the explicit HTTP-exception flag in `services/adts-submissions-service/src/config.js`; leave platform identity configuration to T002/T007 once the hosting decision is supplied.
+- [X] T004 [P] Add environment configuration tests for missing/invalid LIMS origin, prefix, timeout, retry/backoff settings, and explicit HTTP-exception settings (no LIMS username/password settings) in `services/adts-submissions-service/tests/unit/config.test.js`.
+- [X] T005 Implement validated environment configuration for LIMS origin/prefix, request deadline, retry count/backoff delays, and the explicit HTTP-exception flag in `services/adts-submissions-service/src/config.js`; leave platform identity configuration to T002/T007 once the hosting decision is supplied.
 - [X] T006 [P] Superseded for initial scope: record that no per-request SigV4 check is performed and that network policy/security groups are the Backend access boundary in `specs/003-submission-service/spec.md`.
 - [X] T007 Deferred to a future spec: do not add in-service SigV4 middleware in this release; record the possible future authentication extension in `specs/003-submission-service/research.md`.
-- [X] T008 [P] Add LIMS transport tests for URL/prefix construction, absence of any `Authorization` header, timeout abort, explicit HTTP exception scoping, HTTPS certificate/hostname validation, redirect rejection, and single-attempt behavior in `services/adts-submissions-service/tests/unit/lims-client.test.js`.
-- [X] T009 Implement the bounded, unauthenticated, single-attempt LIMS transport that sends no credentials or `Authorization` header in `services/adts-submissions-service/src/clients/lims-client.js`; permit HTTP only for the configured LIMS origin while the FR-011 exception is active, and validate TLS whenever HTTPS is configured.
+- [X] T008 [P] Add LIMS transport tests for URL/prefix construction, absence of any `Authorization` header, timeout abort, explicit HTTP exception scoping, HTTPS certificate/hostname validation, redirect rejection, retryable failures, and capped exponential backoff in `services/adts-submissions-service/tests/unit/lims-client.test.js`.
+- [X] T009 Implement the bounded, unauthenticated LIMS transport with configurable retries/backoff and no credentials or `Authorization` header in `services/adts-submissions-service/src/clients/lims-client.js`; permit HTTP only for the configured LIMS origin while the FR-011 exception is active, and validate TLS whenever HTTPS is configured.
 - [X] T010 [P] Add normalized-error and redaction tests for validation, business, upstream HTTP, timeout, transport, unavailable, and outcome-unknown categories in `services/adts-submissions-service/tests/unit/errors.test.js`.
 - [X] T011 Implement stable error envelopes, safe allowlisted LIMS details, correlation IDs, and sensitive-data redaction in `services/adts-submissions-service/src/errors.js`.
 - [X] T012 Register domain routes, health routes, configuration, and shared error handling in `services/adts-submissions-service/src/app.js` without forwarding arbitrary caller-supplied LIMS paths or health-check destinations; do not add request-level SigV4 checks in this release.
@@ -58,7 +58,7 @@ description: "Implementation tasks for the ADTS Submission Service"
 - [X] T021 [US1] Implement observed submission search/retrieval and draft-address routes with explicit legacy parameter mapping and pass-through response records in `services/adts-submissions-service/src/routes/submissions-read.js` using shared forwarding in `services/adts-submissions-service/src/routes/reference-data.js`; response field schemas remain open pending authoritative evidence.
 
 
-- [ ] T022 [US1] Extend the existing Backend adapter to versioned Submission Service endpoints and preserve local DynamoDB draft search in `services/adts-backend/src/app.js` and `services/adts-backend/tests/routes/submissions-proxy.test.js`. The non-PVS `/v1/products` proxy is implemented; complete PVS-scoped client/submission adapters only after their authorized PVS context is defined. Do not trust an unverified browser-supplied `pvsId`.
+- [ ] T022 [US1] Extend the existing Backend adapter to versioned Submission Service endpoints and use LIMS for draft search in `services/adts-backend/src/app.js` and `services/adts-backend/tests/routes/submissions-proxy.test.js`. The non-PVS `/v1/products` proxy is implemented; complete PVS-scoped client/submission adapters only after their authorized PVS context is defined. Do not trust an unverified browser-supplied `pvsId` or merge DynamoDB draft records.
 
 **Checkpoint**: User Story 1 works independently for all schema-verified read operations; unverified read operations remain explicitly blocked rather than guessed.
 
@@ -66,25 +66,25 @@ description: "Implementation tasks for the ADTS Submission Service"
 
 ## Phase 4: User Story 2 - Save, confirm, or cancel a submission (Priority: P1)
 
-**Goal**: Create/update LIMS drafts, confirm drafts, and request cancellation while returning accurate identifiers and outcomes without unsafe retries.
+**Goal**: Create/update LIMS drafts, confirm drafts, and request cancellation while returning accurate identifiers and outcomes with configurable retries.
 
-**Independent Test**: Use mocked LIMS success, business rejection, timeout, transport failure, and lost-response scenarios; assert one upstream attempt for ambiguous mutations and no false success.
+**Independent Test**: Use mocked LIMS success, business rejection, timeout, transport failure, and lost-response scenarios; assert configured attempt counts, user-visible retry-exhaustion guidance, and no false success.
 
 ### Draft contract discovery and tests
 
 - [X] T023 [US2] Record the release 12.1.6 legacy draft serializer's exact 52-key shape, caller population rules, and nested `products[]` structure in `specs/003-submission-service/contracts/submission-service-api.yaml`, `specs/003-submission-service/data-model.md`, and `specs/003-submission-service/research.md`; retain LIMS-only validation/idempotency questions as open.
-- [X] T024 [P] [US2] Add draft create/update contract tests for all 52 required serialized keys, nested product/sample mapping, rejected input, returned draft ID, missing-ID outcome, timeout, and one attempt after an ambiguous create in `services/adts-submissions-service/tests/contract/drafts-api.test.js`.
-- [X] T025 [US2] Implement LIMS draft create/update in `services/adts-submissions-service/src/routes/drafts.js`; return the domain draft ID only when LIMS confirms it and report ambiguous outcomes without retrying.
+- [X] T024 [P] [US2] Add draft create/update contract tests for all 52 required serialized keys, nested product/sample mapping, rejected input, returned draft ID, missing-ID outcome, timeout, and the error returned after the shared retry policy is exhausted in `services/adts-submissions-service/tests/contract/drafts-api.test.js`.
+- [X] T025 [US2] Implement LIMS draft create/update in `services/adts-submissions-service/src/routes/drafts.js`; return the domain draft ID only when LIMS confirms it and report an actionable error after retries are exhausted.
 
 ### Confirmation and cancellation discovery and tests
 
 - [X] T026 [US2] Record release 12.1.6 confirmation (`draftSubmissionId`, `pvsId` -> `submissionId`) and cancellation (`pvsId`, `submissionDraftId`, `clinician` -> `hasErrors`, `errorMessages`) wire shapes in `specs/003-submission-service/contracts/submission-service-api.yaml` and `specs/003-submission-service/research.md`; retain LIMS idempotency, rejection status, and cancellation-state questions as unknown.
-- [X] T027 [P] [US2] Add confirmation/cancellation tests for the observed request/response shapes, LIMS business rejection, missing confirmation ID, timeout, lost response, and exactly one upstream attempt in `services/adts-submissions-service/tests/contract/submission-actions-api.test.js`.
+- [X] T027 [P] [US2] Add confirmation/cancellation tests for the observed request/response shapes, LIMS business rejection, missing confirmation ID, timeout, lost response, and configured retry behavior in `services/adts-submissions-service/tests/contract/submission-actions-api.test.js`.
 - [X] T028 [US2] Implement draft confirmation and map a submission ID only after confirmed LIMS success in `services/adts-submissions-service/src/routes/submission-actions.js`.
 - [X] T029 [US2] Implement cancellation with accurate business-level rejection and indeterminate-outcome handling in `services/adts-submissions-service/src/routes/submission-actions.js`.
-- [ ] T030 [US2] Add Backend adapters for draft save/update, confirmation, and cancellation over the configured private HTTPS route; do not automatically resubmit unknown outcomes in `services/adts-backend/src/app.js` and `services/adts-backend/tests/routes/submission-actions-proxy.test.js`.
+- [ ] T030 [US2] Add Backend adapters for draft save/update, confirmation, and cancellation over the configured private HTTPS route; surface exhausted-retry errors without reporting unknown mutations as successful in `services/adts-backend/src/app.js` and `services/adts-backend/tests/routes/submission-actions-proxy.test.js`.
 
-**Checkpoint**: User Story 2 reports confirmed IDs only on evidence, preserves business errors, and never automatically repeats an ambiguous create, confirmation, or cancellation.
+**Checkpoint**: User Story 2 reports confirmed IDs only on evidence, preserves business errors, and uses the configured retry policy for transient LIMS failures.
 
 ---
 
@@ -145,7 +145,7 @@ description: "Implementation tasks for the ADTS Submission Service"
 ### User Story Dependencies
 
 - **US1 (P1)**: Starts after Phase 2; read-operation contract discovery and implementation are grouped into independently verifiable product/client/PVS and submission/read/address slices.
-- **US2 (P1)**: Starts after Phase 2; draft schema discovery precedes draft mutation, while confirmation/cancellation contract discovery precedes their implementation. Backend-local drafts remain distinct.
+- **US2 (P1)**: Starts after Phase 2; draft schema discovery precedes draft mutation, while confirmation/cancellation contract discovery precedes their implementation. LIMS owns durable drafts; DynamoDB stores only reference data and CI-to-LIMS mappings.
 - **US4 (P1)**: Starts after Phase 2; health and operational checks can be validated independently of domain operations, while cross-service verification uses the Backend adapters from US1/US2/US3 when available.
 - **US3 (P2)**: Starts after Phase 2; results and report schemas are confirmed incrementally before their respective implementations. Backend adapters can follow service routes.
 - Stories may be staffed in parallel after Phase 2, subject to each operation's schema task and shared-file conflicts.
@@ -156,7 +156,7 @@ description: "Implementation tasks for the ADTS Submission Service"
 - Add contract/route tests before operation implementation and verify the expected failure first.
 - Implement the LIMS mapping and service route, then the Backend adapter where required.
 - Keep each operation's test and implementation in separate files where feasible to enable parallel work.
-- Do not automatically retry ambiguous create, confirm, or cancel operations.
+- Apply the shared configured retry policy to transient LIMS errors, including state-changing operations; verify and document the LIMS idempotency risk.
 
 ## Parallel Opportunities
 

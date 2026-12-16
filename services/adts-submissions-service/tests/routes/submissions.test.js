@@ -6,11 +6,8 @@ import { loadConfig } from '../../src/config.js'
 describe('LIMS Backend Proxy - Network Mock Tests', () => {
   let server
   let limsClient
-  let originalLimsApiUrl
 
   beforeAll(async () => {
-    originalLimsApiUrl = process.env.LIMS_API_URL
-    process.env.LIMS_API_URL = 'https://mock-lims.local'
     process.env.PORT = 3100
     limsClient = { request: jest.fn() }
     server = await createServer({
@@ -25,11 +22,6 @@ describe('LIMS Backend Proxy - Network Mock Tests', () => {
 
   afterAll(async () => {
     await server.stop()
-    if (originalLimsApiUrl === undefined) {
-      delete process.env.LIMS_API_URL
-    } else {
-      process.env.LIMS_API_URL = originalLimsApiUrl
-    }
   })
 
   afterEach(() => {
@@ -49,7 +41,7 @@ describe('LIMS Backend Proxy - Network Mock Tests', () => {
 
   test('should request clients from the v1 LIMS route using the provided PVS ID', async () => {
     const clients = [{ clientId: 'client-001', name: 'Example Farm' }]
-    const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(clients), {
+    limsClient.request.mockResolvedValue(new Response(JSON.stringify(clients), {
       status: 200,
       headers: { 'Content-Type': 'application/json' }
     }))
@@ -59,15 +51,16 @@ describe('LIMS Backend Proxy - Network Mock Tests', () => {
       url: '/GetClients?pvsId=TEST-PVS-001'
     })
 
-    expect(fetch).toHaveBeenCalledWith(
-      'https://mock-lims.local/general/getClients?pvsId=TEST-PVS-001&filter='
-    )
+    expect(limsClient.request).toHaveBeenCalledWith('general/getClients', {
+      method: 'GET',
+      query: { pvsId: 'TEST-PVS-001', filter: '' }
+    })
     expect(response.statusCode).toBe(200)
     expect(response.result).toEqual(clients)
   })
 
   test('should return an integration error status from the v1 LIMS clients route', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Unavailable', { status: 503 }))
+    limsClient.request.mockResolvedValue(new Response('Unavailable', { status: 503 }))
 
     const response = await server.inject({
       method: 'GET',
@@ -78,44 +71,15 @@ describe('LIMS Backend Proxy - Network Mock Tests', () => {
     expect(response.result).toEqual({ error: 'LIMS integration error' })
   })
 
-  test('should reject the clients lookup when LIMS_API_URL is not configured', async () => {
-    const original = process.env.LIMS_API_URL
-    delete process.env.LIMS_API_URL
-    jest.spyOn(globalThis, 'fetch')
-    jest.spyOn(console, 'error').mockImplementation(() => {})
-
-    try {
-      const response = await server.inject({
-        method: 'GET',
-        url: '/GetClients?pvsId=TEST-PVS-001'
-      })
-
-      expect(response.statusCode).toBe(500)
-      expect(response.result).toEqual({ error: 'LIMS client lookup is not configured' })
-      expect(globalThis.fetch).not.toHaveBeenCalled()
-      expect(console.error).toHaveBeenCalledWith(
-        'LIMS_API_URL must be configured to retrieve clients'
-      )
-    } finally {
-      if (original === undefined) {
-        delete process.env.LIMS_API_URL
-      } else {
-        process.env.LIMS_API_URL = original
-      }
-    }
-  })
-
   test('requires a PVS ID for client lookup', async () => {
-    const fetch = jest.spyOn(globalThis, 'fetch')
-
     const response = await server.inject({ method: 'GET', url: '/GetClients' })
 
     expect(response.statusCode).toBe(400)
-    expect(fetch).not.toHaveBeenCalled()
+    expect(limsClient.request).not.toHaveBeenCalled()
   })
 
   test('should return a bad gateway when the LIMS clients request fails', async () => {
-    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('LIMS connection failed'))
+    limsClient.request.mockRejectedValue(new Error('LIMS connection failed'))
     jest.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await server.inject({
@@ -132,7 +96,7 @@ describe('LIMS Backend Proxy - Network Mock Tests', () => {
   })
 
   test('should return a bad gateway when the LIMS clients response is invalid JSON', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+    limsClient.request.mockResolvedValue({
       ok: true,
       json: jest.fn().mockRejectedValue(new Error('Invalid JSON'))
     })

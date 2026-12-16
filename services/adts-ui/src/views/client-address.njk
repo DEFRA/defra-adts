@@ -22,7 +22,7 @@
 
 {% block content %}
   {{ submissionProgress(1) }}
-  {{ draftReference(submissionFormState.displayReference) }}
+  {{ draftReference(submissionFormState.draftId) }}
   {{ govukBackLink({ text: "Back", href: "/submission-01-client-details" }) }}
 
   {% if errorList.length %}

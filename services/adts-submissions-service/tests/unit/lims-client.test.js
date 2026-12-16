@@ -12,6 +12,7 @@ const createClient = (fetchImpl, overrides = {}) => createLimsClient({
 describe('LIMS client', () => {
   afterEach(() => {
     jest.restoreAllMocks()
+    jest.useRealTimers()
   })
 
   test('constructs the configured URL and sends no Authorization header without following redirects', async () => {
@@ -101,19 +102,58 @@ describe('LIMS client', () => {
     expect(options.body).toBe('{"pvsId":"PVS001"}')
   })
 
-  test('does not retry after an upstream transport failure', async () => {
+  test('retries transport failures up to the configured maximum', async () => {
     const fetchImpl = jest.fn().mockRejectedValue(new Error('connection reset'))
-    const client = createClient(fetchImpl)
+    const client = createClient(fetchImpl, {
+      maxRetries: 2,
+      retryBaseDelayMs: 0,
+      retryMaxDelayMs: 0
+    })
 
     await expect(client.request('general/getpingOK')).rejects.toThrow('connection reset')
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  test('retries transient HTTP responses using capped exponential backoff', async () => {
+    jest.useFakeTimers()
+    const fetchImpl = jest.fn()
+      .mockResolvedValueOnce(new Response('unavailable', { status: 503 }))
+      .mockResolvedValueOnce(new Response('rate limited', { status: 429 }))
+      .mockResolvedValueOnce(new Response('{"ok":true}', { status: 200 }))
+    const client = createClient(fetchImpl, {
+      maxRetries: 2,
+      retryBaseDelayMs: 100,
+      retryMaxDelayMs: 150
+    })
+
+    const request = client.request('general/getpingOK')
+    await jest.advanceTimersByTimeAsync(99)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    await jest.advanceTimersByTimeAsync(1)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    await jest.advanceTimersByTimeAsync(149)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    await jest.advanceTimersByTimeAsync(1)
+
+    await expect(request).resolves.toMatchObject({ status: 200 })
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  test('does not retry non-transient HTTP responses', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(new Response('bad request', { status: 400 }))
+    const client = createClient(fetchImpl)
+
+    const response = await client.request('general/getpingOK')
+
+    expect(response.status).toBe(400)
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
-  test('aborts the upstream request at the configured deadline without retrying', async () => {
+  test('aborts the upstream request at the configured deadline when retries are disabled', async () => {
     const fetchImpl = jest.fn((_url, { signal }) => new Promise((resolve, reject) => {
       signal.addEventListener('abort', () => reject(signal.reason), { once: true })
     }))
-    const client = createClient(fetchImpl, { timeoutMs: 5 })
+    const client = createClient(fetchImpl, { timeoutMs: 5, maxRetries: 0 })
 
     await expect(client.request('general/getpingOK')).rejects.toThrow()
     expect(fetchImpl).toHaveBeenCalledTimes(1)

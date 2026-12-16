@@ -12,31 +12,30 @@
 
 ### Session and durable draft state
 
-- **Decision**: Treat Yar as a session-scoped working cache, not the durable source of truth. The UI calls backend methods to create/update a draft with a complete snapshot on every progression and retrieve it when resuming. The backend owns the persistence implementation, currently DynamoDB; the UI does not depend on or configure the table.
-- **Rationale**: A complete snapshot is straightforward for a multi-page form with nested and repeated animal data, avoids field-level diff/merge complexity, and keeps one canonical copy in the backend. Persisting every progression supports recovery in a later session.
-- **Alternatives considered**: Session-only state cannot satisfy cross-session resume. Field-level patches complicate validation and can leave stale or inconsistent nested values.
-- **Design guard**: The backend uses a monotonically increasing revision and conditional writes. A stale concurrent tab receives a conflict rather than silently overwriting newer data. These storage mechanics are not implemented in the UI.
+- **Decision**: Treat Yar as a session-scoped working cache, not the durable source of truth. After client details are completed and the user continues, the UI calls the Backend to create a LIMS draft. Each later progression updates that same LIMS draft ID; the Backend routes all LIMS operations through the Submission Service. DynamoDB is not used for draft storage or search.
+- **Rationale**: LIMS is the service's required authoritative system for draft records and IDs. Persisting the complete form snapshot on each progression supports recovery without creating a competing Backend-owned draft store.
+- **Alternatives considered**: DynamoDB-owned drafts were rejected because they duplicate LIMS state and require reconciliation. Session-only state cannot satisfy cross-session resume. Field-level patches complicate validation and can leave stale or inconsistent nested values.
+- **Design guard**: The UI keeps `draftId`, form answers, and last-page metadata in Yar only for the current session. When resuming without that session metadata, the UI infers the saved page from the LIMS fields.
 
-### Draft retrieval and ownership
+### Draft retrieval and authorization
 
-- **Decision**: Provide backend operations to create, list, load, and replace drafts. Derive ownership from a trusted server-side authenticated principal; scope every retrieval and mutation to that principal. Return the saved page key with draft data.
-- **Rationale**: Listing provides a way to find drafts in a new session; server-derived ownership prevents a caller from selecting another user's drafts by changing an identifier.
-- **Alternatives considered**: Accepting a user identifier from the form or URL was rejected because client-controlled ownership is unsafe. Session cookie state alone does not support a new session.
-- **Implementation gate**: The UI home route references `request.auth.credentials`, but the inspected HAPI startup does not register an authentication strategy, and no trusted identity contract is present in the backend. Local development with `NODE_ENV=development` may use the explicit `LOCAL_DRAFT_OWNER_ID`; before enabling draft access elsewhere, confirm how the deployed UI/backend receive a trusted principal. Do not substitute an untrusted payload identifier.
+- **Decision**: Provide Backend operations to create/update, search, retrieve, and cancel LIMS drafts. Resolve the authenticated CI subject through the trusted CI-to-LIMS mapping table and use the mapped PVS ID for every LIMS request. Never accept a browser-supplied PVS ID.
+- **Rationale**: LIMS owns the draft lifecycle, and a trusted practice mapping ensures draft access is scoped to the authenticated practice. LIMS search and retrieval support resumption across sessions.
+- **Alternatives considered**: Accepting an owner or PVS identifier from the form or URL was rejected because client-controlled ownership is unsafe. Keeping drafts in DynamoDB was rejected because it creates a second source of truth.
 
 ### Backend method boundary
 
-- **Decision**: Keep persistence implementation inside `adts-backend`. The UI calls backend methods `createUpdateDraft`, `getDraft`, `getClients`, `getCounties`, `getSpecies`, `getAnimalDetails`, `getTests`, and `completeSubmission`. The list is extensible, and method signatures/wire routes are defined by the backend contract rather than assumed by the UI.
-- **Rationale**: The UI is a client of the backend boundary. This isolates user-facing form flow from DynamoDB and allows backend storage details to change without UI changes.
-- **Alternatives considered**: UI access to DynamoDB or direct LIMS calls were rejected because they bypass the existing service boundaries. Guessing REST paths from method names was rejected because the backend API shape is not yet specified.
-- **Backend implementation note**: DynamoDB key layout, indexes, conditional writes, IAM, and table provisioning belong to backend design and deployment. AWS best practices apply there, but are not UI dependencies.
+- **Decision**: Keep authentication and trusted CI-to-LIMS mapping in `adts-backend`; route draft create/update, search, retrieval, and cancellation through the Submission Service to LIMS. The UI calls backend methods including `createUpdateDraft`, `getDraft`, `deleteDraft`, `getClients`, `getCounties`, `getSpecies`, `getAnimalDetails`, `getTests`, and `completeSubmission`.
+- **Rationale**: The UI is a client of the Backend boundary, and LIMS is the required durable source for drafts. The Backend derives the trusted PVS ID from the authenticated CI subject, while DynamoDB stores only reference data and CI-to-LIMS mappings.
+- **Alternatives considered**: UI access to DynamoDB or direct LIMS calls were rejected because they bypass the existing service boundaries. DynamoDB draft persistence was rejected because it creates a second source of truth.
+- **Backend implementation note**: The first LIMS draft create follows completed client details; later page progressions update the same LIMS-assigned draft ID. Page-progress metadata is session-only and can be inferred from persisted LIMS fields after a new session.
 
 ### Complete-submission delivery and retries
 
-- **Decision**: Submit only after all pre-submission stages are complete. The backend passes the completed report and required test selection to the submissions service; the service posts it to LIMS. Use the stable backend-generated `draftId` as the idempotency key through the boundary. LIMS creates and returns the `submissionId` after successful submission; the UI does not need to know it.
-- **Rationale**: The submission service is the existing LIMS integration boundary. A stable draft ID makes retries explicit when a downstream response is lost, without requiring a LIMS submission ID before LIMS creates the submission.
-- **Alternatives considered**: Calling LIMS directly from the UI or backend was rejected because it bypasses the established service boundary. Treating a timeout as success was rejected because the UI must not claim submission without confirmation.
-- **Integration dependency**: The current adapter demonstrates GET `/submissions`, but no LIMS create-submission contract is present in the repository. Confirm the LIMS POST path, required payload, idempotency behavior, and returned document references before implementing the adapter.
+- **Decision**: Submit only after all pre-submission stages are complete. The Backend passes the LIMS-assigned draft ID and completed data through the Submission Service to LIMS. Apply the configured transient-failure retry policy, but do not assume that LIMS mutations are idempotent.
+- **Rationale**: The Submission Service is the only LIMS integration boundary, and a draft ID is assigned by LIMS rather than generated by the Backend. The observed legacy confirmation operation uses the LIMS draft ID; its idempotency guarantee remains unconfirmed.
+- **Alternatives considered**: Calling LIMS directly from the UI or Backend was rejected because it bypasses the established service boundary. Treating a timeout as success was rejected because the UI must not claim submission without confirmation.
+- **Integration dependency**: Confirm LIMS mutation idempotency or an operational reconciliation procedure before production release. The shared retry client may replay a mutation after a lost response, so a duplicate draft or submission remains possible if LIMS accepted the earlier attempt.
 
 ### Form data field catalogue
 
@@ -49,6 +48,6 @@
 - HAPI + Nunjucks + GOV.UK Frontend is the current UI stack.
 - Yar is already registered by `adts-ui` and used to store state between requests.
 - UI-to-backend method names identified so far are `createUpdateDraft`, `getDraft`, `getClients`, `getCounties`, `getSpecies`, `getAnimalDetails`, `getTests`, and `completeSubmission`; this is not an exhaustive method list.
-- `adts-backend` currently proxies GET client and submission lookups to `adts-submissions-service`.
-- `adts-submissions-service` currently proxies GET submissions to LIMS; completed-submission POST support is new work.
+- `adts-backend` resolves the authenticated CI subject to a trusted LIMS practice ID and proxies draft/submission operations to `adts-submissions-service`.
+- `adts-submissions-service` maps LIMS draft create/update, search, retrieval, confirmation, and cancellation operations; LIMS assigns the durable draft ID.
 - UI and backend currently use Jest; Playwright covers end-to-end journeys.

@@ -11,7 +11,8 @@ const nextPageName = 'submission-06-delivery-address'
 const vatRate = 0.2
 const DEFAULT_ANIMAL_COUNT = 1
 const SAMPLE_NUMBER_LENGTH = 3
-const BASKET_LOAD_ERROR = 'The selected tests could not be loaded. Return to Choose tests and try again.'
+const BASKET_LOAD_ERROR =
+  'The selected tests could not be loaded. Please try again later or contact ADTS.'
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const formatPrice = (pence) => new Intl.NumberFormat('en-GB', {
   style: 'currency',

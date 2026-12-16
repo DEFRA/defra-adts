@@ -357,7 +357,7 @@ if (sameCaseRadios.length) {
 const testResultsSelector = '[data-test-results]'
 const testSearchDebounceMs = 250
 const testLoadErrorClass = 'govuk-error-message'
-const testLoadErrorMessage = 'Tests could not be loaded. Try again later.'
+const testLoadErrorMessage = 'Tests could not be loaded. Please try again later or contact ADTS.'
 const testSearchForm = document.querySelector('[data-test-search-form]')
 const testSearchInput = testSearchForm?.querySelector('[data-test-search-input]')
 const continueSearchTermInput = document.querySelector('[data-continue-search-term]')

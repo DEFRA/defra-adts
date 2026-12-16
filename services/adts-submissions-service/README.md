@@ -11,7 +11,10 @@ The service validates its LIMS settings at startup:
 | `PORT` | HTTP listener port inside the container. |
 | `LIMS_BASE_URL` | Configured LIMS origin only; credentials, query strings, and fragments are not accepted in the URL. |
 | `LIMS_PREFIX` | Environment-specific LIMS API prefix. |
-| `LIMS_TIMEOUT_MS` | Per-request LIMS deadline in milliseconds; defaults to `10000`. |
+| `LIMS_TIMEOUT_MS` | Timeout for each LIMS attempt in milliseconds; defaults to `10000`. |
+| `LIMS_MAX_RETRIES` | Additional attempts for retryable LIMS requests; defaults to `3` (initial attempt plus up to three retries). |
+| `LIMS_RETRY_BASE_DELAY_MS` | Initial exponential-backoff delay in milliseconds; defaults to `250`. |
+| `LIMS_RETRY_MAX_DELAY_MS` | Maximum backoff delay in milliseconds; defaults to `5000`. |
 | `LIMS_CA_CERT` | Optional. Certificate (`.cer`) to trust for LIMS HTTPS, added to the default trust store. Provide PEM text (newlines may be written as `\n`) or the base64 body of a DER `.cer`. Invalid values stop startup. |
 | `LIMS_ALLOW_HTTP` | Must be `true` to permit an HTTP LIMS origin under the temporary exception below. |
 
@@ -35,9 +38,11 @@ When LIMS HTTPS is enabled, set `LIMS_ALLOW_HTTP=false`; the shared client uses 
 
 The removed `/connection_health` endpoint accepted caller-supplied destinations and must not be reintroduced.
 
-## Ambiguous LIMS Mutations
+## Retry and Backoff
 
-Draft creation, confirmation, and cancellation are not automatically retried. If a timeout or lost response leaves the outcome unknown, reconcile the state with LIMS before retrying. No local idempotency ledger exists. The exact reconciliation lookup or operational procedure must be confirmed with the LIMS client before production release.
+The shared LIMS client retries transport failures, request timeouts, and HTTP `408`, `429`, and `5xx` responses. It uses bounded exponential backoff (`base delay × 2^retry`, capped by `LIMS_RETRY_MAX_DELAY_MS`); other HTTP responses are returned without retrying. `LIMS_MAX_RETRIES` is the number of retries after the initial attempt and is limited to 0–10. All values are validated at startup.
+
+After retries are exhausted, user-facing LIMS failures are reported with instructions to try again later or contact ADTS. The LIMS draft create/update and other mutation idempotency guarantees have not been confirmed: if LIMS accepts a mutation but its response is lost, a retry may repeat the mutation. Confirm the LIMS behavior and reconciliation procedure with the LIMS owner before production release.
 
 ## Results and Reports
 

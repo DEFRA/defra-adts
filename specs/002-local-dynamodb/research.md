@@ -4,12 +4,12 @@ Resolves the open design questions for [plan.md](./plan.md). Each entry records 
 
 ## 1. How suites reset the database to a known state
 
-**Decision**: Reset by dropping and recreating the three ADTS tables from `local/dynamodb/tables/*.json`, then loading the selected fixture set (`seeded` or `empty`). Implemented as a `RESET=true` mode in the existing `init` service (`init.sh`).
+**Decision**: Reset by dropping and recreating the two Backend-owned tables from `local/dynamodb/tables/*.json`, then loading the selected fixture set (`seeded` or `empty`). Implemented as a `RESET=true` mode in the existing `init` service (`init.sh`).
 
 **Rationale**:
 - `batch-write-item` (used by `init.sh`) never deletes items. Re-running init therefore cannot remove records a previous run added or changed, so it cannot guarantee a known state.
 - Drop and recreate gives a deterministic result with no residual items, and it reuses the table definitions and seed files already in the repo.
-- The table count is three and the seed is 12 items, so the cost per suite is a few seconds.
+- Only reference data and CI-to-LIMS mappings are seeded, so the cost per suite is a few seconds.
 
 **Alternatives considered**:
 - *Scan and batch-delete every item, then reseed.* Needs pagination and the 25-item batch limit handled in code. Slower on large tables and more moving parts than the tables need.
@@ -73,9 +73,9 @@ The test setup also asserts that `DYNAMODB_ENDPOINT` points at `localhost` or `1
 
 ## 7. Fixture scope and batch limits
 
-**Decision**: Keep the existing 12 synthetic seed items (9 reference, 2 CI-LIMS mapping, 1 submission). They are below the 25-item `batch-write-item` limit, so no chunking is needed.
+**Decision**: Seed synthetic reference data and CI-to-LIMS mappings only. LIMS owns submissions and drafts; the local LIMS mock keeps draft state in memory for E2E tests.
 
-**Rationale**: The clarification (Q3) requires all three tables. The existing seed covers them with synthetic data. Checked: the reference seed contains three `REF#SPECIES` records (CHICKEN, CATTLE, SHEEP), which is what `getSpecies` reads.
+**Rationale**: DynamoDB is retained only for data that the Backend owns. Keeping draft data in the local database would test an obsolete persistence path and diverge from production, where LIMS is authoritative.
 
 **Note**: `init.sh` should fail fast if a future seed file exceeds 25 items, so the limit is not hit silently. Added to the tasks rather than built now.
 

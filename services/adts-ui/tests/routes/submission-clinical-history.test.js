@@ -18,9 +18,7 @@ describe('Submission clinical history page', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          displayReference: 1,
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetSpecies') {
@@ -242,9 +240,7 @@ describe('Submission clinical history page', () => {
       }
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          displayReference: 1,
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=CHICKEN') {
@@ -346,15 +342,16 @@ describe('Submission clinical history page', () => {
         sampleTakenDate: '2024-02-29'
       })
     expect(revisit.request.response.source.context.submissionFormState).toMatchObject({
-      draftId: '123e4567-e89b-12d3-a456-426614174000',
-      draftRevision: 1
+        draftId: '123e4567-e89b-12d3-a456-426614174000'
     })
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'clinicalHistory',
-      formData: { clinicalHistory: { sampleTakenDate: '2024-02-29' } }
+      draftSubmissionId: '123e4567-e89b-12d3-a456-426614174000',
+      dateSamplesTaken: '29/02/2024',
+      clinicalSign1Id: 'AB_FAEC',
+      previousSubmissionContactByPhone: false
     })
     expect(revisit.payload).toContain('name="sampleTakenDate-day" type="text" value="29"')
     expect(revisit.payload).toContain('name="sampleTakenDate-month" type="text" value="02"')

@@ -16,7 +16,7 @@ test.describe('Dashboard workflows', () => {
     await openDraftSearchResults(page)
     await page.getByRole('link', { name: 'Cancel draft 7', exact: true }).click()
 
-    await expect(page).toHaveURL(/\/drafts\/internal-draft-7\/cancel$/)
+    await expect(page).toHaveURL(/\/drafts\/7\/cancel$/)
     await expect(page.getByRole('heading', { name: 'Cancel submission' })).toBeVisible()
     await expect(page.getByText('All the submission data will be lost.')).toBeVisible()
     await expect(page).toHaveScreenshot('dashboard-draft-cancel-confirmation.png', { fullPage: true })

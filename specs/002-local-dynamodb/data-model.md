@@ -1,6 +1,8 @@
 # Data Model: Local DynamoDB Test Tables
 
-This describes the three tables the local DynamoDB mirrors, the access patterns they serve, and the synthetic fixtures loaded by the seeded state. The authoritative production model is [docs/test-database.md](../../docs/test-database.md). The table definitions live in [local/dynamodb/tables/](../../local/dynamodb/tables/) and the fixtures in [local/dynamodb/seed/](../../local/dynamodb/seed/).
+The local DynamoDB instance mirrors only the Backend-owned data: reference data and authenticated CI-to-LIMS mappings. LIMS owns submissions and drafts. E2E tests use the in-memory LIMS mock for draft creation, updates, search, retrieval, and cancellation.
+
+The production model is documented in [docs/test-database.md](../../docs/test-database.md). Table definitions live in [local/dynamodb/tables/](../../local/dynamodb/tables/) and synthetic fixtures in [local/dynamodb/seed/](../../local/dynamodb/seed/).
 
 All tables use on-demand billing (`PAY_PER_REQUEST`), which is the local equivalent of the production setting and needs no capacity planning.
 
@@ -17,64 +19,33 @@ All tables use on-demand billing (`PAY_PER_REQUEST`), which is the local equival
 | `ByName` | `GSI2PK` / `GSI2SK` | ALL | Look up by name (`NAME#<TYPE>` / lowercase name) |
 | `ByAvian` | `GSI3PK` / `GSI3SK` | ALL | Species by avian flag (`AVIAN#SPECIES#1` or `#0`); the species `GSI3SK` matches `SK` |
 
-**Access pattern used by the backend**: `GET /GetSpecies` queries `PK = REF#SPECIES` on the base table and pages through results using `ExclusiveStartKey`. See [species.js](../../services/adts-backend/src/data/species.js).
-
-## Table: `adts-submissions`
-
-| Key | Attribute | Notes |
-|-----|-----------|-------|
-| Partition key | `PK` (String) | `SUBMISSION#<submissionId>` |
-
-| Index | Keys | Used for |
-|-------|------|----------|
-| `ByUser` | `GSI1PK` (`USER#<userId>`) / `GSI1SK` (`UPDATED#<ISO timestamp>#<submissionId>`) | List a user's submissions, newest first |
-| `ByPractice` | `GSI2PK` (`PRACTICE#<practiceId>`) / `GSI2SK` (same shape) | List a practice's submissions |
-
-Attributes: `submissionId`, `practiceId`, `userId`, `formData` (JSON string), `createdAt`, `updatedAt`.
+**Access pattern used by the Backend**: `GET /GetSpecies` queries `PK = REF#SPECIES` on the base table and pages through results using `ExclusiveStartKey`. See [species.js](../../services/adts-backend/src/data/species.js).
 
 ## Table: `adts-ci-lims-mapping`
 
 | Key | Attribute | Notes |
 |-----|-----------|-------|
-| Partition key | `PK` (String) | The CI user identifier |
+| Partition key | `PK` (String) | The authenticated CI user identifier |
 
-Attributes: `ciID`, `limsId`. No indexes.
+Attributes: `ciID`, `limsId`. No indexes. The Backend uses this mapping to obtain the trusted LIMS practice ID for draft operations; a browser-supplied `pvsId` is not trusted.
 
-## Synthetic fixtures (seeded state)
+## Synthetic fixtures
 
-All values are synthetic. The seeded state is loaded by `test-db.sh reset` (default) and by `SEED_DATA=true` at start-up.
+All values are synthetic. The seeded state is loaded by `test-db.sh reset` (default) and by `SEED_DATA=true` at start-up. It includes reference records for common species and associated animal details, plus CI-to-LIMS mapping records for local authentication tests.
 
-| Table | Count | Entities |
-|-------|-------|----------|
-| `adts-reference-data` | 26 | Species `CHICKEN` (avian), `CATTLE`, `SHEEP`; breeds `HOLSTEIN` (for CATTLE); purposes `DAIRY` (for CATTLE); ages `ADULT`, `CALF`; housings `HOUSED`, `OUTDOOR` (non-avian), `AVIARY` (avian); sexes `FEMALE`, `MALE`, `MIXED`; organic accreditation applicability (non-avian); ten sample counties spread alphabetically from the v1 `counties.csv` (loaded from `adts-reference-counties.json`); practice `PRACTICE-123`; information message `WELCOME` |
-| `adts-submissions` | 4 | `submission-123` for `practice-123`, submitted by `user-456`; Drafts `draft-001` and `draft-002` for Acme Farm and `draft-003` for Beta Farm |
-| `adts-ci-lims-mapping` | 2 | `USER-123` to `LIMS-456789`; `USER-456` to `LIMS-987654` |
-
-Total: 24 items, below the 25-item `BatchWriteItem` limit for each table, so the seed loads in one batch per table.
-
-The Draft fixtures are searchable through `GET /submissions?status=draft`. Client and clinician filters are case-insensitive substring matches; `submitted-date` uses the dashboard's rolling date periods.
-
-| Submission | Client | Clinician | Submitted at (UTC) | Expected in `6_months` |
-|------------|--------|-----------|--------------------|------------------------|
-| `draft-001` | Acme Farm | Dr Alice Morgan | 2026-10-20 | Yes |
-| `draft-002` | Acme Farm | Dr Bob Jones | 2026-09-10 | Yes |
-| `draft-003` | Beta Farm | Dr Alice Morgan | 2025-02-01 | No |
-
-### Coverage relative to `docs/test-database.md`
-
-The production document lists more reference types (for example further species, breeds, and purposes) than the seed contains. The seed is a deliberate subset: it covers each table, each index, and every access pattern the backend uses. Add types only when a test needs them, so the fixture set stays small and easy to review.
+No submission or draft records are stored in DynamoDB or included in its fixtures. Draft E2E state lives in the LIMS mock's in-memory store and is cleared by restarting the mock or calling its reset endpoint.
 
 ## Empty state
 
-With `SEED_DATA=false` or `RESET` in empty mode, the three tables are created with keys and indexes but contain no items. Queries return an empty result, and FR-009 requires that a failed query is reported as an error, not as empty.
+With `SEED_DATA=false`, the two tables are created with their keys and indexes but contain no items. Queries return an empty result, and database failures must be reported as errors rather than successful empty results.
 
 ## Validation rules
 
 - Every seed item must include the table's key attributes (`PK`, and `SK` for reference data).
 - Index attributes are present only on items that should appear in that index. Items without `GSI*` attributes are omitted from the index (sparse index behaviour).
-- Seed files must stay within 25 items per table per batch (`init.sh` enforces this in the implementation).
+- Seed files must stay within 25 items per table per batch (`init.sh` enforces this).
 - No seed value may be a real person, practice, animal, or identifier.
 
 ## Test-run identifier
 
-Each test run exports `TEST_RUN_ID`. Any test that writes items must include it in a key or attribute, so runs can be told apart. No current test writes records, so this is a convention until one does (research §8).
+Each test run exports `TEST_RUN_ID`. Any test that writes DynamoDB items must include it in a key or attribute, so runs can be told apart. The current DynamoDB integration tests do not write records.

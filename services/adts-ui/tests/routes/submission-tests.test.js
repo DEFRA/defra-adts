@@ -85,9 +85,7 @@ describe('Submission choose tests page', () => {
       }
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          displayReference: 1,
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       return new Response('{}', { status: 404 })
@@ -512,22 +510,13 @@ describe('Submission choose tests page', () => {
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'chooseTests',
-      formData: {
-        chooseTests: {
-          advice: 'no',
-          tests: [{
-            productId: product.productId,
-            name: product.name,
-            price: product.price,
-            productType: product.productType,
-            maximumTurnaround: product.maximumTurnaround,
-            averageTurnaround: product.averageTurnaround,
-            sampleTypes: product.sampleTypes,
-            quantity: 1
-          }]
-        }
-      }
+      animalSpeciesId: '1',
+      products: [{
+        productId: product.productId,
+        productType: product.productType,
+        animalSamples: [],
+        sampleTypes: [{ packageProductId: '', sampleType: 'SWAB' }]
+      }]
     })
   })
 

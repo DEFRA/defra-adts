@@ -14,7 +14,7 @@
 
 - Q: When the end-to-end suite starts the backend, should it always point at the local DynamoDB without any extra setup, or only when a developer opts in? → A: Always local by default; the test setup configures the endpoint itself.
 - Q: Before each test suite runs, should the local database be automatically reset to the seeded fixture state, or should developers reset it manually? → A: Automatically reset before each integration and E2E suite.
-- Q: Should the standard fixtures include records for every table (reference data, submissions, and the CI–LIMS mapping), or only the species reference data? → A: Seed all three tables with synthetic fixtures.
+- Q: Which local DynamoDB tables should the standard fixtures cover? → A: Seed reference data and CI-to-LIMS mappings only. LIMS owns submissions and drafts; E2E draft state is kept by the in-memory LIMS mock.
 - Q: Should CI pipelines run backend integration and E2E tests against this local DynamoDB container, instead of a hosted environment? → A: Yes, CI starts the same local container and runs integration and E2E tests against it.
 - Q: When a developer runs the integration or E2E tests, should the test command start the local DynamoDB container and wait for it to be ready, or should the developer start it beforehand? → A: The test command starts the container, waits until it is healthy, and fails clearly if it cannot start.
 
@@ -76,7 +76,7 @@ A developer prepares a clean test environment or an empty database when a test n
 
 - **FR-001**: The repository MUST provide a locally runnable DynamoDB instance for backend integration and end-to-end testing. The integration and end-to-end test commands MUST start this instance, wait until it is healthy, and fail with a clear error if it cannot start.
 - **FR-002**: The local instance MUST provide the tables required by the backend's supported data access patterns, consistent with the repository's documented test data model.
-- **FR-003**: The local instance MUST be loadable with a stable, documented set of synthetic representative test records for all required tables: reference data (including species), submissions, and the CI–LIMS mapping.
+- **FR-003**: The local instance MUST be loadable with stable, documented synthetic records for reference data (including species) and CI-to-LIMS mappings. It MUST NOT store submission or draft records; E2E tests MUST use the LIMS mock for draft state.
 - **FR-004**: A developer MUST be able to run the local database and backend integration tests without access to a hosted AWS environment. CI pipelines MUST be able to run backend integration and end-to-end tests against the same local container without hosted AWS access.
 - **FR-005**: End-to-end test runs MUST connect backend data requests to the local test database by default, with the endpoint configured by the test setup itself, and MUST NOT depend on hosted AWS credentials or data.
 - **FR-006**: Developers MUST be able to select an empty database when tests need to provide their own records.

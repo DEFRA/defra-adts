@@ -95,7 +95,7 @@ These files have **not** been provided or inspected in this exercise. Do not inv
 - Does the Submission Service validate and transform domain objects, or forward already-validated LIMS-compatible payloads?
 - How are callers authenticated/authorized, and how is PVS ownership enforced?
 - How are transport errors and LIMS business errors represented to Backend consumers?
-- What is the policy for retries, timeouts and ambiguous outcomes of draft confirmation/cancellation?
+- What LIMS mutation-idempotency guarantee or reconciliation procedure should be used if the configured retries replay a create, confirmation, or cancellation after a lost response?
 - How are LIMS certificates trusted in each environment?
 - Are result/report payloads JSON, files or other media types?
 - Is there an authoritative LIMS API specification or test environment against which to verify these observations?

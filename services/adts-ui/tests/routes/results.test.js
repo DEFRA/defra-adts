@@ -87,10 +87,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('<option value="show_all" selected>Show all</option>')
   })
 
-  test('sends the local draft owner when showing all statuses in development', async () => {
-    const originalEnv = { NODE_ENV: process.env.NODE_ENV, owner: process.env.LOCAL_DRAFT_OWNER_ID }
-    process.env.NODE_ENV = 'development'
-    process.env.LOCAL_DRAFT_OWNER_ID = 'user-456'
+  test('does not send local draft-owner metadata when showing all statuses', async () => {
     const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       results: [],
       totalCount: 0
@@ -102,29 +99,20 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
       }
     })
 
-    try {
-      await route.handler({
-        query: { client: '', clinician: '', status: 'show_all', 'submitted-date': '' },
-        yar: { set: jest.fn(), touch: jest.fn() },
-        server: {
-          app: {
-            authMode: 'mock',
-            getAuthSession: () => ({})
-          }
+    await route.handler({
+      query: { client: '', clinician: '', status: 'show_all', 'submitted-date': '' },
+      yar: { set: jest.fn(), touch: jest.fn() },
+      server: {
+        app: {
+          authMode: 'mock',
+          getAuthSession: () => ({})
         }
-      }, {
-        view: jest.fn()
-      })
-    } finally {
-      process.env.NODE_ENV = originalEnv.NODE_ENV
-      if (originalEnv.owner === undefined) {
-        delete process.env.LOCAL_DRAFT_OWNER_ID
-      } else {
-        process.env.LOCAL_DRAFT_OWNER_ID = originalEnv.owner
       }
-    }
+    }, {
+      view: jest.fn()
+    })
 
-    expect(fetchMock.mock.calls[0][1]).toEqual({ headers: { 'x-local-draft-owner-id': 'user-456' } })
+    expect(fetchMock.mock.calls[0][1]).toBeUndefined()
   })
 
   test('should accurately bind LIMS adapter payloads into GOV.UK layout elements', async () => {
@@ -289,11 +277,10 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.payload).toContain('href="/drafts/4457/cancel">Cancel draft 4457</a>')
   })
 
-  test('shows a draft display reference while keeping the UUID in draft action URLs', async () => {
+  test('shows the LIMS draft ID and uses it in draft action URLs', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       results: [{
-        id: 'internal-uuid',
-        displayReference: 12,
+        id: 'LIMS-DRAFT-12',
         statuses: ['Draft'],
         isDraft: true,
         samplesTo: '---',
@@ -311,10 +298,9 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     const response = await server.inject({ method: 'GET', url: '/results?status=draft' })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft ID: 12')
-    expect(response.payload).toContain('Continue draft 12')
-    expect(response.payload).toContain('href="/drafts/internal-uuid/continue"')
-    expect(response.payload).not.toContain('Draft ID: internal-uuid')
+    expect(response.payload).toContain('Draft ID: LIMS-DRAFT-12')
+    expect(response.payload).toContain('Continue draft LIMS-DRAFT-12')
+    expect(response.payload).toContain('href="/drafts/LIMS-DRAFT-12/continue"')
   })
 
   test('should render a cancelled submission with the GOV.UK grey status tag', async () => {
@@ -366,8 +352,7 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
   test('shows cancelled drafts in search without submission actions', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       results: [{
-        id: 'internal-uuid',
-        displayReference: 12,
+        id: 'LIMS-DRAFT-12',
         statuses: ['Cancelled'],
         isDraft: true,
         samplesTo: '---',
@@ -388,11 +373,11 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('Draft ID: 12')
+    expect(response.payload).toContain('Draft ID: LIMS-DRAFT-12')
     expect(response.payload).toContain('govuk-tag--purple')
     expect(response.payload).toContain('Cancelled')
-    expect(response.payload).not.toContain('Continue draft 12')
-    expect(response.payload).not.toContain('View submission internal-uuid')
+    expect(response.payload).not.toContain('Continue draft LIMS-DRAFT-12')
+    expect(response.payload).not.toContain('View submission LIMS-DRAFT-12')
   })
 
   test.each(['Tests complete', 'All tests complete'])(
@@ -517,6 +502,9 @@ describe('UI Results Card Rendering Integration Pipeline', () => {
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('0 submissions matching criteria')
     expect(response.payload).toContain('No records found matching your query criteria.')
+    expect(response.payload).toContain(
+      'We could not load submissions. Please try again later or contact ADTS.'
+    )
   })
 
   test('should preserve an empty submitted-date filter', async () => {

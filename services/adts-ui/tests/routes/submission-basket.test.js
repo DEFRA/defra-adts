@@ -6,7 +6,6 @@ const getCookieHeader = (response) => response.headers['set-cookie']?.[0]?.split
 
 const basketState = (items) => ({
   draftId: '123e4567-e89b-12d3-a456-426614174000',
-  draftRevision: 1,
   formData: {
     clientDetails: { name: 'Acme Farm' },
     basket: { items }
@@ -98,9 +97,7 @@ describe('Submission basket page', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          displayReference: 1,
-          revision: 2
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 200 })
       }
       return new Response('[]', { status: 200 })
@@ -266,15 +263,12 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'basket',
-      formData: {
-        chooseTests: {
-          tests: [{ productId: 'TC0452', name: 'Salmonella test', testCode: 'TC0452', price: 10.1 }]
-        }
-      }
+    const savedPayload = JSON.parse(saveRequest[1].body)
+    expect(savedPayload).toMatchObject({
+      draftSubmissionId: '123e4567-e89b-12d3-a456-426614174000',
+      products: [{ productId: 'TC0452' }]
     })
-    expect(JSON.parse(saveRequest[1].body).formData).not.toHaveProperty('basket')
+    expect(savedPayload).not.toHaveProperty('formData')
 
     const refreshed = await server.inject({
       method: 'GET',

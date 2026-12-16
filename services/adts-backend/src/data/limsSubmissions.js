@@ -46,6 +46,7 @@ const toResult = (item) => {
     key,
     result: {
       id,
+      isDraft: Boolean(item.draftSubmissionId && !item.submissionId),
       statuses: [nullishFallback(statusLabels[key], nullishFallback(item.status, '---'))],
       limsResultsAvailable: item.resultsAvailable === true,
       samplesOverdue: item.samplesOverdue === true,

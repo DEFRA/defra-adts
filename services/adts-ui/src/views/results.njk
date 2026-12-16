@@ -30,7 +30,7 @@
         <p class="govuk-body govuk-!-font-weight-bold">{{ totalCount }} submissions matching criteria</p>
 
         {% for submission in results %}
-          {% set draftLabel = submission.displayReference or submission.id %}
+          {% set draftLabel = submission.id %}
           <div class="app-result-card govuk-!-padding-4 govuk-!-margin-bottom-4">
             
             <!-- 1. Header Flex Row: Handles multiple stacked tags dynamically -->

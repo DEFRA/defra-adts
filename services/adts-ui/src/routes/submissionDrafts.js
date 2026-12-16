@@ -1,6 +1,7 @@
 import { createUpdateDraft } from '../backend/drafts.js'
 
-export const DRAFT_SAVE_ERROR = 'We could not save your draft. Try again. Your changes have not been saved.'
+export const DRAFT_SAVE_ERROR =
+  'We could not save your draft. Please try again later or contact ADTS.'
 
 export const persistSubmissionDraft = async (
   request,
@@ -13,21 +14,14 @@ export const persistSubmissionDraft = async (
   try {
     const draft = await createUpdateDraft({
       request,
-      ...(submissionFormState.draftId && {
-        draftId: submissionFormState.draftId,
-        revision: submissionFormState.draftRevision
-      }),
-      lastSavedPage,
+      ...(submissionFormState.draftId && { draftId: submissionFormState.draftId }),
       formData
     })
 
     request.yar.set(submissionFormStateKey, {
       ...submissionFormState,
       draftId: draft.draftId,
-      ...(draft.displayReference !== undefined && {
-        displayReference: draft.displayReference
-      }),
-      draftRevision: draft.revision,
+      lastSavedPage,
       formData
     })
     request.yar.touch()

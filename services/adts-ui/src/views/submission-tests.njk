@@ -28,7 +28,7 @@
 
   {{ govukBackLink({ text: "Back", href: "/submission-03-clinical-history" }) }}
   {{ submissionProgress(4) }}
-  {{ draftReference(submissionFormState.displayReference) }}
+  {{ draftReference(submissionFormState.draftId) }}
   {{ clientSummaryBar(clientSummary) }}
 
   {% if saveError %}
@@ -39,7 +39,7 @@
     {{ govukNotificationBanner({
       type: "important",
       titleText: "Important",
-      text: "Client details could not be loaded. Refresh the page to try again."
+      text: "Client details could not be loaded. Please try again later or contact ADTS."
     }) }}
   {% endif %}
 
@@ -47,7 +47,7 @@
     {{ govukNotificationBanner({
       type: "important",
       titleText: "Important",
-      text: "Tests could not be loaded. Try again later."
+      text: "Tests could not be loaded. Please try again later or contact ADTS."
     }) }}
   {% endif %}
 

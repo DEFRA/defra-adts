@@ -64,7 +64,7 @@ describe('backend OIDC authentication', () => {
     }
   })
 
-  test('validates issuer, audience, scope, and derives an issuer-scoped owner id', async () => {
+  test('validates issuer, audience, and scope before returning the authenticated identity', async () => {
     const { privateKey, publicKey } = await generateKeyPair('RS256')
     const jwks = createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
     const provider = {
@@ -84,7 +84,6 @@ describe('backend OIDC authentication', () => {
     await expect(verifyAccessToken(token, [provider])).resolves.toEqual({
       issuer: provider.issuer,
       subject: 'subject-123',
-      ownerId: 'https://identity.example|subject-123',
       roles: []
     })
   })

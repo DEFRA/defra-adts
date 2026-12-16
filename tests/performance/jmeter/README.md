@@ -37,12 +37,9 @@ The test defaults to one thread and one request. Optional environment variables 
 | `JMETER_CONNECT_TIMEOUT_MS` | `3000` | Connection timeout |
 | `JMETER_RESPONSE_TIMEOUT_MS` | `5000` | Response timeout |
 
-Use only conservative settings against environments approved for testing. Do not run this test against production. The runner rejects URLs containing credentials; avoid putting secrets in query parameters because the target URL is included in JMeter results.
 
 ## Results and scope
 
 Each run writes a JTL result file, JMeter log, and HTML report to a unique folder under `test-results/jmeter/`. These generated files are git-ignored. The runner fails when JMeter cannot run, produces no samples, or reports any failed HTTP 200 assertion.
 
 The health endpoint test validates connectivity, the Docker runner, assertions, and report generation. It is not representative of normal application load and does not establish a performance baseline. Agree on a representative API or journey, target environment, load profile, and acceptance thresholds before using JMeter for performance sign-off.
-
-JMeter drives HTTP requests; it does not execute browser JavaScript or measure page rendering. Use the existing Playwright suite for browser journeys. CI automation for JMeter is not part of this initial setup.

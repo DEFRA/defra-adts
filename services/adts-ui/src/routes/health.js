@@ -11,6 +11,20 @@ const health = (server) => {
     },
     {
       method: 'GET',
+      path: '/connection_health/lims',
+      handler: async (_request, h) => {
+        try {
+          const response = await fetch(`${process.env.BACKEND_SERVICE_URL}/connection_health/lims`)
+          const body = await response.json().catch(() => ({ status: 'DOWN' }))
+          return h.response({ service: 'backend', ...body }).code(response.ok ? 200 : 503)
+        } catch (error) {
+          console.error('Error contacting backend: %s', error.message)
+          return h.response({ service: 'backend', status: 'DOWN' }).code(503)
+        }
+      }
+    },
+    {
+      method: 'GET',
       path: '/connection_health',
       options: {
         validate: {

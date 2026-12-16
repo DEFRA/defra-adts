@@ -131,6 +131,24 @@ const registerConnectionHealthRoute = (server) => {
   })
 }
 
+const registerLimsConnectionHealthRoute = (server) => {
+  server.route({
+    method: 'GET',
+    path: '/connection_health/lims',
+    options: { auth: false },
+    handler: async (_request, h) => {
+      try {
+        const response = await fetch(`${process.env.SUBMISSIONS_SERVICE_URL}/health/lims`)
+        const body = await response.json().catch(() => ({ status: 'DOWN' }))
+        return h.response({ service: 'submissions-service', ...body }).code(response.ok ? constants.HTTP_STATUS_OK : constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+      } catch (error) {
+        console.error('Error contacting submissions service: %s', error.message)
+        return h.response({ service: 'submissions-service', status: 'DOWN' }).code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+      }
+    }
+  })
+}
+
 const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
   const status = request.query.status?.toLowerCase()
   const ownerId = request.auth.credentials.ownerId
@@ -322,6 +340,7 @@ const createServer = async ({ docClient } = {}) => {
   await registerAuthentication(server)
   registerStaticRoutes(server)
   registerConnectionHealthRoute(server)
+  registerLimsConnectionHealthRoute(server)
   registerSubmissionsRoutes(server, getDynamoClient)
   registerDraftRoutes(server, getDynamoClient)
   registerSpeciesRoute(server, getDynamoClient)

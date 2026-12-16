@@ -85,4 +85,36 @@ describe('Healthcheck endpoint', () => {
     expect(fetch).toHaveBeenCalled()
     expect(response.statusCode).toBe(constants.HTTP_STATUS_OK)
   })
+
+  test('reports LIMS reachability through the backend without authentication', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ service: 'submissions-service', status: 'UP' }))
+
+    const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
+
+    expect(fetch).toHaveBeenCalledWith('http://localhost:3200/backend/connection_health/lims')
+    expect(response.statusCode).toBe(200)
+    expect(response.result).toEqual({ service: 'submissions-service', status: 'UP' })
+  })
+
+  test.each([
+    ['a failure status', () => Response.json({ status: 'DOWN' }, { status: 503 })],
+    ['a non-JSON body', () => new Response('bad', { status: 502 })]
+  ])('returns 503 for %s from the backend', async (_name, makeResponse) => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(makeResponse())
+
+    const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
+
+    expect(response.statusCode).toBe(503)
+    expect(response.result.status).toBe('DOWN')
+  })
+
+  test('returns 503 when the backend is unreachable', async () => {
+    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
+
+    expect(response.statusCode).toBe(503)
+    expect(response.result).toEqual({ service: 'backend', status: 'DOWN' })
+  })
 })

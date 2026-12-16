@@ -5,6 +5,7 @@ import Hapi from '@hapi/hapi'
 import Inert from '@hapi/inert'
 import Joi from 'joi'
 import { loadConfig } from './config.js'
+import { trustCertificate } from './tls.js'
 import { createLimsClient } from './clients/lims-client.js'
 import { registerHealthRoutes } from './routes/health.js'
 import { registerReferenceDataRoutes } from './routes/reference-data.js'
@@ -104,6 +105,10 @@ const createSubmissionsHandler = (limsClient) => async (request, h) => {
 }
 
 const createServer = async ({ config = loadConfig(), limsClient = createLimsClient(config.lims) } = {}) => {
+  if (config.lims.caCert) {
+    trustCertificate(config.lims.caCert)
+  }
+
   const server = Hapi.server({
     port: process.env.PORT
   })

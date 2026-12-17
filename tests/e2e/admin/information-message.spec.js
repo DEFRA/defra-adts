@@ -18,7 +18,7 @@ test.describe('Information message administration', () => {
       content: await page.getByLabel('Content').inputValue(),
       info: await page.getByLabel('Information', { exact: true }).isChecked(),
       error: await page.getByLabel('Error', { exact: true }).isChecked(),
-      display: await page.getByLabel('Display custom message on login page').isChecked()
+      display: await page.getByLabel('Display message on home page').isChecked()
     }
     await page.close()
   })
@@ -29,7 +29,7 @@ test.describe('Information message administration', () => {
     await page.getByLabel('Title').fill(original.title)
     await page.getByLabel('Content').fill(original.content)
     await page.getByLabel(original.error ? 'Error' : 'Information', { exact: true }).check()
-    await page.getByLabel('Display custom message on login page').setChecked(original.display)
+    await page.getByLabel('Display message on home page').setChecked(original.display)
     await save(page)
     await page.close()
   })
@@ -41,7 +41,7 @@ test.describe('Information message administration', () => {
     await expect(page.getByLabel('Title')).toBeVisible()
     await expect(page.getByLabel('Content')).toBeVisible()
     await expect(page.getByRole('group', { name: 'What type of message is this?' })).toBeVisible()
-    await expect(page.getByLabel('Display custom message on login page')).toBeVisible()
+    await expect(page.getByLabel('Display message on home page')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Save changes' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', PATH)
   })
@@ -51,7 +51,7 @@ test.describe('Information message administration', () => {
     await page.getByLabel('Title').fill('E2E title')
     await page.getByLabel('Content').fill('E2E content')
     await page.getByLabel('Error', { exact: true }).check()
-    await page.getByLabel('Display custom message on login page').uncheck()
+    await page.getByLabel('Display message on home page').uncheck()
     await save(page)
 
     await expect(page.getByText('Information message saved')).toBeVisible()
@@ -59,7 +59,7 @@ test.describe('Information message administration', () => {
     await expect(page.getByLabel('Title')).toHaveValue('E2E title')
     await expect(page.getByLabel('Content')).toHaveValue('E2E content')
     await expect(page.getByLabel('Error', { exact: true })).toBeChecked()
-    await expect(page.getByLabel('Display custom message on login page')).not.toBeChecked()
+    await expect(page.getByLabel('Display message on home page')).not.toBeChecked()
   })
 
   test('saving again without changes reports no changes', async ({ page }) => {

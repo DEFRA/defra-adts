@@ -9,7 +9,7 @@ Reads the message from the backend and renders the form.
 | Backend result | Page |
 |----------------|------|
 | 200 | Heading "Edit information message"; fields pre-filled |
-| 404 | Heading "Add information message"; empty fields; "Display custom message on login page" ticked |
+| 404 | Heading "Add information message"; empty fields; "Display message on home page" ticked |
 | 503 / failure | Error page content stating the message could not be loaded; no form |
 
 ## Form layout (top to bottom)
@@ -19,7 +19,7 @@ Reads the message from the backend and renders the form.
 3. "Title": single-line text input, name `title`
 4. "Content": multi-line text area, name `content`
 5. Radio group, legend "What type of message is this?", inline, name `messageType`, values `Information` and `Error`; none selected when the stored type is not valid
-6. Check box "Display custom message on login page", name `displayOnLoginPage`, value `true`
+6. Check box "Display message on home page", name `displayOnLoginPage`, value `true`
 7. Green "Save changes" button
 8. "Cancel" link to `/information-message`
 

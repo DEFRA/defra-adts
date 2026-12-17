@@ -99,7 +99,8 @@ describe('unauthenticated access', () => {
       headers: { cookie: landingCookie }
     })
 
-    expect(fetch).toHaveBeenCalledTimes(1)
+    const pvsIdLookups = fetch.mock.calls.filter(([url]) => url.endsWith('/GetPvsId'))
+    expect(pvsIdLookups).toHaveLength(1)
     expect(fetch).toHaveBeenCalledWith(
       'http://localhost:3200/GetPvsId',
       { headers: { Authorization: 'Bearer test-access-token' } }

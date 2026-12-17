@@ -9,7 +9,7 @@
 | `type` | String | Yes | `Information` or `Error`. Legacy value `INFORMATION_MESSAGE` means "not chosen" |
 | `title` | String | Yes | Sanitised plain text, 1 to 150 characters |
 | `description` | String | Yes | The Content. Sanitised plain text, 1 to 1000 characters, `\n` line breaks |
-| `isDisabled` | Boolean (`BOOL`) | Yes | Inverse of the "Display custom message on login page" box |
+| `isDisabled` | Boolean (`BOOL`) | Yes | Inverse of the "Display message on home page" box |
 | `index` | Number | No | Preserved; `1` on create |
 | `created_at` | String | No | Preserved; ISO 8601 UTC on create |
 | `updated_at` | String | Set on save | ISO 8601 UTC, written on every changing save |

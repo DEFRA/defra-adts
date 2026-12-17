@@ -1,4 +1,6 @@
+import { constants } from 'node:http2'
 import { ADMIN_USER } from '../adminAccess.js'
+import { fetchFromBackend } from './auth.js'
 
 const NOT_FOUND = 404
 const CATEGORY_BY_STATUS = {
@@ -47,3 +49,19 @@ const send = async ({ method = 'GET', body } = {}) => {
 export const getInformationMessage = () => send()
 
 export const saveInformationMessage = (values) => send({ method: 'PUT', body: values })
+
+// The message shown on the home page, or null when none is enabled. Failures never block the page.
+export const getHomePageMessage = async (request) => {
+  try {
+    const response = await fetchFromBackend(`${process.env.BACKEND_SERVICE_URL}/information-message`, request)
+    if (response.status !== constants.HTTP_STATUS_OK) {
+      return null
+    }
+
+    const { title, content, messageType } = await response.json()
+    return title && content && ['Information', 'Error'].includes(messageType) ? { title, content, messageType } : null
+  } catch (error) {
+    console.error('Unable to load the information message: %s', error.message)
+    return null
+  }
+}

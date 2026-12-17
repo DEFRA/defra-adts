@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "we need a facility to update information messages, these information messages are stored in dynamo. for this spec we are only concerned about the creation and updating of a message. we need a form that has a title box and a content box, both should sanitize the user input. there should also be a way of selecting if this message is an 'Information' message or an 'Error' message. this page will be useable by the super-admin only, please put it on the resource /information-message". Refinement: the production form screenshot is the reference for the page, and the record to maintain is the one in `local/dynamodb/seed/adts-ref-data-info-messages.json`. The page opens the form directly, the message type is held in the record's `type` field, and a "Display custom message on login page" check box drives the record's `isDisabled` field.
+**Input**: User description: "we need a facility to update information messages, these information messages are stored in dynamo. for this spec we are only concerned about the creation and updating of a message. we need a form that has a title box and a content box, both should sanitize the user input. there should also be a way of selecting if this message is an 'Information' message or an 'Error' message. this page will be useable by the super-admin only, please put it on the resource /information-message". Refinement: the production form screenshot is the reference for the page, and the record to maintain is the one in `local/dynamodb/seed/adts-ref-data-info-messages.json`. The page opens the form directly, the message type is held in the record's `type` field, and a "Display message on home page" check box drives the record's `isDisabled` field.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -18,7 +18,7 @@ A super-admin opens `/information-message` and sees the form straight away, matc
 - A "Title" single-line text box, pre-filled with the stored title.
 - A "Content" multi-line text box, pre-filled with the stored content.
 - The question "What type of message is this?" with two side-by-side radio choices, "Information" and "Error", the stored type pre-selected.
-- A "Display custom message on login page" check box, ticked when the message is enabled.
+- A "Display message on home page" check box, ticked when the message is enabled.
 - A green "Save changes" button.
 - A "Cancel" link under the button.
 
@@ -35,7 +35,7 @@ They change any of the four values and save. The stored message is updated and t
 3. **Given** the form, **When** the super-admin chooses "Save changes" without changing anything, **Then** the stored message is left as it was and they are told there were no changes to save.
 4. **Given** the form, **When** the super-admin chooses "Cancel", **Then** no changes are stored and they leave the form.
 5. **Given** the form, **When** the super-admin blanks the title or content, or no type is selected, and saves, **Then** the form is redisplayed with an error summary and a message against each failing field, the entered values are kept, and nothing is stored.
-6. **Given** the stored message has `isDisabled` false, **When** the form opens, **Then** "Display custom message on login page" is ticked; when `isDisabled` is true the box is unticked.
+6. **Given** the stored message has `isDisabled` false, **When** the form opens, **Then** "Display message on home page" is ticked; when `isDisabled` is true the box is unticked.
 7. **Given** the check box is changed and saved, **When** the page is reloaded, **Then** the box shows the saved state, and the stored `isDisabled` value is the opposite of the box (ticked stores false, unticked stores true).
 8. **Given** the stored message's type is not one of "Information" or "Error", **When** the form opens, **Then** neither radio choice is selected and the super-admin must choose one before saving.
 
@@ -51,7 +51,7 @@ When no information message has been stored yet, `/information-message` shows th
 
 **Acceptance Scenarios**:
 
-1. **Given** no stored message, **When** the super-admin opens `/information-message`, **Then** the form is shown with the heading "Add information message", empty fields, and the "Display custom message on login page" box ticked by default.
+1. **Given** no stored message, **When** the super-admin opens `/information-message`, **Then** the form is shown with the heading "Add information message", empty fields, and the "Display message on home page" box ticked by default.
 2. **Given** the empty form, **When** the super-admin enters a title and content, selects "Information" or "Error" and saves, **Then** the message is stored and a confirmation is shown.
 3. **Given** the empty form, **When** the super-admin saves with a missing title, content or type, **Then** the form is redisplayed with an error against each missing field and nothing is stored.
 4. **Given** a message was just created, **When** the super-admin reloads the page, **Then** they see the "Edit information message" form with the saved values, and no second message is created.
@@ -110,11 +110,11 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 ### Functional Requirements
 
 - **FR-001**: The system MUST provide a page at `/information-message` that shows the information message form directly, without an intermediate list.
-- **FR-002**: The form MUST match the production screen: heading "Edit information message" (or "Add information message" when none exists), a "Title" text box, a "Content" multi-line text box, the question "What type of message is this?" with side-by-side radio choices "Information" and "Error", a "Display custom message on login page" check box, a green "Save changes" button and a "Cancel" link.
+- **FR-002**: The form MUST match the production screen: heading "Edit information message" (or "Add information message" when none exists), a "Title" text box, a "Content" multi-line text box, the question "What type of message is this?" with side-by-side radio choices "Information" and "Error", a "Display message on home page" check box, a green "Save changes" button and a "Cancel" link.
 - **FR-003**: The system MUST maintain the single information message held in the reference data information message record (the record shown in `adts-ref-data-info-messages.json`), pre-filling the form from its stored `title` (Title), `description` (Content) and `type` (message type) values.
 - **FR-004**: The system MUST create the message, with the same fixed identity as the existing record, when none exists, and MUST NOT create a second message once one exists.
 - **FR-005**: The system MUST hold the chosen message type in the record's `type` field as "Information" or "Error", replacing the record-kind marker value `INFORMATION_MESSAGE`.
-- **FR-005a**: The system MUST populate the "Display custom message on login page" check box from the record's `isDisabled` value, inverted: ticked when `isDisabled` is false, unticked when true.
+- **FR-005a**: The system MUST populate the "Display message on home page" check box from the record's `isDisabled` value, inverted: ticked when `isDisabled` is false, unticked when true.
 - **FR-005b**: On save, the system MUST store `isDisabled` as a true/false value that is the opposite of the check box, and MUST count a change to the box as a change to the message.
 - **FR-006**: The system MUST treat the legacy `INFORMATION_MESSAGE` type value as "no type chosen", leave both radio choices unselected, and require a choice before saving.
 - **FR-007**: The system MUST require a title, content and a type on every save, and MUST show an error summary plus a message against each missing or invalid field, without storing the change.
@@ -156,7 +156,7 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 - The type is held in the record's `type` field as requested. This replaces the record-kind marker `INFORMATION_MESSAGE` that the field holds today, so planning must confirm nothing else reads that value. The record is still identified by its partition and sort key.
 - The stored values are "Information" and "Error", matching the radio labels.
 - Angle brackets are not allowed in the title or content and are removed on save.
-- The check box is the inverse of `isDisabled`: ticking "Display custom message on login page" means the message is not disabled. This is an assumption to confirm.
+- The check box is the inverse of `isDisabled`: ticking "Display message on home page" means the message is not disabled. This is an assumption to confirm.
 - The seed file's `isDisabled` entry uses the DynamoDB binary type marker (`"B": false`), which is not valid for a true/false value; planning must correct the seed to a boolean.
 - Which parts of the service display the message, and how they use its type, is outside this feature.
 - The "Cancel" link reloads `/information-message`, discarding unsaved changes, because this page is the only one in the feature.

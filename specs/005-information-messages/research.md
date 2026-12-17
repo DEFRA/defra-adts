@@ -19,7 +19,7 @@
 | Title | `title` | sanitised, required, max 150 |
 | Content | `description` | sanitised, required, max 1000, line breaks kept |
 | Type | `type` | `Information` or `Error` (replaces the marker `INFORMATION_MESSAGE`) |
-| Display custom message on login page | `isDisabled` | boolean, stored as the inverse of the box |
+| Display message on home page | `isDisabled` | boolean, stored as the inverse of the box |
 
 - **Decision**: Store `type` as `Information` / `Error`, matching the radio labels. Treat any other stored value, including the legacy `INFORMATION_MESSAGE`, as "no type chosen".
 - **Rationale**: Searching `services/` and `local/` found nothing that reads `type = INFORMATION_MESSAGE`; the record is found by its partition and sort key. Changing the field is therefore safe for current code. Any future reader must treat the field as the message type.

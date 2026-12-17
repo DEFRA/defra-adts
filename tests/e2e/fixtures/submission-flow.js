@@ -21,5 +21,24 @@ export const test = base.extend({
     await expect(page).toHaveURL(/\/submission-03-clinical-history$/)
     await expect(page.getByRole('heading', { level: 1, name: '3. Clinical history' })).toBeVisible()
     await use(page)
+  },
+
+  testsPage: async ({ clinicalHistoryPage }, use) => {
+    const page = clinicalHistoryPage
+    const sampleTakenDate = page.getByRole('group', { name: 'Date the sample was taken' })
+    await sampleTakenDate.getByRole('textbox', { name: 'Day' }).fill('12')
+    await sampleTakenDate.getByRole('textbox', { name: 'Month' }).fill('2')
+    await sampleTakenDate.getByRole('textbox', { name: 'Year' }).fill('2026')
+    await page.getByRole('group', { name: 'Have you contacted us about the same case?' })
+      .getByRole('radio', { name: 'No', exact: true }).check()
+
+    const clinicalSigns = page.getByRole('group', { name: 'Select clinical signs in order of importance' })
+    for (const sign of ['Skin', 'Abortion', 'Respiratory']) {
+      await clinicalSigns.getByRole('checkbox', { name: sign, exact: true }).check()
+    }
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(page).toHaveURL(/\/submission-04-tests$/)
+    await use(page)
   }
 })

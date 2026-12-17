@@ -23,6 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const createDynamoClientGetter = (docClient) => {
   let dynamoClient = docClient
+  
   return () => {
     dynamoClient ??= createDocumentClient()
     return dynamoClient

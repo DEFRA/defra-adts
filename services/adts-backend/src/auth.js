@@ -104,6 +104,43 @@ const loadProviders = async () => {
   ])
 }
 
+const getCurrentOrganisationId = (payload) => {
+  const { currentRelationshipId, relationships } = payload
+  if (!Array.isArray(relationships)) {
+    throw new Error('Token relationships claim is missing or invalid')
+  }
+
+  const matchingRelationships = relationships.filter((relationship) => {
+    if (typeof relationship === 'string') {
+      return relationship.split(':')[0] === currentRelationshipId
+    }
+
+    return (
+      relationship &&
+      typeof relationship === 'object' &&
+      relationship.relationshipId === currentRelationshipId
+    )
+  })
+
+  if (matchingRelationships.length !== 1) {
+    throw new Error(
+      `Expected one organisation for current relationship ${currentRelationshipId}; ` +
+        `found ${matchingRelationships.length}`
+    )
+  }
+
+  const selectedRelationship = matchingRelationships[0]
+  const organisationId = typeof selectedRelationship === 'string'
+    ? selectedRelationship.split(':')[1]
+    : selectedRelationship.organisationId
+
+  if (typeof organisationId !== 'string' || !organisationId.trim()) {
+    throw new Error(`Organisation ID is missing for current relationship ${currentRelationshipId}`)
+  }
+
+  return organisationId
+}
+
 export const verifyAccessToken = async (token, providers) => {
   const unverified = decodeJwt(token)
   const provider = providers.find(({ issuer }) => issuer === unverified.iss)
@@ -121,6 +158,21 @@ export const verifyAccessToken = async (token, providers) => {
   }
 
   if (
+    typeof payload.id !== 'string' ||
+    payload.id.length === 0 ||
+    typeof payload.email !== 'string' ||
+    payload.email.length === 0 ||
+    (payload.roles !== undefined && !Array.isArray(payload.roles)) ||
+    typeof payload.currentRelationshipId !== 'string' ||
+    payload.currentRelationshipId.length === 0 ||
+    !Array.isArray(payload.relationships)
+  ) {
+    throw new Error('Token user claims are missing or invalid')
+  }
+
+  const organisationId = getCurrentOrganisationId(payload)
+
+  if (
     provider.requiredScope &&
     !String(payload.scp || '').split(/\s+/).includes(provider.requiredScope)
   ) {
@@ -131,7 +183,10 @@ export const verifyAccessToken = async (token, providers) => {
     issuer: provider.issuer,
     subject: payload.sub,
     ownerId: `${provider.issuer}|${payload.sub}`,
-    roles: Array.isArray(payload.roles) ? payload.roles : []
+    roles: Array.isArray(payload.roles) ? payload.roles : [],
+    firstname: payload.firstname,
+    lastname: payload.lastname,
+    organisationId
   }
 }
 

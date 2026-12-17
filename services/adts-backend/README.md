@@ -11,7 +11,10 @@ The UI performs the browser-facing OIDC sign-in and sends its access token to
 this API as a bearer token. In production, set `AUTH_MODE=live`. The backend
 loads OIDC discovery metadata and validates the token signature, issuer,
 audience, expiry, subject, and the Entra API scope before using its subject as
-the draft owner. The backend accepts both providers:
+the draft owner. It resolves the Defra ID `organisationId` by matching the
+verified token's `currentRelationshipId` to exactly one entry in
+`relationships`; missing, unmatched, or ambiguous relationships are rejected.
+The backend accepts both providers:
 
 | Provider | Required live configuration |
 | --- | --- |

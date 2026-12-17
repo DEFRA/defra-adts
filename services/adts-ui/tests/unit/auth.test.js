@@ -54,6 +54,38 @@ describe('unauthenticated access', () => {
     expect(response.headers['set-cookie']).toBeDefined()
   })
 
+  test.each([
+    ['dashboard', '/', '/'],
+    ['original protected path', '/results?status=submitted', '/results?status=submitted']
+  ])('redirects to the %s after a successful OIDC callback', async (_description, requestPath, expectedLocation) => {
+    setEnv({
+      NODE_ENV: 'development',
+      AUTH_PROVIDER: 'defra-id',
+      AUTH_MODE: 'mock',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+
+    const cookieHeader = (response) => response.headers['set-cookie']
+      .map((cookie) => cookie.split(';')[0])
+      .join('; ')
+
+    const signIn = await server.inject({ method: 'GET', url: requestPath })
+    const start = await server.inject({
+      method: 'GET',
+      url: signIn.headers.location,
+      headers: { cookie: cookieHeader(signIn) }
+    })
+    const callback = await server.inject({
+      method: 'GET',
+      url: start.headers.location,
+      headers: { cookie: cookieHeader(start) }
+    })
+
+    expect(callback.statusCode).toBe(302)
+    expect(callback.headers.location).toBe(expectedLocation)
+  })
+
   test('loads the signed-in user LIMS ID once and stores it in the session', async () => {
     setEnv({
       NODE_ENV: 'development',

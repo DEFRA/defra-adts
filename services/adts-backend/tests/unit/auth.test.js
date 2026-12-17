@@ -73,7 +73,16 @@ describe('backend OIDC authentication', () => {
       requiredScope: 'access_as_user',
       jwks
     }
-    const token = await new SignJWT({ scp: 'openid access_as_user' })
+    const token = await new SignJWT({
+      scp: 'openid access_as_user',
+      id: 'user-123',
+      email: 'user@example.com',
+      firstname: 'Ada',
+      lastname: 'Lovelace',
+      roles: [],
+      currentRelationshipId: 'relationship-123',
+      relationships: ['relationship-123:organisation-123:Example Org:0:Vet:0']
+    })
       .setProtectedHeader({ alg: 'RS256' })
       .setIssuer(provider.issuer)
       .setAudience(provider.audience)
@@ -85,8 +94,84 @@ describe('backend OIDC authentication', () => {
       issuer: provider.issuer,
       subject: 'subject-123',
       ownerId: 'https://identity.example|subject-123',
-      roles: []
+      roles: [],
+      firstname: 'Ada',
+      lastname: 'Lovelace',
+      organisationId: 'organisation-123'
     })
+  })
+
+  test('derives organisation ID from the selected relationship in the verified token', async () => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256')
+    const provider = {
+      issuer: 'https://identity.example',
+      audience: 'adts-api',
+      jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+    }
+    const token = await new SignJWT({
+      id: 'user-123',
+      email: 'user@example.com',
+      currentRelationshipId: 'relationship-2',
+      relationships: [
+        'relationship-1:organisation-1:First Org:0:Vet:0',
+        'relationship-2:organisation-2:Second Org:0:Vet:0'
+      ]
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(provider.issuer)
+      .setAudience(provider.audience)
+      .setSubject('subject-123')
+      .setExpirationTime('5m')
+      .sign(privateKey)
+
+    await expect(verifyAccessToken(token, [provider])).resolves.toMatchObject({
+      organisationId: 'organisation-2'
+    })
+  })
+
+  test.each([
+    [
+      'no matching relationship',
+      'relationship-2',
+      ['relationship-1:organisation-1:First Org:0:Vet:0'],
+      'found 0'
+    ],
+    [
+      'duplicate matching relationships',
+      'relationship-1',
+      [
+        'relationship-1:organisation-1:First Org:0:Vet:0',
+        'relationship-1:organisation-2:Second Org:0:Vet:0'
+      ],
+      'found 2'
+    ],
+    [
+      'a matching relationship without an organisation ID',
+      'relationship-1',
+      ['relationship-1::First Org:0:Vet:0'],
+      'Organisation ID is missing'
+    ]
+  ])('rejects a token with %s', async (_description, currentRelationshipId, relationships, error) => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256')
+    const provider = {
+      issuer: 'https://identity.example',
+      audience: 'adts-api',
+      jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+    }
+    const token = await new SignJWT({
+      id: 'user-123',
+      email: 'user@example.com',
+      currentRelationshipId,
+      relationships
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(provider.issuer)
+      .setAudience(provider.audience)
+      .setSubject('subject-123')
+      .setExpirationTime('5m')
+      .sign(privateKey)
+
+    await expect(verifyAccessToken(token, [provider])).rejects.toThrow(error)
   })
 
   test('exposes the configured authentication mode to route handlers', async () => {
@@ -153,14 +238,19 @@ describe('backend OIDC authentication', () => {
     }])).rejects.toThrow('Token subject is missing')
   })
 
-  test('accepts tokens without a required scope and returns token roles', async () => {
+  test('accepts tokens without a required scope and defaults missing roles to an empty array', async () => {
     const { privateKey, publicKey } = await generateKeyPair('RS256')
     const provider = {
       issuer: 'https://identity.example',
       audience: 'adts-api',
       jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
     }
-    const token = await new SignJWT({ roles: ['veterinarian'] })
+    const token = await new SignJWT({
+      id: 'user-123',
+      email: 'user@example.com',
+      currentRelationshipId: 'relationship-123',
+      relationships: ['relationship-123:organisation-123:Example Org:0:Vet:0']
+    })
       .setProtectedHeader({ alg: 'RS256' })
       .setIssuer(provider.issuer)
       .setAudience(provider.audience)
@@ -169,9 +259,38 @@ describe('backend OIDC authentication', () => {
       .sign(privateKey)
 
     await expect(verifyAccessToken(token, [provider])).resolves.toMatchObject({
-      roles: ['veterinarian']
+      roles: []
     })
   })
+
+  test.each(['id', 'email', 'currentRelationshipId', 'relationships'])(
+    'rejects a token without the %s user claim',
+    async (missingClaim) => {
+      const { privateKey, publicKey } = await generateKeyPair('RS256')
+      const claims = {
+        id: 'user-123',
+        email: 'user@example.com',
+        currentRelationshipId: 'relationship-123',
+        relationships: []
+      }
+      delete claims[missingClaim]
+      const provider = {
+        issuer: 'https://identity.example',
+        audience: 'adts-api',
+        jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+      }
+      const token = await new SignJWT(claims)
+        .setProtectedHeader({ alg: 'RS256' })
+        .setIssuer(provider.issuer)
+        .setAudience(provider.audience)
+        .setSubject('subject-123')
+        .setExpirationTime('5m')
+        .sign(privateKey)
+
+      await expect(verifyAccessToken(token, [provider]))
+        .rejects.toThrow('Token user claims are missing or invalid')
+    }
+  )
 
   test('rejects a token with the expected audience but without the API scope', async () => {
     const { privateKey, publicKey } = await generateKeyPair('RS256')
@@ -181,7 +300,14 @@ describe('backend OIDC authentication', () => {
       requiredScope: 'access_as_user',
       jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
     }
-    const token = await new SignJWT({ scp: 'openid' })
+    const token = await new SignJWT({
+      scp: 'openid',
+      id: 'user-123',
+      email: 'user@example.com',
+      roles: [],
+      currentRelationshipId: 'relationship-123',
+      relationships: ['relationship-123:organisation-123:Example Org:0:Vet:0']
+    })
       .setProtectedHeader({ alg: 'RS256' })
       .setIssuer(provider.issuer)
       .setAudience(provider.audience)

@@ -1,9 +1,10 @@
 # ==========================
 # OS / Base Image Issues
 # ==========================
-# Alpine packages in the defradigital/node base image; fixed versions exist (busybox 1.37.0-r32,
+# Alpine packages in the defradigital/node base image; fixed versions exist (busybox 1.37.0-r33,
 # openssl 3.5.10-r0) but are not yet in the base image. Remove when PARENT_VERSION picks them up.
 CVE-2026-140044
+CVE-2026-38754
 CVE-2026-107494
 
 # ==========================

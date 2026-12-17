@@ -23,6 +23,7 @@ const registerFailureLogging = (server) => {
   server.ext('onPreResponse', (request, h) => {
     const response = request.response
     const statusCode = response.isBoom ? response.output.statusCode : response.statusCode
+    
     if (statusCode >= constants.HTTP_STATUS_BAD_REQUEST) {
       logDiagnosticEvent(console, {
         level: statusCode >= constants.HTTP_STATUS_INTERNAL_SERVER_ERROR ? 'error' : 'warn',

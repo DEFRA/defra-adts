@@ -93,7 +93,7 @@ describe('LIMS draft routes', () => {
     )).toBe(false)
   })
 
-  test('infers the basket resume page from LIMS products and animal samples', async () => {
+  test('continues a LIMS draft with its selected test restored to the basket', async () => {
     const fetchMock = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       if (String(url).endsWith('/drafts/draft-001')) {
         return jsonResponse(limsDraft({
@@ -108,6 +108,18 @@ describe('LIMS draft routes', () => {
       }
       if (String(url).endsWith('/GetSpecies')) {
         return jsonResponse([{ speciesId: '7', name: 'Sheep' }])
+      }
+      if (String(url).startsWith('http://localhost:3200/v1/products?')) {
+        return jsonResponse([{
+          productId: 'TC0101',
+          name: 'Primary bacterial culture and presumptive identification',
+          productType: 'TEST',
+          price: 20.7,
+          sampleTypes: [
+            { sampleId: 'FAECES', sampleName: 'Faeces', isPooled: false },
+            { sampleId: 'SWAB', sampleName: 'Swab', isPooled: false }
+          ]
+        }])
       }
       return jsonResponse([])
     })
@@ -124,11 +136,30 @@ describe('LIMS draft routes', () => {
       lastSavedPage: 'basket',
       formData: {
         chooseTests: {
-          tests: [{ productId: 'TC0101', samples: [{ sampleId: 'SWAB' }] }]
+          tests: [{
+            productId: 'TC0101',
+            name: 'Primary bacterial culture and presumptive identification',
+            price: 20.7,
+            samples: [{ sampleId: 'SWAB' }],
+            sampleType: 'SWAB'
+          }]
         }
       }
     })
-    expect(fetchMock.mock.calls).toHaveLength(2)
+    expect(fetchMock.mock.calls.some(([url]) =>
+      String(url) === 'http://localhost:3200/v1/products?filter=TC0101&species=7'
+    )).toBe(true)
+
+    const basketResponse = await server.inject({
+      method: 'GET',
+      url: '/submission-05-basket',
+      headers: { cookie: getCookieHeader(response) }
+    })
+
+    expect(basketResponse.statusCode).toBe(200)
+    expect(basketResponse.payload).toContain('Primary bacterial culture and presumptive identification')
+    expect(basketResponse.payload).toContain('£20.70')
+    expect(basketResponse.payload).toContain('value="SWAB" selected')
   })
 
   test.each([

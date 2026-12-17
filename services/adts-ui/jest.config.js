@@ -2,6 +2,7 @@ export default {
   collectCoverageFrom: [
     'src/**/*.js',
     '!src/public/**',
+    '!src/vendor/**',
     '!src/index.js',
     '!src/dev.js'
   ],

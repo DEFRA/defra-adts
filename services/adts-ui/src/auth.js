@@ -2,7 +2,7 @@ import { getAdminAccess } from './adminAccess.js'
 
 const providers = {
   'defra-id': {
-    packageName: '@defra/hapi-oidc-auth-defra-id',
+    moduleSpecifier: './vendor/hapi-oidc-auth-defra-id/index.js',
     signInPath: '/auth/defra-id/sign-in',
     startPath: '/auth/defra-id/start',
     configuration: (mode) => ({
@@ -26,7 +26,7 @@ const providers = {
     ]
   },
   entra: {
-    packageName: '@defra/hapi-oidc-auth',
+    moduleSpecifier: '@defra/hapi-oidc-auth',
     signInPath: '/auth/entra/sign-in',
     startPath: '/auth/entra/start',
     configuration: (mode) => ({
@@ -122,7 +122,7 @@ const getRuntimeConfig = () => {
 
 export async function registerAuthentication (server) {
   const { provider, mode } = getRuntimeConfig()
-  const plugin = await import(provider.packageName)
+  const plugin = await import(provider.moduleSpecifier)
   const options = {
     ...provider.configuration(mode),
     redirects: {

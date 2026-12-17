@@ -143,8 +143,10 @@
 }
 
 .app-basket-table-wrapper {
+  margin-left: -10px;
   max-width: 100%;
   overflow-x: auto;
+  padding-left: 10px;
 }
 
 .app-basket-remove {

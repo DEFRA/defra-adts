@@ -17,13 +17,15 @@ import { registerSubmissionActionRoutes } from './routes/submission-actions.js'
 import { logDiagnosticEvent } from './observability.js'
 import { createServiceError, normalizeLimsBusinessError, normalizeUpstreamStatus } from './errors.js'
 
+// comment
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const registerFailureLogging = (server) => {
   server.ext('onPreResponse', (request, h) => {
     const response = request.response
     const statusCode = response.isBoom ? response.output.statusCode : response.statusCode
-    
+
     if (statusCode >= constants.HTTP_STATUS_BAD_REQUEST) {
       logDiagnosticEvent(console, {
         level: statusCode >= constants.HTTP_STATUS_INTERNAL_SERVER_ERROR ? 'error' : 'warn',

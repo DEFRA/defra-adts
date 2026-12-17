@@ -1,6 +1,6 @@
 import { fetchFromBackend } from './auth.js'
 
-export const getSubmissionReferences = async (clientDetails = {}, request) => {
+export const getSubmissionReferences = async (request, clientDetails = {}) => {
   const query = new URLSearchParams()
   for (const [field, value] of Object.entries({
     clientId: clientDetails.clientId,

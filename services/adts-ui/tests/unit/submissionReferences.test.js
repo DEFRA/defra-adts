@@ -29,11 +29,11 @@ describe('submission references backend client', () => {
       headers: { 'Content-Type': 'application/json' }
     }))
 
-    const references = await getSubmissionReferences({
+    const references = await getSubmissionReferences(createRequest('access-token'), {
       clientId: 'C-456',
       name: 'Acme Farm',
       farmName: 'North Field'
-    }, createRequest('access-token'))
+    })
 
     expect(globalThis.fetch).toHaveBeenCalledWith(
       'http://localhost:3200/submission-references?clientId=C-456&clientName=Acme+Farm&clientFarm=North+Field',
@@ -46,9 +46,9 @@ describe('submission references backend client', () => {
     process.env.BACKEND_SERVICE_URL = 'http://localhost:3200'
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('[]', { status: 200 }))
 
-    await getSubmissionReferences({ clientId: 'C-456' }, {
+    await getSubmissionReferences({
       server: { app: { authMode: 'mock', getAuthSession: () => ({}) } }
-    })
+    }, { clientId: 'C-456' })
 
     expect(globalThis.fetch).toHaveBeenCalledWith(
       'http://localhost:3200/submission-references?clientId=C-456'
@@ -66,7 +66,7 @@ describe('submission references backend client', () => {
     process.env.BACKEND_SERVICE_URL = 'http://localhost:3200'
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }))
 
-    await expect(getSubmissionReferences({ clientId: 'C-456' }, createRequest('access-token')))
+    await expect(getSubmissionReferences(createRequest('access-token'), { clientId: 'C-456' }))
       .rejects.toThrow('status 503')
   })
 
@@ -77,7 +77,7 @@ describe('submission references backend client', () => {
       { status: 200 }
     ))
 
-    await expect(getSubmissionReferences({ clientId: 'C-456' }, createRequest('access-token')))
+    await expect(getSubmissionReferences(createRequest('access-token'), { clientId: 'C-456' }))
       .rejects.toThrow('invalid response')
   })
 })

@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@defra/hapi-oidc-auth": "^0.4.1",
-    "@defra/hapi-oidc-auth-defra-id": "github:DEFRA/hapi-oidc-auth-defra-id#716f76af852838c2af70aa48a76a2c31df32494f",
+    "@defra/hapi-oidc-auth-defra-id": "https://codeload.github.com/DEFRA/hapi-oidc-auth-defra-id/tar.gz/716f76af852838c2af70aa48a76a2c31df32494f",
     "@hapi/hapi": "21.4.12",
     "@hapi/inert": "7.1.2",
     "@hapi/vision": "7.0.3",

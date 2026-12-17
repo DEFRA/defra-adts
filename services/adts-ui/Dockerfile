@@ -10,7 +10,8 @@ ENV PORT=${PORT}
 EXPOSE ${PORT} 9331
 
 COPY --chown=node:node package*.json ./
-RUN npm ci --ignore-scripts
+# npm 12 blocks remote tarball dependencies by default; only the project's own are allowed.
+RUN npm ci --ignore-scripts --allow-remote=root
 COPY --chown=node:node src/ ./src/
 
 RUN npm run build
@@ -39,7 +40,7 @@ COPY --from=production-build --chown=root:root /home/node/package*.json ./
 COPY --from=production-build --chown=root:root /home/node/src/ ./src/
 
 # Install node modules, remove write permissions, then drop back to the unprivileged user.
-RUN npm ci --ignore-scripts --omit=dev && chmod -R a-w /home/node
+RUN npm ci --ignore-scripts --allow-remote=root --omit=dev && chmod -R a-w /home/node
 
 USER node
 

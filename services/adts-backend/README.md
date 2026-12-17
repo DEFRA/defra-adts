@@ -82,6 +82,10 @@ returns matching submitted LIMS references as a string array for the clinical
 history autocomplete. `clientId` is forwarded to the submissions service when
 available; client name and farm are matched against the returned records.
 
+Submission search results are ordered newest first, using the submission date
+when available and otherwise the latest status-change date. Records without
+either date follow dated records.
+
 ## Running tests
 
 From the repository root:

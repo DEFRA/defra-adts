@@ -7,7 +7,6 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
-{% from "macros/draftReference.njk" import draftReference %}
 
 {% block pageTitle %}{% if errorList.length %}Error: {% endif %}Client address – ADTS{% endblock %}
 
@@ -22,7 +21,6 @@
 
 {% block content %}
   {{ submissionProgress(1) }}
-  {{ draftReference(submissionFormState.draftId) }}
   {{ govukBackLink({ text: "Back", href: "/submission-01-client-details" }) }}
 
   {% if errorList.length %}

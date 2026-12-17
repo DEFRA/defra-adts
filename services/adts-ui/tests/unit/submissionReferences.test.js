@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, jest, test } from '@jest/globals'
 import { getSubmissionReferences } from '../../src/backend/submissionReferences.js'
 
+const createRequest = (token) => ({
+  server: {
+    app: {
+      authMode: 'live',
+      getAuthSession: () => ({ token })
+    }
+  }
+})
+
 describe('submission references backend client', () => {
   const originalBackendUrl = process.env.BACKEND_SERVICE_URL
 
@@ -24,12 +33,26 @@ describe('submission references backend client', () => {
       clientId: 'C-456',
       name: 'Acme Farm',
       farmName: 'North Field'
+    }, createRequest('access-token'))
+
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3200/submission-references?clientId=C-456&clientName=Acme+Farm&clientFarm=North+Field',
+      { headers: { Authorization: 'Bearer access-token' } }
+    )
+    expect(references).toEqual(['SUB-123'])
+  })
+
+  test('sends no credentials when the session has no access token', async () => {
+    process.env.BACKEND_SERVICE_URL = 'http://localhost:3200'
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('[]', { status: 200 }))
+
+    await getSubmissionReferences({ clientId: 'C-456' }, {
+      server: { app: { authMode: 'mock', getAuthSession: () => ({}) } }
     })
 
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      'http://localhost:3200/submission-references?clientId=C-456&clientName=Acme+Farm&clientFarm=North+Field'
+      'http://localhost:3200/submission-references?clientId=C-456'
     )
-    expect(references).toEqual(['SUB-123'])
   })
 
   test('does not request references without client details', async () => {
@@ -43,7 +66,7 @@ describe('submission references backend client', () => {
     process.env.BACKEND_SERVICE_URL = 'http://localhost:3200'
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }))
 
-    await expect(getSubmissionReferences({ clientId: 'C-456' }))
+    await expect(getSubmissionReferences({ clientId: 'C-456' }, createRequest('access-token')))
       .rejects.toThrow('status 503')
   })
 
@@ -54,7 +77,7 @@ describe('submission references backend client', () => {
       { status: 200 }
     ))
 
-    await expect(getSubmissionReferences({ clientId: 'C-456' }))
+    await expect(getSubmissionReferences({ clientId: 'C-456' }, createRequest('access-token')))
       .rejects.toThrow('invalid response')
   })
 })

@@ -231,7 +231,11 @@ describe('Submission clinical history page', () => {
     expect(response.payload).toContain('id="contactMethod-error"')
   })
 
-  test('loads reference options scoped to the saved client and farm', async () => {
+  test.each([
+    ['without an access token', undefined, []],
+    ['with the signed-in user access token', 'access-token', [{ headers: { Authorization: 'Bearer access-token' } }]]
+  ])('loads reference options scoped to the saved client and farm %s', async (_description, token, requestOptions) => {
+    jest.spyOn(server.app, 'getAuthSession').mockReturnValue({ token })
     const fetchSpy = globalThis.fetch
     fetchSpy.mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/GetClients' ||
@@ -282,7 +286,8 @@ describe('Submission clinical history page', () => {
 
     expect(response.statusCode).toBe(200)
     expect(fetchSpy).toHaveBeenCalledWith(
-      'http://localhost:3200/submission-references?clientName=Acme+Farm&clientFarm=North+Field'
+      'http://localhost:3200/submission-references?clientName=Acme+Farm&clientFarm=North+Field',
+      ...requestOptions
     )
     expect(response.payload).toContain('<option value="SUB-123">SUB-123</option>')
   })

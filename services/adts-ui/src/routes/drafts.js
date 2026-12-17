@@ -4,8 +4,8 @@ import { getSpecies } from '../backend/species.js'
 import { deserializeSubmissionDraft } from './submissionDraftPayload.js'
 import {
   clearPreviousTestSearch,
-  getProductName,
-  getProductPriceInPence
+  getAnimalCount,
+  toBasketItem
 } from './submissionTestsHelpers.js'
 import { safeLoad } from './submissionViewHelpers.js'
 
@@ -73,37 +73,39 @@ const getResumePath = (draft) => {
   return resumePaths[draft.lastSavedPage]
 }
 
+const restoreDraftProduct = async (savedProduct, restored, request) => {
+  const species = restored.formData.animalDetails?.speciesId
+  const products = await getProducts({ filter: savedProduct.productId, species }, request)
+  const product = products.find(({ productId }) => productId === savedProduct.productId)
+  if (!product) {
+    throw new Error(`Saved product ${savedProduct.productId} is no longer available`)
+  }
+
+  const item = toBasketItem(product, getAnimalCount(restored))
+  if (item.price === undefined) {
+    throw new Error(`Saved product ${savedProduct.productId} has no available price`)
+  }
+
+  return {
+    ...item,
+    productType: item.productType ?? savedProduct.productType,
+    sampleTypes: item.sampleTypes?.length ? item.sampleTypes : savedProduct.sampleTypes,
+    samples: savedProduct.samples,
+    ...(savedProduct.sampleType && { sampleType: savedProduct.sampleType })
+  }
+}
+
 const restoreDraftProducts = async (restored, request) => {
   const tests = restored.formData.chooseTests?.tests
   if (!Array.isArray(tests) || !tests.length) {
     return { data: restored }
   }
 
-  const species = restored.formData.animalDetails?.speciesId
   const results = await Promise.all(tests.map((savedProduct) =>
-    safeLoad(async () => {
-      const products = await getProducts({ filter: savedProduct.productId, species }, request)
-      const product = products.find(({ productId }) => productId === savedProduct.productId)
-      if (!product) {
-        throw new Error(`Saved product ${savedProduct.productId} is no longer available`)
-      }
-
-      const priceInPence = getProductPriceInPence(product)
-      if (priceInPence === null) {
-        throw new Error(`Saved product ${savedProduct.productId} has no available price`)
-      }
-
-      return {
-        ...product,
-        ...savedProduct,
-        name: getProductName(product),
-        price: priceInPence / 100,
-        productType: product.productType || product.type || savedProduct.productType,
-        sampleTypes: Array.isArray(product.sampleTypes) && product.sampleTypes.length
-          ? product.sampleTypes
-          : savedProduct.sampleTypes
-      }
-    }, 'Error restoring draft test:')
+    safeLoad(
+      () => restoreDraftProduct(savedProduct, restored, request),
+      'Error restoring draft test:'
+    )
   ))
   const failedResult = results.find(({ error }) => error)
   if (failedResult) {

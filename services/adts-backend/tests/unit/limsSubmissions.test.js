@@ -114,6 +114,57 @@ describe('LIMS submissions data access', () => {
     })
   })
 
+  test('lists submissions and drafts from newest to oldest', async () => {
+    process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([
+      { submissionId: 'VI-26-900001', status: 'Submitted', submittedDate: '2026-11-20T09:00:00.000Z' },
+      {
+        draftSubmissionId: '102',
+        status: 'Draft',
+        submittedDate: null,
+        changedStatusDate: '2026-12-17T10:30:00.000Z'
+      },
+      {
+        draftSubmissionId: '103',
+        status: 'Draft',
+        submittedDate: null,
+        changedStatusDate: '2026-12-17T14:45:10.000Z'
+      },
+      {
+        draftSubmissionId: '101',
+        status: 'Cancelled',
+        submittedDate: null,
+        changedStatusDate: '2026-12-17T16:00:00.000Z'
+      },
+      { submissionId: 'VI-26-900002', status: 'Submitted', submittedDate: '2026-10-05T09:00:00.000Z' }
+    ]), { status: 200 }))
+
+    const results = await getLimsSubmissions('PVS001')
+
+    expect(results.map(({ id }) => id)).toEqual([
+      '101',
+      '103',
+      '102',
+      'VI-26-900001',
+      'VI-26-900002'
+    ])
+  })
+
+  test('orders records saved at the same time by descending ID and keeps undated records last', async () => {
+    process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([
+      { draftSubmissionId: 'undated-a', status: 'Draft' },
+      { draftSubmissionId: '9', status: 'Draft', changedStatusDate: '2026-12-17T00:00:00.000Z' },
+      { draftSubmissionId: 'undated-b', status: 'Draft', changedStatusDate: 'not a date' },
+      { draftSubmissionId: '10', status: 'Draft', changedStatusDate: '2026-12-17T00:00:00.000Z' },
+      { draftSubmissionId: '11', status: 'Draft', changedStatusDate: '2026-12-18T00:00:00.000Z' }
+    ]), { status: 200 }))
+
+    const results = await getLimsSubmissions('PVS001')
+
+    expect(results.map(({ id }) => id)).toEqual(['11', '10', '9', 'undated-a', 'undated-b'])
+  })
+
   test('filters samples overdue independently of submission status', async () => {
     process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([

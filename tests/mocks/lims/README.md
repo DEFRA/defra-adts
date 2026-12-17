@@ -51,6 +51,8 @@ curl -X POST http://127.0.0.1:8500/__admin/reset
 
 The reset endpoint is only exposed on the loopback-bound mock.
 
+Draft search rows use the catalogue to populate product names, product types and selected sample types, and fall back to saved animal data for sample counts. Draft create/update and cancellation refresh `changedStatusDate` so search results reflect the latest draft activity.
+
 ## Configuration
 
 | Variable | Default | Purpose |

@@ -171,8 +171,9 @@ describe('Submissions service proxy routes', () => {
     expect(docClient.send).toHaveBeenCalledTimes(1)
   })
 
-  test('returns LIMS drafts with other submissions when showing all', async () => {
+  test('returns LIMS drafts with other submissions, newest first, when showing all', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([
+      limsSubmission,
       {
         draftSubmissionId: 'DRAFT-1',
         submissionId: '',
@@ -180,9 +181,9 @@ describe('Submissions service proxy routes', () => {
         clientName: 'Acme Farm',
         clientFarm: 'Home Farm',
         clinician: 'Dr Vet',
+        changedStatusDate: '2026-12-17T14:30:00.000Z',
         products: []
-      },
-      limsSubmission
+      }
     ]))
 
     const response = await server.inject({ method: 'GET', url: '/submissions' })

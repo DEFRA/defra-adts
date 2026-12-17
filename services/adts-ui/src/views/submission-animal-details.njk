@@ -11,7 +11,6 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
-{% from "macros/draftReference.njk" import draftReference %}
 
 {% set errorFields = [
   { key: "breed", id: "breed" },
@@ -57,7 +56,6 @@
 
   {{ govukBackLink({ text: "Back", href: "/submission-02-species" }) }}
   {{ submissionProgress(2) }}
-  {{ draftReference(submissionFormState.draftId) }}
   {{ clientSummaryBar(clientSummary) }}
 
   {% if saveError %}

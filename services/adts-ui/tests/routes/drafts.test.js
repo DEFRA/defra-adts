@@ -91,6 +91,14 @@ describe('LIMS draft routes', () => {
     expect(fetchMock.mock.calls.some(([, options]) =>
       options?.headers?.['x-local-draft-owner-id']
     )).toBe(false)
+
+    const speciesResponse = await server.inject({
+      method: 'GET',
+      url: '/submission-02-species',
+      headers: { cookie: getCookieHeader(continueResponse) }
+    })
+    expect(speciesResponse.statusCode).toBe(200)
+    expect(speciesResponse.payload).not.toContain('Draft ID')
   })
 
   test('continues a LIMS draft with its selected test restored to the basket', async () => {
@@ -160,6 +168,132 @@ describe('LIMS draft routes', () => {
     expect(basketResponse.payload).toContain('Primary bacterial culture and presumptive identification')
     expect(basketResponse.payload).toContain('£20.70')
     expect(basketResponse.payload).toContain('value="SWAB" selected')
+  })
+
+  describe('with tests saved before the basket was completed', () => {
+    const packageA = {
+      productId: 'PC0384',
+      name: 'Bov.Resp.Dis. Serol. Package A',
+      species: ['CATTLE'],
+      productType: 'Package',
+      type: 'PACKAGE',
+      description: 'Bovine respiratory disease serology package A',
+      searchTerms: ['respiratory', 'IBR'],
+      sampleTypes: [{ sampleId: 'CLOTTED_BLOOD', sampleName: 'Clotted Blood', isPooled: false }],
+      constituentTests: [
+        { productId: 'TC0367', price: 7.5 },
+        { productId: 'TC0379', price: 11.3 },
+        { productId: 'TC0376', price: 11.6 },
+        { productId: 'TC0390-2', price: 4.6 }
+      ]
+    }
+    const packageB = {
+      productId: 'PC0385',
+      name: 'Bov.Resp.Dis. Serol. Package B',
+      species: ['CATTLE'],
+      productType: 'Package',
+      type: 'PACKAGE',
+      price: 76.2,
+      maximumTurnaround: 10,
+      averageTurnaround: 10,
+      sampleTypes: [
+        { sampleId: 'CLOTTED_BLOOD', sampleName: 'Clotted Blood', isPooled: false },
+        { sampleId: 'SERUM', sampleName: 'Serum', isPooled: false }
+      ],
+      constituentTests: [{ productId: 'TC0367', price: 7.5 }]
+    }
+    const savedPackage = (productId, sampleTypes) => ({
+      productId,
+      productType: 'Package',
+      isFOP: false,
+      isSOP: false,
+      animalSamples: [],
+      sampleTypes: sampleTypes.map((sampleType) => ({ packageProductId: '', sampleType })),
+      options: []
+    })
+    const packageDraft = () => limsDraft({
+      animalSpeciesId: 'CATTLE',
+      animals: [{ id: 0, name: '001' }, { id: 1, name: '002' }],
+      products: [
+        savedPackage('PC0384', ['CLOTTED_BLOOD']),
+        savedPackage('PC0385', ['CLOTTED_BLOOD', 'SERUM'])
+      ]
+    })
+    const mockLims = (draft, catalogue) => jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const requestUrl = String(url)
+      if (requestUrl.endsWith('/drafts/draft-001')) {
+        return jsonResponse(draft)
+      }
+      if (requestUrl.endsWith('/GetSpecies')) {
+        return jsonResponse([{ speciesId: 'CATTLE', name: 'Cattle' }])
+      }
+      if (requestUrl.startsWith('http://localhost:3200/v1/products?')) {
+        const filter = new URL(requestUrl).searchParams.get('filter')
+        return jsonResponse(catalogue.filter(({ productId }) => productId === filter))
+      }
+      return jsonResponse([])
+    })
+
+    test('keeps every package priced in the basket and the mini basket', async () => {
+      mockLims(packageDraft(), [packageA, packageB])
+
+      const response = await server.inject({ method: 'GET', url: '/drafts/draft-001/continue' })
+
+      expect(response.statusCode).toBe(302)
+      expect(response.headers.location).toBe('/submission-05-basket')
+      const [restoredA, restoredB] = response.request.yar.get('submissionFormState')
+        .formData.chooseTests.tests
+      expect(restoredA).toEqual({
+        productId: 'PC0384',
+        name: 'Bov.Resp.Dis. Serol. Package A',
+        price: 35,
+        productType: 'Package',
+        sampleTypes: packageA.sampleTypes,
+        quantity: 2,
+        samples: []
+      })
+      expect(restoredB).toMatchObject({ productId: 'PC0385', price: 76.2, maximumTurnaround: 10 })
+      expect(restoredB).not.toHaveProperty('constituentTests')
+      expect(restoredB).not.toHaveProperty('sampleType')
+
+      const headers = { cookie: getCookieHeader(response) }
+      const basketResponse = await server.inject({
+        method: 'GET',
+        url: '/submission-05-basket',
+        headers
+      })
+      expect(basketResponse.statusCode).toBe(200)
+      expect(basketResponse.payload).toContain('Bov.Resp.Dis. Serol. Package A')
+      expect(basketResponse.payload).toContain('Bov.Resp.Dis. Serol. Package B')
+      expect(basketResponse.payload).toContain('Subtotal (4 items): £222.40')
+      expect(basketResponse.payload).not.toContain('No tests in basket')
+      expect(basketResponse.payload).not.toContain('Draft ID')
+
+      const testsResponse = await server.inject({
+        method: 'GET',
+        url: '/submission-04-tests',
+        headers
+      })
+      expect(testsResponse.statusCode).toBe(200)
+      expect(testsResponse.payload).toMatch(/Total items<\/dt>\s*<dd[^>]*>\s*4\s*<\/dd>/)
+      expect(testsResponse.payload).toContain('£222.40')
+      expect(testsResponse.payload).not.toContain('Price unavailable')
+      expect(testsResponse.payload).not.toContain('Draft ID')
+    })
+
+    test.each([
+      ['no longer available', [packageA]],
+      ['has no price', [packageA, { ...packageB, price: undefined, constituentTests: undefined }]]
+    ])('does not continue a draft when a saved test %s', async (_description, catalogue) => {
+      jest.spyOn(console, 'error').mockImplementation(() => {})
+      mockLims(packageDraft(), catalogue)
+
+      const response = await server.inject({ method: 'GET', url: '/drafts/draft-001/continue' })
+
+      expect(response.statusCode).toBe(502)
+      expect(response.payload).toContain('We could not load this draft')
+      expect(response.request.yar.get('submissionFormState')).toBeNull()
+    })
   })
 
   test.each([

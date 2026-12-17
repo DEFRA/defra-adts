@@ -8,7 +8,6 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
-{% from "macros/draftReference.njk" import draftReference %}
 
 {% block pageTitle %}{% if errorList.length or clientLoadError %}Error: {% endif %}Animal address – ADTS{% endblock %}
 
@@ -23,7 +22,6 @@
 
 {% block content %}
   {{ submissionProgress(1) }}
-  {{ draftReference(submissionFormState.draftId) }}
   {{ govukBackLink({ text: "Back", href: "/submission-01-client-details" }) }}
 
   {% if clientLoadError %}

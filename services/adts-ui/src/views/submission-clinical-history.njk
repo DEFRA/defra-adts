@@ -13,7 +13,6 @@
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
-{% from "macros/draftReference.njk" import draftReference %}
 
 {% set contactedDetailsHtml %}
   {{ govukSelect({
@@ -46,7 +45,6 @@
 
   {{ govukBackLink({ text: "Back", href: "/submission-02-animal-details" }) }}
   {{ submissionProgress(3) }}
-  {{ draftReference(submissionFormState.draftId) }}
   {{ clientSummaryBar(clientSummary) }}
 
   {% if saveError %}

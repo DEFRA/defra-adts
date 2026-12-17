@@ -8,7 +8,6 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
-{% from "macros/draftReference.njk" import draftReference %}
 
 {% block pageTitle %}{% if selectionError or errorList.length or saveError or clientLoadError %}Error: {% endif %}Client details – ADTS{% endblock %}
 
@@ -30,7 +29,6 @@
   </div>
 
   {{ submissionProgress(1) }}
-  {{ draftReference(submissionFormState.draftId) }}
 
   {% if saveError %}
     {{ govukNotificationBanner({

@@ -25,11 +25,14 @@ import {
   createPvsIdSessionHook
 } from './auth/pvsIdSession.js'
 
+// comment
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SUBMISSION_FORM_STATE_KEY = 'submissionFormState'
 
 const createServer = async () => {
   const sessionSecret = process.env.SESSION_SECRET
+
   if (!sessionSecret || sessionSecret.length < 32) {
     throw new Error('SESSION_SECRET must be configured and at least 32 characters long')
   }

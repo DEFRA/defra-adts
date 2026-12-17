@@ -35,6 +35,9 @@ EXPOSE ${PORT}
 # Switch to root temporarily to install production dependencies and lock down file permissions.
 USER root
 
+# Pick up fixed Alpine packages (busybox CVE-2026-38754) ahead of the base image.
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
+
 # Copy application artifacts and assign root ownership to prevent modification by other users.
 COPY --from=production-build --chown=root:root /home/node/package*.json ./
 COPY --from=production-build --chown=root:root /home/node/src/ ./src/

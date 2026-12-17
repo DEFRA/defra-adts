@@ -18,7 +18,7 @@ test('Basket page avoids horizontal page overflow on mobile', async ({ page }) =
   await page.getByRole('button', { name: 'Add PC0384 to basket' }).click()
   await expect(page.getByText('Bov.Resp.Dis. Serol. Package A has been added to your basket.'))
     .toBeVisible()
-  await page.getByRole('link', { name: 'View basket' }).click()
+  await page.getByRole('button', { name: 'View basket' }).click()
   await expect(page.getByRole('heading', { name: '5. Your basket' })).toBeVisible()
   await expect(page.locator('.app-basket-table-wrapper')).toBeVisible()
 

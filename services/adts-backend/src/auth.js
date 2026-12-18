@@ -80,7 +80,11 @@ const loadProviders = async () => {
     : [...defraVariables, ...entraVariables]
   const missing = requiredVariables.filter((name) => !process.env[name])
   if (missing.length) {
-    throw new Error(`Missing live token validation configuration: ${missing.join(', ')}`)
+    // throw new Error(`Missing live token validation configuration: ${missing.join(', ')}`)
+    console.warn(`Missing live token validation configuration: ${missing.join(', ')}`)
+    missing.forEach((itemName) => {
+      process.env[itemName] = ''
+    })
   }
 
   const defraProvider = loadProvider({

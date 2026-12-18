@@ -320,18 +320,36 @@ test.describe('Interactive accessibility states', () => {
     await expect(page.getByText(
       'You can print the address label and dispatch note when you have completed your submission.'
     )).toBeVisible()
-    await expect(page.locator('.app-delivery-address-card__phone-text'))
-      .toBeVisible()
-    await expect(page.locator('.app-delivery-address-card__phone-link'))
-      .toBeHidden()
+    await expect(page.getByText('Telephone: 01234 567890')).toBeVisible()
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'lab@example.test' }))
       .toHaveAttribute('href', 'mailto:lab@example.test')
 
+    const readTypography = (locator) => locator.evaluate((element) => {
+      const { fontFamily, fontSize } = window.getComputedStyle(element)
+      return { fontFamily, fontSize }
+    })
+    const desktopTypography = await Promise.all([
+      readTypography(page.locator('.app-delivery-address-card__address')),
+      readTypography(page.getByText('Telephone: 01234 567890')),
+      readTypography(page.getByRole('link', { name: 'lab@example.test' }))
+    ])
+    expect(desktopTypography[1]).toEqual(desktopTypography[0])
+    expect(desktopTypography[2]).toEqual(desktopTypography[0])
+
+    await checkAccessibility(page)
+
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect(page.locator('.app-delivery-address-card__phone-text'))
-      .toBeHidden()
-    await expect(page.getByRole('link', { name: '01234 567890' }))
-      .toHaveAttribute('href', 'tel:01234567890')
+    await expect(page.getByText('Telephone: 01234 567890')).toBeVisible()
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0)
+
+    const mobileTypography = await Promise.all([
+      readTypography(page.locator('.app-delivery-address-card__address')),
+      readTypography(page.getByText('Telephone: 01234 567890')),
+      readTypography(page.getByRole('link', { name: 'lab@example.test' }))
+    ])
+    expect(mobileTypography[1]).toEqual(mobileTypography[0])
+    expect(mobileTypography[2]).toEqual(mobileTypography[0])
 
     await checkAccessibility(page)
   })

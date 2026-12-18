@@ -63,16 +63,12 @@
         {% if deliveryAddress.name %}
           <p class="govuk-body govuk-!-margin-bottom-0">{{ deliveryAddress.name }}</p>
         {% endif %}
-        <address class="app-delivery-address-card__address">
+        <address class="govuk-body app-delivery-address-card__address">
           {% for line in deliveryAddress.addressLines %}
             {{ line }}{% if not loop.last %}<br>{% endif %}
           {% endfor %}
         </address>
-        <p class="govuk-body govuk-!-margin-bottom-0">
-          Telephone:
-          <span class="app-delivery-address-card__phone-text">{{ deliveryAddress.phone }}</span>
-          <a class="govuk-link app-delivery-address-card__phone-link" href="{{ deliveryAddress.phoneHref }}">{{ deliveryAddress.phone }}</a>
-        </p>
+        <p class="govuk-body govuk-!-margin-bottom-0">Telephone: {{ deliveryAddress.phone }}</p>
         <p class="govuk-body govuk-!-margin-bottom-0">
           <a class="govuk-link" href="mailto:{{ deliveryAddress.email }}">{{ deliveryAddress.email }}</a>
         </p>

@@ -59,20 +59,6 @@
   margin-bottom: 0;
 }
 
-.app-delivery-address-card__phone-link {
-  display: none;
-}
-
-@media (max-width: 40.0525em) {
-  .app-delivery-address-card__phone-text {
-    display: none;
-  }
-
-  .app-delivery-address-card__phone-link {
-    display: inline;
-  }
-}
-
 .app-button--healthy,
 .app-button--sick {
   background-color: $govuk-brand-colour;

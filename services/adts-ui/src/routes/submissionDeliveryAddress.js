@@ -35,7 +35,6 @@ const getSingleAddress = (result) => {
     name: text(address.labName),
     addressLines,
     phone,
-    phoneHref: `tel:${phone.replaceAll(/[^\d+]/g, '')}`,
     email,
     savedAddress: {
       labId,

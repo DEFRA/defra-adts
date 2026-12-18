@@ -46,11 +46,11 @@ export const completeExistingClientJourney = async (page) => {
 export const test = base.extend({
   cattleAnimalDetailsPage: async ({ page }, use) => {
     await page.goto('/submission-02-species')
+    await expect(page.getByText('Example Farm').first()).toBeVisible()
     const species = page.getByRole('combobox', { name: 'Species' })
     await species.fill('Cattle')
     await page.getByRole('option', { name: 'Cattle', exact: true }).click()
     await page.getByRole('button', { name: 'Continue' }).click()
-
     await expect(page).toHaveURL(/\/submission-02-animal-details$/)
     await use(page)
   },

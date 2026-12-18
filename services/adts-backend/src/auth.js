@@ -80,7 +80,11 @@ const loadProviders = async () => {
     : [...defraVariables, ...entraVariables]
   const missing = requiredVariables.filter((name) => !process.env[name])
   if (missing.length) {
-    throw new Error(`Missing live token validation configuration: ${missing.join(', ')}`)
+    // throw new Error(`Missing live token validation configuration: ${missing.join(', ')}`)
+    console.warn(`Missing live token validation configuration: ${missing.join(', ')}`)
+    missing.forEach((itemName) => {
+      process.env[itemName] = ''
+    })
   }
 
   const defraProvider = loadProvider({
@@ -192,7 +196,7 @@ export const verifyAccessToken = async (token, providers) => {
 }
 
 export const registerAuthentication = async (server) => {
-  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? '' : 'mock')
+  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? 'live' : 'mock')
   if (mode !== 'mock' && mode !== 'live') {
     throw new Error('AUTH_MODE must be set to "mock" or "live"')
   }

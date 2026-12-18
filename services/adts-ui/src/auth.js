@@ -67,8 +67,8 @@ const isLocalInsecureAllowed = (provider) => {
 }
 
 const getProvider = () => {
-  const isProduction = process.env.NODE_ENV === 'production'
-  const providerName = process.env.AUTH_PROVIDER || (isProduction ? '' : 'defra-id')
+  // const isProduction = process.env.NODE_ENV === 'production'
+  const providerName = process.env.AUTH_PROVIDER || 'defra-id'
   const provider = providers[providerName]
 
   if (!provider) {
@@ -80,7 +80,7 @@ const getProvider = () => {
 
 const getMode = () => {
   const isProduction = process.env.NODE_ENV === 'production'
-  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'test' ? 'mock' : '')
+  const mode = process.env.AUTH_MODE || (isProduction ? 'live' : 'mock')
 
   if (mode !== 'mock' && mode !== 'live') {
     throw new Error('AUTH_MODE must be set to "mock" or "live"')
@@ -101,7 +101,7 @@ const validateLiveConfiguration = (provider, mode) => {
   if (process.env.NODE_ENV === 'development' && !isLocalInsecureAllowed(provider)) {
     throw new Error(
       'Live authentication requires secure cookies; use mock mode in development, ' +
-        'or set AUTH_ALLOW_INSECURE_LOCAL=true with a localhost public base URL'
+      'or set AUTH_ALLOW_INSECURE_LOCAL=true with a localhost public base URL'
     )
   }
 

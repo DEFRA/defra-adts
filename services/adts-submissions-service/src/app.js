@@ -17,8 +17,6 @@ import { registerSubmissionActionRoutes } from './routes/submission-actions.js'
 import { logDiagnosticEvent } from './observability.js'
 import { createServiceError, normalizeLimsBusinessError, normalizeUpstreamStatus } from './errors.js'
 
-// comment
-
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const registerFailureLogging = (server) => {

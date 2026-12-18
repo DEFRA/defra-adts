@@ -52,7 +52,7 @@ Start the submissions service on port 3100 and the backend on port 3200:
 
 ```bash
 PORT=3100 \
-LIMS_BASE_URL=http://localhost:8500 \
+LIMS_API_URL=http://localhost:8500 \
 LIMS_PREFIX=/LIMSRestAPi/ \
 LIMS_ALLOW_HTTP=true \
 npm start --prefix services/adts-submissions-service

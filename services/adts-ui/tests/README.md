@@ -53,7 +53,7 @@ owns drafts and submissions. Start the submissions service and backend in
 separate terminals:
 
 ```bash
-PORT=3100 LIMS_BASE_URL=http://localhost:8500 LIMS_PREFIX=/LIMSRestAPi/ LIMS_ALLOW_HTTP=true npm start --prefix services/adts-submissions-service
+PORT=3100 LIMS_API_URL=http://localhost:8500 LIMS_PREFIX=/LIMSRestAPi/ LIMS_ALLOW_HTTP=true npm start --prefix services/adts-submissions-service
 NODE_ENV=development AUTH_MODE=mock AUTH_MOCK_SUBJECT=user-456 \
 DYNAMODB_ENDPOINT=http://localhost:8000 AWS_REGION=eu-west-2 \
 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local PORT=3200 \

@@ -108,7 +108,7 @@ npm run mock:lims
 
 # Terminal B — submissions service on :3100
 PORT=3100 \
-LIMS_BASE_URL=http://127.0.0.1:8500 \
+LIMS_API_URL=http://127.0.0.1:8500 \
 LIMS_PREFIX=/LIMSRestAPi/ \
 LIMS_ALLOW_HTTP=true \
 npm start --prefix services/adts-submissions-service

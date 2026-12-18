@@ -1,0 +1,27 @@
+{% extends "govuk/template.njk" %}
+
+{% from "macros/serviceHeader.njk" import appServiceHeader %}
+
+{% block pageTitle %}You cannot access this service – ADTS{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="/assets/css/application.css">
+{% endblock %}
+
+{% block header %}
+  {{ appServiceHeader() }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l">You cannot access this service</h1>
+      <p class="govuk-body">{{ message }}</p>
+      <p class="govuk-body">Contact your organisation administrator or the service support team to get access.</p>
+    </div>
+  </div>
+{% endblock %}
+
+{% block bodyEnd %}
+  <script type="module" src="/assets/js/all.js"></script>
+{% endblock %}

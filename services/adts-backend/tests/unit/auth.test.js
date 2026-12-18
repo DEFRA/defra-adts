@@ -77,8 +77,8 @@ describe('backend OIDC authentication', () => {
       scp: 'openid access_as_user',
       id: 'user-123',
       email: 'user@example.com',
-      firstname: 'Ada',
-      lastname: 'Lovelace',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
       roles: [],
       currentRelationshipId: 'relationship-123',
       relationships: ['relationship-123:organisation-123:Example Org:0:Vet:0']
@@ -95,8 +95,8 @@ describe('backend OIDC authentication', () => {
       subject: 'subject-123',
       ownerId: 'https://identity.example|subject-123',
       roles: [],
-      firstname: 'Ada',
-      lastname: 'Lovelace',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
       organisationId: 'organisation-123'
     })
   })

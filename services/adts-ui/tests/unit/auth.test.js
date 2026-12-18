@@ -140,7 +140,7 @@ describe('unauthenticated access', () => {
     expect(session.result).toEqual({ subject: 'ci-user-123', pvsId: 'PVS001' })
   })
 
-  test('blocks the application when the signed-in user has no LIMS mapping', async () => {
+  test('blocks the application when the signed-in user has no LIMS ID', async () => {
     setEnv({
       NODE_ENV: 'development',
       AUTH_PROVIDER: 'defra-id',
@@ -175,9 +175,8 @@ describe('unauthenticated access', () => {
     })
 
     expect(landing.statusCode).toBe(403)
-    expect(landing.result).toEqual({
-      error: 'Your account is not associated with a LIMS practice'
-    })
+    expect(landing.headers['content-type']).toContain('text/html')
+    expect(landing.payload).toContain('Your account is not associated with a LIMS practice')
   })
 
   test.each(['/health', '/assets/css/application.css'])('does not redirect %s', async (url) => {

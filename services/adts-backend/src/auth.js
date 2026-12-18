@@ -184,8 +184,8 @@ export const verifyAccessToken = async (token, providers) => {
     subject: payload.sub,
     ownerId: `${provider.issuer}|${payload.sub}`,
     roles: Array.isArray(payload.roles) ? payload.roles : [],
-    firstname: payload.firstname,
-    lastname: payload.lastname,
+    firstName: payload.firstName,
+    lastName: payload.lastName,
     organisationId
   }
 }

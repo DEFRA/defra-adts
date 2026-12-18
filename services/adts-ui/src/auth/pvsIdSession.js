@@ -75,7 +75,9 @@ export const createPvsIdSessionHook = (getAuthSession) => async (request, h) => 
   }
 
   if (lookup.forbidden) {
-    return h.response({ error: 'Your account is not associated with a LIMS practice' })
+    return h.view('no-practice-access.njk', {
+      message: 'Your account is not associated with a LIMS practice.'
+    })
       .code(constants.HTTP_STATUS_FORBIDDEN)
       .takeover()
   }

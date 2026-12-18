@@ -16,7 +16,7 @@ describe('LIMS certificate trust', () => {
 
   test('createServer trusts the configured LIMS_CA_CERT', async () => {
     const config = loadConfig({
-      LIMS_BASE_URL: 'https://lims.example.test',
+      LIMS_API_URL: 'https://lims.example.test',
       LIMS_CA_CERT: testCertificatePem
     })
     const server = await createServer({ config, limsClient: { request: () => {} } })

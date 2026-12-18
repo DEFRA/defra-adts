@@ -13,7 +13,7 @@ describe('Submissions-service LIMS integration', () => {
     originalPort = process.env.PORT
     process.env.PORT = '3100'
     const config = loadConfig({
-      LIMS_BASE_URL: 'https://mock-lims.local',
+      LIMS_API_URL: 'https://mock-lims.local',
       LIMS_TIMEOUT_MS: '1000'
     })
     fetch = jest.fn()

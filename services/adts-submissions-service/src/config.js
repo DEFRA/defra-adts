@@ -9,7 +9,7 @@ const DEFAULT_LIMS_RETRY_MAX_DELAY_MS = 5000
 const MAX_LIMS_RETRY_DELAY_MS = 30000
 
 const schema = Joi.object({
-  LIMS_BASE_URL: Joi.string().uri({ scheme: ['http', 'https'] }).required(),
+  LIMS_API_URL: Joi.string().uri({ scheme: ['http', 'https'] }).required(),
   LIMS_PREFIX: Joi.string().allow('').default(''),
   LIMS_TIMEOUT_MS: Joi.number().integer().positive().default(DEFAULT_LIMS_TIMEOUT_MS),
   LIMS_MAX_RETRIES: Joi.number().integer().min(0).max(10).default(DEFAULT_LIMS_MAX_RETRIES),
@@ -58,9 +58,9 @@ export const loadConfig = (environment = process.env) => {
     throw invalidConfiguration(settings.join(', ') || 'LIMS settings')
   }
 
-  const baseUrl = new URL(value.LIMS_BASE_URL)
+  const baseUrl = new URL(value.LIMS_API_URL)
   if (baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
-    throw invalidConfiguration('LIMS_BASE_URL')
+    throw invalidConfiguration('LIMS_API_URL')
   }
 
   if (baseUrl.protocol === 'http:' && !value.LIMS_ALLOW_HTTP) {

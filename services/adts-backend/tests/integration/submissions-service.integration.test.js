@@ -23,7 +23,7 @@ describe('Backend to Submission Service integration', () => {
     process.env.AUTH_MOCK_SUBJECT = 'mock-user'
 
     const config = loadConfig({
-      LIMS_BASE_URL: 'https://lims.example.test',
+      LIMS_API_URL: 'https://lims.example.test',
       LIMS_PREFIX: 'api',
       LIMS_TIMEOUT_MS: '1000'
     })

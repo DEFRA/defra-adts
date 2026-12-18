@@ -9,7 +9,7 @@ The service validates its LIMS settings at startup:
 | Variable | Purpose |
 |---|---|
 | `PORT` | HTTP listener port inside the container. |
-| `LIMS_BASE_URL` | Configured LIMS origin only; credentials, query strings, and fragments are not accepted in the URL. |
+| `LIMS_API_URL` | Configured LIMS origin only; credentials, query strings, and fragments are not accepted in the URL. |
 | `LIMS_PREFIX` | Environment-specific LIMS API prefix. |
 | `LIMS_TIMEOUT_MS` | Timeout for each LIMS attempt in milliseconds; defaults to `10000`. |
 | `LIMS_MAX_RETRIES` | Additional attempts for retryable LIMS requests; defaults to `3` (initial attempt plus up to three retries). |

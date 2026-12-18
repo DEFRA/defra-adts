@@ -17,7 +17,7 @@ This guide validates the planned Backend-to-Submission-Service-to-LIMS boundary.
 Use the service's validated environment configuration. Expected settings include:
 
 - `PORT`: local service port (existing service convention; use `9180` unless a test harness chooses another port).
-- `LIMS_BASE_URL` and `LIMS_PREFIX`: environment-specific LIMS origin and API prefix.
+- `LIMS_API_URL` and `LIMS_PREFIX`: environment-specific LIMS origin and API prefix.
 - LIMS HTTP/HTTPS toggle: the explicit setting that permits the temporary HTTP exception for the configured LIMS origin (exact variable name follows the implementation's config contract; HTTP is rejected unless it is enabled).
 - LIMS authentication: none. The LIMS API relies on network security only; the service sends no credentials or `Authorization` header.
 - LIMS request deadline: configurable; proposed default is 10 seconds.

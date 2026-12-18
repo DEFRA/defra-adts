@@ -9,7 +9,7 @@
 - A configured `SESSION_SECRET` of at least 32 characters for the UI and service URLs:
   - UI `BACKEND_SERVICE_URL`
   - Backend `SUBMISSIONS_SERVICE_URL`, `DYNAMODB_ENDPOINT`, AWS region, and local dummy credentials
-  - Submissions service `LIMS_BASE_URL`, `LIMS_PREFIX`, and `LIMS_ALLOW_HTTP=true` for the local mock
+  - Submissions service `LIMS_API_URL`, `LIMS_PREFIX`, and `LIMS_ALLOW_HTTP=true` for the local mock
 
 ## Start the services
 
@@ -23,7 +23,7 @@ npm run mock:lims
 Run each service in a separate terminal:
 
 ```bash
-PORT=9180 LIMS_BASE_URL=http://localhost:8500 LIMS_PREFIX=/LIMSRestAPi/ LIMS_ALLOW_HTTP=true npm start --prefix services/adts-submissions-service
+PORT=9180 LIMS_API_URL=http://localhost:8500 LIMS_PREFIX=/LIMSRestAPi/ LIMS_ALLOW_HTTP=true npm start --prefix services/adts-submissions-service
 NODE_ENV=development AUTH_MODE=mock AUTH_MOCK_SUBJECT=user-456 \
 DYNAMODB_ENDPOINT=http://localhost:8000 AWS_REGION=eu-west-2 \
 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local PORT=9182 \

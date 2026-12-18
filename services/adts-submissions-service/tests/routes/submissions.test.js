@@ -12,7 +12,7 @@ describe('LIMS Backend Proxy - Network Mock Tests', () => {
     limsClient = { request: jest.fn() }
     server = await createServer({
       config: loadConfig({
-        LIMS_BASE_URL: 'https://mock-lims.local',
+        LIMS_API_URL: 'https://mock-lims.local',
         LIMS_PREFIX: 'api',
         LIMS_TIMEOUT_MS: '1000'
       }),

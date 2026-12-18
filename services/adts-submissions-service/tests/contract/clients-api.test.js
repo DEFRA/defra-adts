@@ -3,7 +3,7 @@ import createServer from '../../src/app.js'
 import { loadConfig } from '../../src/config.js'
 
 const createTestConfig = () => loadConfig({
-  LIMS_BASE_URL: 'https://lims.example.test',
+  LIMS_API_URL: 'https://lims.example.test',
   LIMS_PREFIX: 'api',
   LIMS_TIMEOUT_MS: '1000'
 })

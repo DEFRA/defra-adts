@@ -52,7 +52,7 @@ webServer: [
     timeout: 60 * 1000,
     env: {
       PORT: '3100',
-      LIMS_BASE_URL: 'http://127.0.0.1:8500',
+      LIMS_API_URL: 'http://127.0.0.1:8500',
       LIMS_PREFIX: '/LIMSRestAPi/',
       LIMS_TIMEOUT_MS: '1000',
       LIMS_ALLOW_HTTP: 'true'

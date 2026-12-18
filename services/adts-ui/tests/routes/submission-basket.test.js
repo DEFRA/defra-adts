@@ -472,7 +472,7 @@ describe('Submission basket page', () => {
     const savedItems = JSON.parse(saveRequest[1].body).products
     expect(savedItems[0]).toMatchObject({ isFOP: true, isSOP: true })
     expect(savedItems[1]).toMatchObject({ isFOP: true, isSOP: false })
-    expect(savedItems[2]).toMatchObject({ isSOP: false })
+    expect(savedItems[2].isSOP).toBe(false)
   })
 
   test('does not reuse a saved sample type when the user clears the selection', async () => {

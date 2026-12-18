@@ -39,7 +39,9 @@ describe('Submission delivery address page', () => {
       method: 'GET',
       path: '/test-seed-delivery-address',
       handler: (request, h) => {
-        request.yar.set('submissionFormState', submissionState)
+        request.yar.set('submissionFormState', request.query.nodraft
+          ? { formData: {} }
+          : submissionState)
         return h.response('Delivery address seeded')
       }
     })
@@ -69,8 +71,8 @@ describe('Submission delivery address page', () => {
     await server.stop()
   })
 
-  const seed = async () => {
-    const response = await server.inject({ method: 'GET', url: '/test-seed-delivery-address' })
+  const seed = async (query = '') => {
+    const response = await server.inject({ method: 'GET', url: `/test-seed-delivery-address${query}` })
     return getCookieHeader(response)
   }
 
@@ -157,5 +159,59 @@ describe('Submission delivery address page', () => {
     expect(response.headers.location).toBeUndefined()
     expect(response.payload).toContain('We could not save your draft')
     expect(response.payload).toContain('01234 567890')
+  })
+
+  test('shows an error without calling the backend when there is no saved draft', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const cookie = await seed('?nodraft=1')
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('The laboratory delivery address could not be displayed.')
+    expect(globalThis.fetch).not.toHaveBeenCalledWith(
+      expect.stringContaining('delivery-addresses')
+    )
+  })
+
+  test('shows an error when the backend lookup fails', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    globalThis.fetch.mockResolvedValue(new Response('{}', { status: 502 }))
+    const cookie = await seed()
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain('The laboratory delivery address could not be displayed.')
+    expect(response.payload).not.toContain('Continue')
+  })
+
+  test.each(['labPhone', 'labEmail', 'labId'])(
+    'does not display an address that is missing %s',
+    async (field) => {
+      jest.spyOn(console, 'error').mockImplementation(() => {})
+      const address = { ...addressResponse.singleAddress.address, [field]: ' ' }
+      globalThis.fetch.mockResolvedValue(new Response(JSON.stringify({
+        singleAddress: { address },
+        separateAddresses: []
+      }), { status: 200 }))
+      const cookie = await seed()
+      const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+      expect(response.statusCode).toBe(502)
+      expect(response.payload).not.toContain('Test Laboratory')
+    }
+  )
+
+  test('does not continue when the address was not displayed first', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const cookie = await seed()
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: { action: 'continue' }
+    })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.headers.location).toBeUndefined()
   })
 })

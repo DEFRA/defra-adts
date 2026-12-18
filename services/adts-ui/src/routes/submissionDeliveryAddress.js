@@ -125,7 +125,7 @@ const continueFromDeliveryAddress = async (request, h, submissionFormStateKey) =
   }
 
   const formData = {
-    ...(submissionFormState.formData || {}),
+    ...submissionFormState.formData,
     deliveryAddress: confirmedAddress.deliveryAddress.savedAddress
   }
   const saved = await persistSubmissionDraft(

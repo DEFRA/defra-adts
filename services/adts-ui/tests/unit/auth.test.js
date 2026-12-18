@@ -99,7 +99,8 @@ describe('unauthenticated access', () => {
       headers: { cookie: landingCookie }
     })
 
-    expect(fetch).toHaveBeenCalledTimes(1)
+    const pvsIdLookups = fetch.mock.calls.filter(([url]) => url.endsWith('/GetPvsId'))
+    expect(pvsIdLookups).toHaveLength(1)
     expect(fetch).toHaveBeenCalledWith(
       'http://localhost:3200/GetPvsId',
       { headers: { Authorization: 'Bearer test-access-token' } }
@@ -155,6 +156,15 @@ describe('unauthenticated access', () => {
     const response = await server.inject({ method: 'GET', url })
 
     expect(response.statusCode).not.toBe(302)
+  })
+
+  test('lets the information message page through without sign-in when admin access is enabled', async () => {
+    setEnv({ ...liveEnv, NODE_ENV: 'test', ADMIN_ACCESS_MODE: 'none', BACKEND_SERVICE_URL: 'http://backend.test' })
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 404 }))
+    server = await createServer()
+
+    expect((await server.inject('/information-message')).statusCode).toBe(200)
+    expect((await server.inject('/')).statusCode).toBe(302)
   })
 
   test('requires an explicit authentication mode outside tests', async () => {

@@ -12,7 +12,8 @@ describe('Home route', () => {
     }, () => ({ name: 'Test User' }))
   })
 
-  test('uses an empty submitted date when cached filters do not contain one', () => {
+  test('uses an empty submitted date when cached filters do not contain one', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
     const request = {
       yar: {
         get: jest.fn(() => ({
@@ -24,10 +25,11 @@ describe('Home route', () => {
     }
     const h = { view: jest.fn() }
 
-    route.handler(request, h)
+    await route.handler(request, h)
 
     expect(h.view).toHaveBeenCalledWith('home.njk', {
       account: { name: 'Test User' },
+      informationMessage: null,
       filteredValues: {
         client: 'Acme Farm',
         clinician: 'Dr Smith',

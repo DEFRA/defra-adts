@@ -71,7 +71,40 @@ export const createFakeTable = (seed = []) => {
     return {}
   }
 
-  const handlers = { QueryCommand: query, TransactWriteCommand: transact, DeleteCommand: remove }
+  const get = ({ input }) => ({ Item: structuredClone(rows.get(keyOf(input.Key))) })
+
+  const conditionFailure = () => Object.assign(new Error('condition failed'), { name: 'ConditionalCheckFailedException' })
+
+  const put = ({ input }) => {
+    const current = rows.get(keyOf(input.Item))
+    if (input.ConditionExpression === 'attribute_not_exists(PK)' && current) {
+      throw conditionFailure()
+    }
+    rows.set(keyOf(input.Item), structuredClone(input.Item))
+    return {}
+  }
+
+  // Supports "SET a = :x, #b = :y" with an optional attribute_exists(PK) condition.
+  const update = ({ input }) => {
+    const current = rows.get(keyOf(input.Key))
+    if (input.ConditionExpression === 'attribute_exists(PK)' && !current) {
+      throw conditionFailure()
+    }
+    input.UpdateExpression.replace(/^SET /, '').split(', ').forEach((assignment) => {
+      const [name, value] = assignment.split(' = ')
+      current[input.ExpressionAttributeNames?.[name] ?? name] = input.ExpressionAttributeValues[value]
+    })
+    return {}
+  }
+
+  const handlers = {
+    QueryCommand: query,
+    TransactWriteCommand: transact,
+    DeleteCommand: remove,
+    GetCommand: get,
+    PutCommand: put,
+    UpdateCommand: update
+  }
 
   return {
     rows,

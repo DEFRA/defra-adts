@@ -18,6 +18,7 @@ import submissionBasket from './routes/submissionBasket.js'
 import submissionTests from './routes/submissionTests.js'
 import drafts from './routes/drafts.js'
 import lookups from './routes/lookups/index.js'
+import informationMessage from './routes/informationMessage.js'
 import { getAdminAccess } from './adminAccess.js'
 import { registerAuthentication } from './auth.js'
 import {
@@ -102,6 +103,7 @@ const createServer = async () => {
   health(server)
   if (getAdminAccess().enabled) {
     lookups(server)
+    informationMessage(server)
   }
 
   server.app.buildAccount = authentication.buildAccount

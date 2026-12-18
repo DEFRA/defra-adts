@@ -134,7 +134,8 @@ export async function registerAuthentication (server) {
   await server.register({ plugin: plugin.hapiOidcAuth, options })
 
   const adminEnabled = getAdminAccess().enabled
-  const isAdminPath = (pathname) => adminEnabled && (pathname === '/crud' || pathname.startsWith('/crud/'))
+  const isAdminPath = (pathname) => adminEnabled &&
+    (pathname === '/crud' || pathname.startsWith('/crud/') || pathname === '/information-message')
 
   server.ext('onPreAuth', (request, h) => {
     const pathname = request.url.pathname

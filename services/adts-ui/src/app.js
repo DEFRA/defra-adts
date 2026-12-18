@@ -15,6 +15,7 @@ import submissionSpecies from './routes/submissionSpecies.js'
 import submissionAnimalDetails from './routes/submissionAnimalDetails.js'
 import submissionClinicalHistory from './routes/submissionClinicalHistory.js'
 import submissionBasket from './routes/submissionBasket.js'
+import submissionDeliveryAddress from './routes/submissionDeliveryAddress.js'
 import submissionTests from './routes/submissionTests.js'
 import drafts from './routes/drafts.js'
 import lookups from './routes/lookups/index.js'
@@ -95,6 +96,7 @@ const createServer = async () => {
   submissionClinicalHistory(server, SUBMISSION_FORM_STATE_KEY)
   submissionTests(server, SUBMISSION_FORM_STATE_KEY)
   submissionBasket(server, SUBMISSION_FORM_STATE_KEY)
+  submissionDeliveryAddress(server, SUBMISSION_FORM_STATE_KEY)
   drafts(server, SUBMISSION_FORM_STATE_KEY)
   results(server)
   health(server)

@@ -1,0 +1,83 @@
+{% extends "govuk/template.njk" %}
+
+{% from "macros/serviceHeader.njk" import appServiceHeader %}
+{% from "govuk/components/back-link/macro.njk" import govukBackLink %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "macros/submissionProgress.njk" import submissionProgress %}
+{% from "macros/clientSummary.njk" import clientSummaryBar %}
+
+{% block pageTitle %}{% if clientSummaryError or deliveryAddressError or saveError %}Error: {% endif %}Delivery address – ADTS{% endblock %}
+
+{% block head %}
+  <link rel="stylesheet" href="/assets/css/application.css">
+{% endblock %}
+
+{% block header %}
+  {{ appServiceHeader() }}
+{% endblock %}
+
+{% block content %}
+  <div class="govuk-phase-banner app-phase-banner govuk-body-l">
+    <strong class="govuk-tag govuk-phase-banner__content__tag">BETA</strong>
+    <span class="govuk-phase-banner__text">
+      This is a new service – your <a class="govuk-link" href="#">feedback</a> will help us to improve it.
+    </span>
+  </div>
+
+  {{ govukBackLink({ text: "Back", href: "/submission-05-basket" }) }}
+  {{ submissionProgress(6) }}
+  {{ clientSummaryBar(clientSummary) }}
+
+  {% if saveError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: saveError
+    }) }}
+  {% endif %}
+
+  {% if clientSummaryError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: "Client details could not be loaded. Refresh the page to try again."
+    }) }}
+  {% endif %}
+
+  {% if deliveryAddressError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: deliveryAddressErrorMessage
+    }) }}
+  {% endif %}
+
+  <h1 class="govuk-heading-l">6. Delivery address</h1>
+
+  {% if deliveryAddress %}
+    <p class="govuk-body-l">Your tests will be carried out at one laboratory.</p>
+    <div class="app-delivery-address-card">
+      <h2 class="govuk-heading-m">Send samples to</h2>
+      <div class="app-delivery-address-card__details">
+        {% if deliveryAddress.name %}
+          <p class="govuk-body govuk-!-margin-bottom-0">{{ deliveryAddress.name }}</p>
+        {% endif %}
+        <address class="govuk-body app-delivery-address-card__address">
+          {% for line in deliveryAddress.addressLines %}
+            {{ line }}{% if not loop.last %}<br>{% endif %}
+          {% endfor %}
+        </address>
+        <p class="govuk-body govuk-!-margin-bottom-0">Telephone: {{ deliveryAddress.phone }}</p>
+        <p class="govuk-body govuk-!-margin-bottom-0">
+          <a class="govuk-link" href="mailto:{{ deliveryAddress.email }}">{{ deliveryAddress.email }}</a>
+        </p>
+      </div>
+    </div>
+    <p class="govuk-body-l govuk-!-margin-top-6">You can print the address label and dispatch note when you have completed your submission.</p>
+
+    <form method="post" action="/submission-06-delivery-address">
+      {{ govukButton({ text: "Continue" }) }}
+    </form>
+  {% endif %}
+{% endblock %}

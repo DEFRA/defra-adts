@@ -299,6 +299,60 @@ test.describe('Interactive accessibility states', () => {
 
     await checkAccessibility(page)
   })
+
+  submissionTest('Single-lab delivery address has no critical or serious axe violations', async ({ testsPage }) => {
+    const page = testsPage
+    const search = page.getByRole('searchbox', {
+      name: /Enter any terms related to the tests you need/
+    })
+    await search.fill('PC0384')
+    await page.locator('#test-results')
+      .getByRole('button', { name: 'Add PC0384 to basket' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(page).toHaveURL(/\/submission-05-basket$/)
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page).toHaveURL(/\/submission-06-delivery-address$/)
+    await expect(page.getByText('Your tests will be carried out at one laboratory.'))
+      .toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Send samples to' }))
+      .toBeVisible()
+    await expect(page.getByText(
+      'You can print the address label and dispatch note when you have completed your submission.'
+    )).toBeVisible()
+    await expect(page.getByText('Telephone: 01234 567890')).toBeVisible()
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'lab@example.test' }))
+      .toHaveAttribute('href', 'mailto:lab@example.test')
+
+    const readTypography = (locator) => locator.evaluate((element) => {
+      const { fontFamily, fontSize } = window.getComputedStyle(element)
+      return { fontFamily, fontSize }
+    })
+    const desktopTypography = await Promise.all([
+      readTypography(page.locator('.app-delivery-address-card__address')),
+      readTypography(page.getByText('Telephone: 01234 567890')),
+      readTypography(page.getByRole('link', { name: 'lab@example.test' }))
+    ])
+    expect(desktopTypography[1]).toEqual(desktopTypography[0])
+    expect(desktopTypography[2]).toEqual(desktopTypography[0])
+
+    await checkAccessibility(page)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.getByText('Telephone: 01234 567890')).toBeVisible()
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0)
+
+    const mobileTypography = await Promise.all([
+      readTypography(page.locator('.app-delivery-address-card__address')),
+      readTypography(page.getByText('Telephone: 01234 567890')),
+      readTypography(page.getByRole('link', { name: 'lab@example.test' }))
+    ])
+    expect(mobileTypography[1]).toEqual(mobileTypography[0])
+    expect(mobileTypography[2]).toEqual(mobileTypography[0])
+
+    await checkAccessibility(page)
+  })
 })
 
 submissionTest('Clinical history revealed same-case fields have no critical or serious axe violations', async ({ clinicalHistoryPage }) => {

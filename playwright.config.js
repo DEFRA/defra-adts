@@ -55,8 +55,7 @@ webServer: [
       LIMS_BASE_URL: 'http://127.0.0.1:8500',
       LIMS_PREFIX: '/LIMSRestAPi/',
       LIMS_TIMEOUT_MS: '1000',
-      LIMS_ALLOW_HTTP: 'true',
-      LIMS_API_URL: 'http://127.0.0.1:3300'
+      LIMS_ALLOW_HTTP: 'true'
     }
   },
   {
@@ -69,7 +68,7 @@ webServer: [
       NODE_ENV: 'development',
       ADMIN_ACCESS_MODE: 'none',
       SUBMISSIONS_SERVICE_URL: 'http://127.0.0.1:3100',
-      LOCAL_DRAFT_OWNER_ID: 'local-e2e',
+      AUTH_MOCK_SUBJECT: 'local-e2e',
       DYNAMODB_ENDPOINT: 'http://localhost:8000',
       AWS_REGION: 'eu-west-2',
       AWS_ACCESS_KEY_ID: 'local',

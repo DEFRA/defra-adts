@@ -38,7 +38,7 @@
 
 - [x] CHK016 Are failure outcomes specified for unavailable client, county, species, animal-detail, or test lookup data, including whether progression is blocked? [Coverage, Contract §`getClients`, §`getCounties`, §`getSpecies`, §`getAnimalDetails`, §`getTests`]
 - [x] CHK017 Are draft-save timeout or ambiguous-response scenarios covered so users know whether their latest page and answers were saved? [Recovery, Spec §FR-008–FR-011, Plan §Constraints]
-- [x] CHK018 Are concurrent draft edits and stale-revision conflicts covered with a clear user recovery path? [Coverage, Plan §Constraints, Data Model §Lifecycle]
+- [x] CHK018 Are concurrent LIMS draft updates and any LIMS conflict responses covered with a clear user recovery path, without assuming local revision control? [Coverage, Plan §Constraints, Data Model §LIMS Draft Lifecycle]
 - [x] CHK019 Are LIMS timeout and retry outcomes defined for cases where the service cannot tell whether the submission was accepted? [Recovery, Spec §Edge Cases, Contract §`completeSubmission`, LIMS Contract §`POST /submissions`]
 - [x] CHK020 Are the consequences of an unavailable or changed kit during draft resumption and final submission defined consistently? [Edge Case, Spec §Edge Cases, FR-012, Contract §`getTests`]
 

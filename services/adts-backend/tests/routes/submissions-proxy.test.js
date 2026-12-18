@@ -7,7 +7,6 @@ const jsonResponse = (body) => new Response(JSON.stringify(body), {
 })
 
 const limsSubmission = {
-  draftSubmissionId: 'DRAFT-1',
   submissionId: 'SUB-1',
   status: 'Submitted',
   clientName: 'Acme Farm',
@@ -17,26 +16,12 @@ const limsSubmission = {
   products: [{ productId: 'P1', name: 'Test A' }]
 }
 
-const localDraft = {
-  submissionId: 'draft-001',
-  status: 'Draft',
-  userId: 'user-456',
-  submittedAt: '2026-10-21T00:00:00.000Z',
-  client: 'Acme Farm'
-}
-
 describe('Submissions service proxy routes', () => {
   let server
   const docClient = { send: jest.fn() }
 
-  const mockMappingAndDraftResult = (draftResult = { Items: [] }) => {
-    docClient.send.mockImplementation(({ input }) => {
-      if (input.TableName === 'adts-ci-lims-mapping') {
-        return Promise.resolve({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
-      }
-      return Promise.resolve(draftResult)
-    })
-  }
+  const mockMappingAndDraftResult = () =>
+    docClient.send.mockResolvedValue({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
 
   beforeAll(async () => {
     process.env.PORT = '3200'
@@ -143,43 +128,6 @@ describe('Submissions service proxy routes', () => {
     expect(response.result).toEqual({ error: 'Unable to retrieve submission references' })
   })
 
-  test('combines local drafts with LIMS submissions when showing all', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([limsSubmission]))
-    mockMappingAndDraftResult({ Items: [localDraft] })
-
-    const response = await server.inject({
-      method: 'GET',
-      url: '/submissions',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
-    })
-
-    expect(response.statusCode).toBe(200)
-    expect(response.result.results.map(({ id }) => id)).toEqual(['draft-001', 'SUB-1'])
-    expect(response.result.totalCount).toBe(2)
-  })
-
-  test('returns LIMS submissions without local drafts when no draft owner is configured', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([limsSubmission]))
-    const localDraftOwnerId = process.env.LOCAL_DRAFT_OWNER_ID
-    delete process.env.LOCAL_DRAFT_OWNER_ID
-    mockMappingAndDraftResult()
-
-    let response
-    try {
-      response = await server.inject({ method: 'GET', url: '/submissions' })
-    } finally {
-      if (localDraftOwnerId === undefined) {
-        delete process.env.LOCAL_DRAFT_OWNER_ID
-      } else {
-        process.env.LOCAL_DRAFT_OWNER_ID = localDraftOwnerId
-      }
-    }
-
-    expect(response.statusCode).toBe(200)
-    expect(response.result.results.map(({ id }) => id)).toEqual(['SUB-1'])
-    expect(docClient.send).toHaveBeenCalledTimes(1)
-  })
-
   test('returns a gateway error when the submissions service search fails', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 503 }))
     jest.spyOn(console, 'error').mockImplementation(() => {})
@@ -190,143 +138,60 @@ describe('Submissions service proxy routes', () => {
     expect(response.result).toEqual({ error: 'Unable to retrieve submissions' })
   })
 
-  test('retrieves only local drafts when filtering by Draft status without calling LIMS', async () => {
-    const fetchSpy = jest.spyOn(globalThis, 'fetch')
-    mockMappingAndDraftResult({
-      Items: [{
-        submissionId: 'draft-001',
+  test('searches LIMS drafts when filtering by Draft status', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([
+      {
+        draftSubmissionId: 'DRAFT-1',
+        submissionId: '',
         status: 'Draft',
-        userId: 'user-456',
-        submittedAt: '2026-10-20T00:00:00.000Z',
-        client: 'Acme Farm'
-      }]
-    })
+        clientName: 'Acme Farm',
+        clientFarm: 'Home Farm',
+        clinician: 'Dr Vet',
+        products: []
+      },
+      limsSubmission
+    ]))
 
     const response = await server.inject({
       method: 'GET',
-      url: '/submissions?status=draft',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
+      url: '/submissions?status=draft'
     })
 
     expect(response.statusCode).toBe(200)
-    expect(fetchSpy).not.toHaveBeenCalled()
     expect(response.result.totalCount).toBe(1)
     expect(response.result.results[0]).toMatchObject({
-      id: 'draft-001',
+      id: 'DRAFT-1',
+      isDraft: true,
       statuses: ['Draft'],
       client: 'Acme Farm'
     })
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/submissions?pvsId=PVS001'
+    )
+    expect(docClient.send).toHaveBeenCalledTimes(1)
   })
 
-  test('returns a gateway error when a Draft search fails in DynamoDB', async () => {
-    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([]))
-    docClient.send.mockImplementation(({ input }) => {
-      if (input.TableName === 'adts-ci-lims-mapping') {
-        return Promise.resolve({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
+  test('returns LIMS drafts with other submissions, newest first, when showing all', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([
+      limsSubmission,
+      {
+        draftSubmissionId: 'DRAFT-1',
+        submissionId: '',
+        status: 'Draft',
+        clientName: 'Acme Farm',
+        clientFarm: 'Home Farm',
+        clinician: 'Dr Vet',
+        changedStatusDate: '2026-12-17T14:30:00.000Z',
+        products: []
       }
-      return Promise.reject(new Error('DynamoDB unavailable'))
-    })
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+    ]))
 
-    const response = await server.inject({
-      method: 'GET',
-      url: '/submissions?status=draft',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
-    })
+    const response = await server.inject({ method: 'GET', url: '/submissions' })
 
-    expect(response.statusCode).toBe(502)
-    expect(response.result).toEqual({ error: 'Unable to retrieve submissions' })
-    expect(console.error).toHaveBeenCalledWith('Error retrieving submissions:', 'DynamoDB unavailable')
-  })
-
-  test('loads only the requested draft for the configured local owner', async () => {
-    const draft = {
-      submissionId: 'draft-001',
-      status: 'Draft',
-      userId: 'user-456',
-      revision: 2,
-      lastSavedPage: 'submission-02-species',
-      formData: { animalDetails: { species: 'Sheep' } }
-    }
-    mockMappingAndDraftResult({ Item: draft })
-
-    const response = await server.inject({
-      method: 'GET',
-      url: '/drafts/draft-001',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
-    })
-
-    expect(docClient.send.mock.calls[1][0].input).toEqual({
-      TableName: 'adts-submissions',
-      Key: { PK: 'DRAFT#draft-001' }
-    })
     expect(response.statusCode).toBe(200)
-    expect(response.result).toEqual({
-      draftId: 'draft-001',
-      status: 'Draft',
-      revision: 2,
-      lastSavedPage: 'submission-02-species',
-      formData: draft.formData
-    })
-  })
-
-  test('does not reveal a draft owned by another user', async () => {
-    mockMappingAndDraftResult({
-      Item: { submissionId: 'draft-001', status: 'Draft', userId: 'user-789' }
-    })
-
-    const response = await server.inject({
-      method: 'GET',
-      url: '/drafts/draft-001',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
-    })
-
-    expect(response.statusCode).toBe(404)
-    expect(response.result).toEqual({ error: 'Draft not found' })
-  })
-
-  test('disables local draft access outside development', async () => {
-    process.env.NODE_ENV = 'production'
-
-    const response = await server.inject({ method: 'GET', url: '/drafts/draft-001' })
-
-    expect(response.statusCode).toBe(503)
-    expect(response.result).toEqual({ error: 'Local draft owner is not configured' })
-    process.env.NODE_ENV = 'development'
-  })
-
-  test('requires a local draft owner for Draft searches', async () => {
-    const response = await server.inject({ method: 'GET', url: '/submissions?status=draft' })
-
-    expect(response.statusCode).toBe(503)
-    expect(response.result).toEqual({ error: 'Local draft owner is not configured' })
-    expect(docClient.send).not.toHaveBeenCalled()
-  })
-
-  test('returns a gateway error when loading a draft fails in DynamoDB', async () => {
-    docClient.send.mockImplementation(({ input }) => {
-      if (input.TableName === 'adts-ci-lims-mapping') {
-        return Promise.resolve({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
-      }
-      return Promise.reject(new Error('DynamoDB unavailable'))
-    })
-    jest.spyOn(console, 'error').mockImplementation(() => {})
-
-    const response = await server.inject({
-      method: 'GET',
-      url: '/drafts/draft-001',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
-    })
-
-    expect(response.statusCode).toBe(502)
-    expect(response.result).toEqual({ error: 'Unable to retrieve draft' })
-  })
-
-  test('requires a local draft owner header in development', async () => {
-    const response = await server.inject({ method: 'GET', url: '/drafts/draft-001' })
-
-    expect(response.statusCode).toBe(503)
-    expect(response.result).toEqual({ error: 'Local draft owner is not configured' })
+    expect(response.result.results.map(({ id }) => id)).toEqual(['DRAFT-1', 'SUB-1'])
+    expect(response.result.totalCount).toBe(2)
+    expect(docClient.send).toHaveBeenCalledTimes(1)
   })
 
   test('returns a gateway error when the submissions service cannot be reached', async () => {

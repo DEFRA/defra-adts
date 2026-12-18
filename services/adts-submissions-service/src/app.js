@@ -39,18 +39,14 @@ const registerFailureLogging = (server) => {
   })
 }
 
-const getClientsHandler = async (request, h) => {
-  const { LIMS_API_URL } = process.env
+const createClientsHandler = (limsClient) => async (request, h) => {
   const { pvsId } = request.query
-  if (!LIMS_API_URL) {
-    console.error('LIMS_API_URL must be configured to retrieve clients')
-    return h.response({ error: 'LIMS client lookup is not configured' })
-      .code(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR)
-  }
 
   try {
-    const query = new URLSearchParams({ pvsId, filter: '' })
-    const response = await fetch(`${LIMS_API_URL}/general/getClients?${query}`)
+    const response = await limsClient.request('general/getClients', {
+      method: 'GET',
+      query: { pvsId, filter: '' }
+    })
     if (!response.ok) {
       return h.response({ error: 'LIMS integration error' }).code(response.status)
     }
@@ -154,7 +150,7 @@ const createServer = async ({ config = loadConfig(), limsClient = createLimsClie
         }).required()
       }
     },
-    handler: getClientsHandler
+    handler: createClientsHandler(limsClient)
   })
   server.route({ method: 'GET', path: '/submissions', handler: createSubmissionsHandler(limsClient) })
 

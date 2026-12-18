@@ -16,6 +16,9 @@ describe('service configuration', () => {
       baseUrl: 'https://lims.example.test',
       prefix: 'lims/api',
       timeoutMs: 10000,
+      maxRetries: 3,
+      retryBaseDelayMs: 250,
+      retryMaxDelayMs: 5000,
       allowHttp: false
     })
   })
@@ -31,6 +34,27 @@ describe('service configuration', () => {
     expect(() => loadConfig({ ...validEnvironment, LIMS_BASE_URL: 'ftp://lims.example.test' })).toThrow(/LIMS_BASE_URL/)
     expect(() => loadConfig({ ...validEnvironment, LIMS_TIMEOUT_MS: '0' })).toThrow(/LIMS_TIMEOUT_MS/)
     expect(() => loadConfig({ ...validEnvironment, LIMS_TIMEOUT_MS: '1.5' })).toThrow(/LIMS_TIMEOUT_MS/)
+  })
+
+  test('loads configurable retry limits and rejects unsafe values', () => {
+    expect(loadConfig({
+      ...validEnvironment,
+      LIMS_MAX_RETRIES: '5',
+      LIMS_RETRY_BASE_DELAY_MS: '100',
+      LIMS_RETRY_MAX_DELAY_MS: '2000'
+    }).lims).toMatchObject({
+      maxRetries: 5,
+      retryBaseDelayMs: 100,
+      retryMaxDelayMs: 2000
+    })
+    expect(() => loadConfig({ ...validEnvironment, LIMS_MAX_RETRIES: '-1' }))
+      .toThrow(/LIMS_MAX_RETRIES/)
+    expect(() => loadConfig({ ...validEnvironment, LIMS_MAX_RETRIES: '11' }))
+      .toThrow(/LIMS_MAX_RETRIES/)
+    expect(() => loadConfig({ ...validEnvironment, LIMS_RETRY_BASE_DELAY_MS: '-1' }))
+      .toThrow(/LIMS_RETRY_BASE_DELAY_MS/)
+    expect(() => loadConfig({ ...validEnvironment, LIMS_RETRY_MAX_DELAY_MS: '30001' }))
+      .toThrow(/LIMS_RETRY_MAX_DELAY_MS/)
   })
 
   test('rejects credentials, queries, and fragments embedded in the base URL', () => {

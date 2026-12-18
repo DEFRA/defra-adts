@@ -83,7 +83,7 @@ export const draftBody = Joi.object({
   herdAffectedTotal: optionalCount,
   herdAffectedIncDead: optionalCount,
   herdDeadTotal: optionalCount,
-  clinicalSign1Id: Joi.string().min(1).required(),
+  clinicalSign1Id: legacyString.required(),
   clinicalSign2Id: legacyString.optional(),
   clinicalSign3Id: legacyString.optional(),
   clinicalSignDurationId: optionalDuration,
@@ -101,7 +101,7 @@ const outcomeUnknown = (request) => ({
   statusCode: constants.HTTP_STATUS_GATEWAY_TIMEOUT,
   body: createServiceError({
     category: 'outcome_unknown',
-    message: 'The LIMS draft save outcome is unknown. Reconcile the draft with LIMS before retrying.',
+    message: 'We could not save your draft. Please try again later or contact ADTS.',
     correlationId: request.info.id
   }).body
 })
@@ -146,7 +146,7 @@ const saveDraft = async (request, h, limsClient, statusCode) => {
     const error = normalizeUpstreamStatus(
       response.status,
       request.info.id,
-      'LIMS could not save the draft.'
+      'LIMS could not save the draft. Please try again later or contact ADTS.'
     )
     return h.response(error.body).code(error.statusCode)
   }

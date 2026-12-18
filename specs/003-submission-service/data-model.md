@@ -1,6 +1,6 @@
 # Data Model: ADTS Submission Service
 
-This model describes the Submission Service API boundary, not a new persistent schema. The service is stateless with respect to business records; LIMS remains authoritative for LIMS records. The Backend's local ADTS drafts in DynamoDB are a separate entity and remain Backend-owned.
+This model describes the Submission Service API boundary, not a new persistent schema. The service is stateless with respect to business records; LIMS is authoritative for submissions and drafts. The Backend does not store drafts in DynamoDB; DynamoDB retains reference data and trusted CI-to-LIMS mappings only.
 
 ## Entities
 
@@ -181,11 +181,11 @@ Normalized outcome returned by the service.
 
 ## Ownership and Lifecycle
 
-- Backend-local ADTS draft: existing Backend/DynamoDB concern, potentially containing an incomplete form snapshot. It remains out of this service's persistence scope.
-- LIMS draft: created or updated through the Submission Service and identified by the LIMS `draftId`.
+- LIMS draft: created or updated through the Submission Service and identified by the LIMS `draftId`. The UI serializes its form state to the LIMS draft payload and keeps only session-scoped progress metadata in Yar.
 - LIMS submission: created by confirmation of a LIMS draft and identified by `submissionId`.
 - A confirmed mutation advances only when LIMS provides evidence of success and the required identifier.
-- A timeout or lost response after a mutation is `outcome_unknown`. The service makes no automatic retry; the caller must reconcile with LIMS before repeating the action.
+- The shared LIMS client retries configured transient failures using bounded exponential backoff. If retries are exhausted after a mutation, the service returns an error and does not claim success without confirmation.
+- LIMS mutation idempotency is not confirmed. A lost response after an accepted create may lead to a duplicate when the service retries; confirm the LIMS guarantee or an operational reconciliation procedure before production release.
 - Cancellation is a request outcome, not assumed state transition. Preserve business-level rejection and do not infer cancellation from HTTP status alone.
 - The service introduces no durable entity, local revision, or cross-request deduplication ledger.
 

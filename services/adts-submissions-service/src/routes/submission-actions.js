@@ -6,7 +6,7 @@ const sendError = (h, result) => h.response(result.body).code(result.statusCode)
 
 const unknownOutcome = (request, operation) => createServiceError({
   category: 'outcome_unknown',
-  message: `The LIMS ${operation} outcome is unknown. Reconcile the record with LIMS before retrying.`,
+  message: `The LIMS ${operation} outcome is unknown. Please try again later or contact ADTS before retrying.`,
   correlationId: request.info.id
 })
 

@@ -1,139 +1,111 @@
 import Joi from 'joi'
 import { constants } from 'node:http2'
-import {
-  createUpdateDraft,
-  deleteDraft,
-  DraftConflictError,
-  DraftNotFoundError,
-  DraftValidationError,
-  draftPageKeys
-} from '../client/drafts.js'
-import { getLimsIdForCiId } from '../data/ciLimsMapping.js'
-
-const saveDraftSchema = Joi.object({
-  draftId: Joi.string().min(1),
-  revision: Joi.number().integer().min(1),
-  lastSavedPage: Joi.string().valid(...draftPageKeys).required(),
-  formData: Joi.object().unknown(true).required()
-}).and('draftId', 'revision')
+import { resolvePvsId } from '../handlers/pvs-id.js'
 
 const draftIdSchema = Joi.object({
   draftId: Joi.string().trim().min(1).required()
 })
 
-const getOwnerId = (request) => {
-  const authenticatedOwnerId = request.server.app.authMode === 'live'
-    ? request.auth?.credentials?.ownerId
-    : undefined
-  if (typeof authenticatedOwnerId === 'string' && authenticatedOwnerId.trim()) {
-    return authenticatedOwnerId.trim()
+const saveDraftSchema = Joi.object().unknown(true)
+
+const forwardDraftRequest = async (h, path, options = {}) => {
+  let response
+  try {
+    response = await fetch(`${process.env.SUBMISSIONS_SERVICE_URL}/${path}`, options)
+  } catch (error) {
+    console.error('Error contacting submissions service:', error.message)
+    return h.response({ error: 'Unable to reach submissions service' })
+      .code(constants.HTTP_STATUS_BAD_GATEWAY)
   }
 
-  const localOwnerId = process.env.NODE_ENV === 'development'
-    ? process.env.LOCAL_DRAFT_OWNER_ID?.trim()
-    : undefined
-  return localOwnerId || undefined
+  if (response.status === constants.HTTP_STATUS_NO_CONTENT) {
+    return h.response().code(response.status)
+  }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch (error) {
+    console.error('Invalid submissions service response:', error.message)
+    return h.response({ error: 'Invalid response from submissions service' })
+      .code(constants.HTTP_STATUS_BAD_GATEWAY)
+  }
+
+  return h.response(payload).code(response.status)
 }
 
-const handleDraftError = (error, h, {
-  logMessage,
-  failureMessage
-}) => {
-  if (error instanceof DraftValidationError) {
-    return h.response({ error: error.message }).code(constants.HTTP_STATUS_BAD_REQUEST)
-  }
-  if (error instanceof DraftNotFoundError) {
-    return h.response({ error: error.message }).code(constants.HTTP_STATUS_NOT_FOUND)
-  }
-  if (error instanceof DraftConflictError) {
-    return h.response({ error: error.message }).code(constants.HTTP_STATUS_CONFLICT)
+const createDraftHandler = (getDynamoClient) => async (request, h) => {
+  const mapping = await resolvePvsId(request, h, getDynamoClient)
+  if ('response' in mapping) {
+    return mapping.response
   }
 
-  console.error(logMessage, error.message)
-  return h.response({ error: failureMessage }).code(constants.HTTP_STATUS_BAD_GATEWAY)
+  const query = new URLSearchParams({ pvsId: mapping.pvsId })
+  return forwardDraftRequest(
+    h,
+    `v1/drafts/${encodeURIComponent(request.params.draftId)}?${query}`
+  )
+}
+
+const saveDraftHandler = (getDynamoClient) => async (request, h) => {
+  const mapping = await resolvePvsId(request, h, getDynamoClient)
+  if ('response' in mapping) {
+    return mapping.response
+  }
+
+  const draftId = typeof request.payload.draftSubmissionId === 'string'
+    ? request.payload.draftSubmissionId.trim()
+    : ''
+  const method = draftId ? 'PUT' : 'POST'
+  const path = draftId
+    ? `v1/drafts/${encodeURIComponent(draftId)}`
+    : 'v1/drafts'
+  const payload = { ...request.payload, pvsId: mapping.pvsId }
+
+  return forwardDraftRequest(h, path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+}
+
+const cancelDraftHandler = (getDynamoClient) => async (request, h) => {
+  const mapping = await resolvePvsId(request, h, getDynamoClient)
+  if ('response' in mapping) {
+    return mapping.response
+  }
+
+  const clinician = request.auth.credentials.name || request.auth.credentials.subject
+  return forwardDraftRequest(h, 'v1/cancellation-requests', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      pvsId: mapping.pvsId,
+      draftId: request.params.draftId,
+      clinician
+    })
+  })
 }
 
 const registerDraftRoutes = (server, getDynamoClient) => {
   server.route([
     {
+      method: 'GET',
+      path: '/drafts/{draftId}',
+      options: { validate: { params: draftIdSchema } },
+      handler: createDraftHandler(getDynamoClient)
+    },
+    {
       method: 'POST',
       path: '/drafts',
-      options: {
-        validate: { payload: saveDraftSchema }
-      },
-      handler: async (request, h) => {
-        const ownerId = getOwnerId(request)
-        if (!ownerId) {
-          return h.response({ error: 'An authenticated user is required to save drafts' })
-            .code(constants.HTTP_STATUS_UNAUTHORIZED)
-        }
-
-        let pvsId
-        try {
-          pvsId = await getLimsIdForCiId(
-            getDynamoClient(),
-            request.auth.credentials.subject
-          )
-        } catch (error) {
-          console.error('Error retrieving CI-to-LIMS mapping:', error.message)
-          return h.response({ error: 'Unable to retrieve LIMS ID mapping' })
-            .code(constants.HTTP_STATUS_BAD_GATEWAY)
-        }
-
-        if (!pvsId) {
-          return h.response({ error: 'No LIMS practice is associated with this account' })
-            .code(constants.HTTP_STATUS_FORBIDDEN)
-        }
-
-        try {
-          const draft = await createUpdateDraft(getDynamoClient(), {
-            ...request.payload,
-            ownerId
-          })
-
-          return h.response({
-            draftId: draft.draftId,
-            displayReference: draft.displayReference,
-            revision: draft.revision,
-            lastSavedPage: draft.lastSavedPage,
-            updatedAt: draft.updatedAt
-          }).code(request.payload.draftId
-            ? constants.HTTP_STATUS_OK
-            : constants.HTTP_STATUS_CREATED)
-        } catch (error) {
-          return handleDraftError(error, h, {
-            logMessage: 'Error saving draft:',
-            failureMessage: 'Unable to save draft'
-          })
-        }
-      }
+      options: { validate: { payload: saveDraftSchema } },
+      handler: saveDraftHandler(getDynamoClient)
     },
     {
       method: 'DELETE',
       path: '/drafts/{draftId}',
-      options: {
-        validate: { params: draftIdSchema }
-      },
-      handler: async (request, h) => {
-        const ownerId = getOwnerId(request)
-        if (!ownerId) {
-          return h.response({ error: 'An authenticated user is required to cancel drafts' })
-            .code(constants.HTTP_STATUS_UNAUTHORIZED)
-        }
-
-        try {
-          await deleteDraft(getDynamoClient(), {
-            draftId: request.params.draftId,
-            ownerId
-          })
-          return h.response().code(constants.HTTP_STATUS_NO_CONTENT)
-        } catch (error) {
-          return handleDraftError(error, h, {
-            logMessage: 'Error cancelling draft:',
-            failureMessage: 'Unable to cancel draft'
-          })
-        }
-      }
+      options: { validate: { params: draftIdSchema } },
+      handler: cancelDraftHandler(getDynamoClient)
     }
   ])
 }

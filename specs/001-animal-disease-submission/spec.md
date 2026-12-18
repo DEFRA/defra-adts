@@ -98,16 +98,17 @@ A user saves an incomplete report and returns to it later to continue and submit
 - **FR-005**: The form MUST require the user to review and confirm the basket and provide a valid delivery address before submission.
 - **FR-006**: If the basket is empty, the form MUST prevent progression to the next stage and require the user to add at least one test.
 - **FR-007**: The review MUST present the report information, selected tests, and delivery address before the user submits.
-- **FR-008**: The form MUST allow a user to save an incomplete report as a draft without submitting it.
-- **FR-009**: The form MUST allow a user to return to a saved draft and continue with the information and progress they previously saved.
+- **FR-008**: The form MUST allow a user to save an incomplete report as a LIMS-owned draft without submitting it.
+- **FR-009**: The form MUST allow a user to return to a saved LIMS draft and continue with its saved information; when session progress is unavailable, the UI MUST infer the resume stage from the saved LIMS fields.
 - **FR-010**: The form MUST provide a clear confirmation when a report is successfully submitted and MUST make the submission's required print documents available from the final stage.
-- **FR-011**: The form MUST clearly distinguish a saved draft from a submitted report and MUST communicate submission failures without indicating success.
+- **FR-011**: The form MUST clearly distinguish a saved draft from a submitted report and MUST communicate draft-save and submission failures without indicating success. If configured LIMS retries are exhausted, the user-facing error MUST tell the user to try again later or contact ADTS.
 - **FR-012**: The form MUST clearly indicate when a selected test is no longer available, and MUST prevent unavailable tests from being included in the submission.
 - **FR-013**: Each form page MUST identify its stage, explain the information requested in plain language, identify missing or invalid information, and state the next action.
 - **FR-014**: Each submission MUST cover exactly one species and MUST allow one or more animals of that species to be included.
 - **FR-015**: The form MUST submit the user's selected tests for fulfilment without taking payment during this submission journey.
 - **FR-016**: The required fields and validation for client details, animal details, and clinical history MUST follow existing ADTS/APHA reporting requirements.
 - **FR-017**: The form MUST require completion of every pre-submission stage, including test selection, basket, delivery address, and review, before submission; a user MAY save an incomplete draft but MUST complete those stages before submitting.
+- **FR-018**: The form MUST create a LIMS draft only after the user completes Client details and selects Continue; each subsequent successful progression MUST update that same LIMS-assigned draft ID.
 
 ### Key Entities
 
@@ -121,7 +122,7 @@ A user saves an incomplete report and returns to it later to continue and submit
 
 ### Measurable Outcomes
 
-- **SC-001**: 100% of saved drafts used in acceptance testing restore the information and progress saved by the user.
+- **SC-001**: 100% of saved drafts used in acceptance testing restore the saved information and resume at the last confirmed page, or at the stage inferred from LIMS fields when session metadata is unavailable.
 - **SC-002**: 100% of test submissions with missing or invalid required information are prevented from being submitted and present a clear route to correct the issue.
 - **SC-003**: After each successful test submission, the user sees an unambiguous confirmation and can access the required print documents.
 
@@ -129,7 +130,7 @@ A user saves an incomplete report and returns to it later to continue and submit
 
 - Users are veterinary practice users who already have access to the submissions service.
 - The eight named stages are mandatory and are completed in the stated order. A submission requires at least one selected test, a completed basket, and a delivery address. The Print documents stage follows successful submission.
-- A draft is associated with its creating user and can be revisited by that user through the service's existing draft access journey.
+- LIMS is the durable source of draft records and IDs. A draft can be found and revisited through the authenticated user's trusted CI-to-LIMS mapping; DynamoDB stores no draft data.
 - Draft retention, submission records, available tests, and the definition of required print documents follow existing service and business policies.
 - A successful submission records the animal disease report and the user's selected tests for fulfilment as one journey; exact downstream fulfilment and document contents follow existing business processes.
 - The service's established accessibility and privacy requirements apply throughout the journey.

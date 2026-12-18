@@ -51,13 +51,13 @@ From the repository root:
 npm run test:db:up
 ```
 
-Expected outcome: the `dynamodb` container becomes healthy, the `init` job creates the three tables and loads the seeded state, and the command exits `0` within about a minute on a first run (less after images are cached). Confirm the tables:
+Expected outcome: the `dynamodb` container becomes healthy, the `init` job creates the two Backend-owned tables and loads the seeded state, and the command exits `0` within about a minute on a first run (less after images are cached). Confirm the tables:
 
 ```bash
 aws dynamodb list-tables --endpoint-url http://localhost:8000 --region eu-west-2
 ```
 
-Expected output lists `adts-reference-data`, `adts-submissions`, and `adts-ci-lims-mapping`. The dummy credentials `local` / `local` are enough.
+Expected output lists `adts-reference-data` and `adts-ci-lims-mapping`. The dummy credentials `local` / `local` are enough.
 
 If the database cannot start, the command exits non-zero with a message naming the cause (container engine not running, port in use, or health check timeout). It never proceeds to tests with a database that is not ready.
 
@@ -68,7 +68,7 @@ npm run test:db:reset             # tables recreated and seeded (default)
 SEED_DATA=false npm run test:db:reset   # tables recreated and empty
 ```
 
-Expected outcome: all three tables are dropped and recreated, then loaded with the chosen state. Running the reset twice produces the same result.
+Expected outcome: both tables are dropped and recreated, then loaded with the chosen state. Running the reset twice produces the same result.
 
 `SEED_DATA` accepts only `true` or `false` and defaults to `true`. Each integration or E2E run exports a unique `TEST_RUN_ID`; the same ID is passed through database setup, and Playwright also provides it to the backend. Tests that write data should include this ID in their record keys or attributes.
 
@@ -82,14 +82,7 @@ npm run test:integration --prefix services/adts-backend
 
 Or from the root: `npm run test:integration`.
 
-Expected outcome: the command starts the database, resets it, runs the integration tests in `services/adts-backend/tests/integration/` against `http://localhost:8000`, and exits `0`. Species are returned in order as Chicken, Cattle, Sheep. Draft search assertions cover:
-
-| Filter | Expected Draft IDs |
-|---|---|
-| `client=Acme` | `draft-001`, `draft-002` |
-| `clinician=Alice` | `draft-001`, `draft-003` |
-| `submitted-date=6_months` | `draft-001`, `draft-002` |
-| `client=Acme&clinician=Alice&submitted-date=6_months` | `draft-001` |
+Expected outcome: the command starts the database, resets it, runs the integration tests in `services/adts-backend/tests/integration/` against `http://localhost:8000`, and exits `0`. Reference-data lookups use DynamoDB; LIMS draft create/update and search are covered through the Submission Service and in-memory LIMS mock, not DynamoDB draft fixtures.
 
 ## 4. Run the E2E tests
 
@@ -97,7 +90,7 @@ Expected outcome: the command starts the database, resets it, runs the integrati
 npm run test:e2e:chromium
 ```
 
-Expected outcome: a global setup starts the database and resets it, then Playwright starts the submissions service, the backend (pointed at the local endpoint, never reusing an existing backend process), and the UI, and runs the tests. The species list in the UI matches the seeded species (Chicken, Cattle, Sheep).
+Expected outcome: a global setup starts the database and resets it, then Playwright starts the LIMS mock, submissions service, backend (pointed at the local endpoint, never reusing an existing backend process), and UI. Draft continuation and cancellation use the LIMS mock's in-memory draft records. The species list in the UI matches the seeded species (Chicken, Cattle, Sheep).
 
 ## 5. Stop the database
 

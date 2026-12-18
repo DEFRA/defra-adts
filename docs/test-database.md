@@ -1,4 +1,4 @@
-# Dynamo Data Model
+# DynamoDB Data Model
 
 Animal Disease Testing Service
 
@@ -6,7 +6,7 @@ Version 1.0 · 2026
 
 ## 1. Overview & Purpose
 
-This document defines the DynamoDB data model for the ADTS service, including the required access patterns, table structures, primary key design and secondary indexes.
+This document defines the DynamoDB data model for ADTS reference data and authenticated CI-to-LIMS mappings. LIMS is the system of record for submissions and drafts; they are not stored in DynamoDB.
 
 ## 2. Table 1 - Reference Data
 
@@ -74,60 +74,7 @@ Use one table for reference/configuration records. The partition key groups reco
 }
 ```
 
-## 3. Table 2 - Submission Data
-
-### Access Patterns
-
-Submission data is created as a user progresses through the ADTS submission journey. A submission may be saved as a draft and updated multiple times before the user completes and submits it.
-
-| Access pattern | Description |
-|---|---|
-| Create and save submission | Store the submission as the customer completes each page; update it as they continue. |
-| Retrieve and update submission | Find a submission by its unique identifier to load or change it. |
-| Search submissions | Find submissions by practice or user ID. |
-| Submit to LIMS | When the customer completes the journey, the record will be removed from our database. |
-
-The submission forms contain a large number of fields. These fields are not required as search or query criteria and therefore do not need to form part of the DynamoDB key or index design.
-
-A submission can instead be stored as a document containing the complete form state. This allows the application to retrieve and update the submission without modelling every individual form field as part of the table's access pattern.
-
-### Recommended Design
-
-Each submission is stored as a single item, identified by a unique `submissionId`.
-
-Global Secondary Indexes (GSI) are used to support retrieval of submissions belonging to a specific user or practice.
-
-| Key or index | Partition key | Sort key | Use |
-|---|---|---|---|
-| Table primary key | `PK = SUBMISSION#<submissionId>` | None required | Get, update, or delete one submission by its unique ID. |
-| GSI ByUser | `GSI1PK = USER#<userId>` | `GSI1SK = UPDATED#<timestamp>#<submissionId>` | Find a user’s submissions, newest first. |
-| GSI ByPractice | `GSI2PK = PRACTICE#<practiceId>` | `GSI2SK = UPDATED#<timestamp>#<submissionId>` | Find a practice’s submissions, newest first. |
-
-### Example Record
-
-```json
-{
-  "PK": "SUBMISSION#submission-123",
-  "submissionId": "01JEXAMPLE...",
-  "practiceId": "practice-123",
-  "userId": "user-456",
-  "formData": {
-    "clientDetails": {},
-    "animalDetails": {},
-    "clinicalHistory": {},
-    "tests": {},
-    "delivery": {}
-  },
-  "createdAt": "2026-10-06T10:00:00Z",
-  "updatedAt": "2026-10-06T10:15:00Z",
-  "GSI1PK": "USER#user-456",
-  "GSI1SK": "UPDATED#2026-10-06T10:15:00Z#submission-123",
-  "GSI2PK": "PRACTICE#practice-123",
-  "GSI2SK": "UPDATED#2026-10-06T10:15:00Z#submission-123"
-}
-```
-
-## 4. Table 3 - CI Lims ID Mapping
+## 3. Table 2 - CI LIMS ID Mapping
 
 ### Access Patterns
 

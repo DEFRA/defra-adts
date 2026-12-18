@@ -296,7 +296,7 @@ const renderPage = async (request, h, submissionFormState, values, { errors = {}
       'Error loading client summary:'
     ),
     safeLoad(
-      () => getSubmissionReferences(submissionFormState.formData?.clientDetails),
+      () => getSubmissionReferences(request, submissionFormState.formData?.clientDetails),
       'Error loading previous submission references:'
     ),
     loadAnimalDetails(speciesId, request)

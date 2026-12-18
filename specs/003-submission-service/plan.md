@@ -7,7 +7,7 @@
 
 ## Summary
 
-Extend the existing independently published `adts-submissions-service` into the sole ADTS LIMS integration boundary. Keep a versioned, domain-oriented REST API for the Backend, map its stable identifiers and filters to the observed LIMS contract internally, and normalize LIMS responses and failures. Keep Backend-owned local draft search/persistence separate from LIMS draft records and IDs. Do not add service-owned persistence or asynchronous processing.
+Extend the existing independently published `adts-submissions-service` into the sole ADTS LIMS integration boundary. Keep a versioned, domain-oriented REST API for the Backend, map its stable identifiers and filters to the observed LIMS contract internally, and normalize LIMS responses and failures. LIMS owns all drafts and submissions; DynamoDB remains for reference data and trusted CI-to-LIMS mappings only. Do not add service-owned persistence or asynchronous processing.
 
 ## Technical Context
 
@@ -15,7 +15,7 @@ Extend the existing independently published `adts-submissions-service` into the 
 
 **Primary Dependencies**: Existing Hapi 21 and Joi 18; Node.js built-in `fetch` and `AbortSignal` for outbound HTTP and deadlines. Prefer existing dependencies unless a verified contract need requires another package.
 
-**Storage**: No Submission Service-owned storage. LIMS owns LIMS records. Existing Backend/DynamoDB draft search remains outside this service and is not redesigned by this feature.
+**Storage**: No Submission Service-owned storage. LIMS owns draft and submitted records. The Backend does not persist drafts in DynamoDB.
 
 **Testing**: Jest 30 service tests, API contract tests, cross-service integration tests, and existing Playwright E2E. Constitution requires unit, then integration, then E2E, with at least 90% coverage for new code.
 
@@ -25,7 +25,7 @@ Extend the existing independently published `adts-submissions-service` into the 
 
 **Performance Goals**: No feature-specific numeric availability or response-time targets. Validate functional acceptance and provide operational monitoring; apply approved ADTS/platform objectives when identified.
 
-**Constraints**: Only this service communicates directly with LIMS; the current production LIMS HTTP endpoint is allowed only under the explicit temporary exception in FR-011; when LIMS supports HTTPS, certificate and hostname verification stays enabled. Host, prefix, the HTTP/HTTPS transport toggle, and deadlines are configured outside source; sensitive payloads are not logged. The LIMS API has no username/password authentication, so the service sends no credentials or authorization headers to LIMS; access to LIMS relies on network security only. Do not automatically retry state-changing calls or ambiguous creates. Preserve LIMS semantics without exposing LIMS naming inconsistencies. Confirm each operation's schema before implementing it; independent scaffolding and verified operations can proceed while other schema discovery continues.
+**Constraints**: Only this service communicates directly with LIMS; the current production LIMS HTTP endpoint is allowed only under the explicit temporary exception in FR-011; when LIMS supports HTTPS, certificate and hostname verification stays enabled. Host, prefix, transport, deadlines, retry count, and backoff delays are configured outside source; sensitive payloads are not logged. The LIMS API has no username/password authentication, so the service sends no credentials or authorization headers to LIMS; access to LIMS relies on network security only. Apply bounded retries to transient errors; the LIMS idempotency behavior for mutations remains unconfirmed and must be documented as a release risk. Preserve LIMS semantics without exposing LIMS naming inconsistencies.
 
 **Scale/Scope**: Product/client/practice lookups, submission search/view, draft lifecycle, addresses, released results/charges, summaries, and reports. Request volume and payload limits are not established; verify with the service owner and LIMS before deployment rather than inventing feature targets.
 
@@ -38,7 +38,7 @@ Extend the existing independently published `adts-submissions-service` into the 
 - **Reliability and operability: PASS.** Keep process health separate from configured LIMS connectivity, use bounded outbound deadlines, distinguish failure categories, and log safe diagnostic identifiers without request payloads.
 - **Testing: PASS.** Add unit/contract, integration, and affected E2E coverage in that order. Meet the constitution's 90% new-code coverage requirement and record evidence. The test strategy's lower general coverage targets do not override the constitution.
 - **Accessibility and design system: PASS / NOT DIRECTLY APPLICABLE.** This is a service API with no UI changes. Preserve existing UI journeys and run affected E2E checks; no new user-facing component is introduced.
-- **Data boundaries: PASS.** Do not add service persistence or asynchronous work. Keep Backend-local ADTS drafts distinct from LIMS draft records and identifiers; confirm the distinction against authoritative legacy behavior as the related tasks progress.
+- **Data boundaries: PASS.** Do not add service persistence or asynchronous work. LIMS is authoritative for drafts and submissions; DynamoDB retains reference data and CI-to-LIMS mappings only.
 
 ## Project Structure
 

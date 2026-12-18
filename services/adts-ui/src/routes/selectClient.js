@@ -11,6 +11,7 @@ import { clearPreviousTestSearch } from './submissionTestsHelpers.js'
 import {
   animalAddressFieldNames,
   animalAddressPageName,
+  CLIENT_LOOKUP_ERROR,
   clientAddressPageName,
   clientFieldNames,
   getClientIntentViewOptions,
@@ -429,8 +430,21 @@ const createPostHandler = (submissionFormStateKey) => async (request, h) => {
     return h.redirect(`/${clientAddressPageName}?intent=new`)
   }
 
-  const clients = await loadClients(request)
+  const clientsResult = await loadClients(request)
+  const clients = clientsResult.clients
   const counties = await loadCounties(request)
+  if (clientsResult.error && (payload.clientId || payload.animalAddressClientId)) {
+    return renderClientDetailsPage(h, submissionFormState, clients, counties, {
+      clientLoadError: CLIENT_LOOKUP_ERROR,
+      ...(hasSubmittedClientFields(payload) && {
+        clientDetails: getClientFieldValues(payload),
+        editMode: true
+      }),
+      ...(animalAddressFieldNames.some((fieldName) => Object.hasOwn(payload, fieldName)) && {
+        animalAddressDetails: getAnimalAddressFieldValues(payload)
+      })
+    }).code(BAD_GATEWAY_STATUS)
+  }
   const selectedClient = clients.find((client) => client.clientId === payload.clientId)
   const selectedAnimalAddress = clients.find((client) =>
     String(client.clientId) === String(payload.animalAddressClientId)
@@ -466,7 +480,7 @@ const getClientDetailsRoute = (submissionFormStateKey) => ({
   path: `/${pageName}`,
   handler: async (request, h) => {
     const submissionFormState = request.yar.get(submissionFormStateKey) || {}
-    const clients = await loadClients(request)
+    const clientsResult = await loadClients(request)
     const counties = await loadCounties(request)
     const intent = request.query.intent
     if (intent === 'newAnimalAddress') {
@@ -476,7 +490,11 @@ const getClientDetailsRoute = (submissionFormStateKey) => ({
       return h.redirect(`/${clientAddressPageName}?intent=new`)
     }
 
-    return renderClientDetailsPage(h, submissionFormState, clients, counties)
+    return renderClientDetailsPage(h, submissionFormState, clientsResult.clients, counties, {
+      ...((clientsResult.error || request.query.clientLookupError === 'true') && {
+        clientLoadError: CLIENT_LOOKUP_ERROR
+      })
+    })
   }
 })
 

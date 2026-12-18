@@ -6,7 +6,6 @@ const getCookieHeader = (response) => response.headers['set-cookie']?.[0]?.split
 
 const basketState = (items) => ({
   draftId: '123e4567-e89b-12d3-a456-426614174000',
-  draftRevision: 1,
   formData: {
     clientDetails: { name: 'Acme Farm' },
     basket: { items }
@@ -98,9 +97,7 @@ describe('Submission basket page', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          displayReference: 1,
-          revision: 2
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 200 })
       }
       return new Response('[]', { status: 200 })
@@ -266,15 +263,12 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'basket',
-      formData: {
-        chooseTests: {
-          tests: [{ productId: 'TC0452', name: 'Salmonella test', testCode: 'TC0452', price: 10.1 }]
-        }
-      }
+    const savedPayload = JSON.parse(saveRequest[1].body)
+    expect(savedPayload).toMatchObject({
+      draftSubmissionId: '123e4567-e89b-12d3-a456-426614174000',
+      products: [{ productId: 'TC0452' }]
     })
-    expect(JSON.parse(saveRequest[1].body).formData).not.toHaveProperty('basket')
+    expect(savedPayload).not.toHaveProperty('formData')
 
     const refreshed = await server.inject({
       method: 'GET',
@@ -309,9 +303,13 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    const savedFormData = JSON.parse(saveRequest[1].body).formData
-    expect(savedFormData.chooseTests.tests[0].sampleType).toBe('FAECES')
-    expect(savedFormData).not.toHaveProperty('basket')
+    const savedDraft = JSON.parse(saveRequest[1].body)
+    expect(savedDraft.products[0].productId).toBe('TC0331')
+    expect(savedDraft.products[0].sampleTypes).toEqual([
+      { packageProductId: '', sampleType: 'FAECES' },
+      { packageProductId: '', sampleType: 'CAECAL' }
+    ])
+    expect(savedDraft).not.toHaveProperty('formData')
   })
 
   test('requires at least one test before continuing', async () => {
@@ -359,7 +357,11 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].sampleType).toBe('FAECES')
+    const savedProduct = JSON.parse(saveRequest[1].body).products[0]
+    expect(savedProduct.sampleTypes[0]).toEqual({
+      packageProductId: '',
+      sampleType: 'FAECES'
+    })
   })
 
   test('saves sample IDs with the selected tests before continuing', async () => {
@@ -381,8 +383,9 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].samples)
-      .toEqual([{ sampleId: 'LAB-001', poolGroupId: '' }])
+    expect(JSON.parse(saveRequest[1].body).products[0].animalSamples).toEqual([
+      { animalId: 0, animalName: '001', sampleId: 'LAB-001', poolGroup: null }
+    ])
   })
 
   test('saves pool group IDs for pooled samples', async () => {
@@ -394,7 +397,7 @@ describe('Submission basket page', () => {
       payload: {
         action: 'continue',
         sampleType0: 'CAECAL',
-        poolGroupId0_0: 'POOL-1'
+        poolGroupId0_0: '23'
       }
     })
 
@@ -402,8 +405,9 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].samples)
-      .toEqual([{ sampleId: '', poolGroupId: 'POOL-1' }])
+    expect(JSON.parse(saveRequest[1].body).products[0].animalSamples).toEqual([
+      { animalId: 0, animalName: '001', sampleId: '', poolGroup: 23 }
+    ])
   })
 
   test('does not reuse a saved sample type when the user clears the selection', async () => {
@@ -511,7 +515,8 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0].sampleType).toBe('FAECES')
+    expect(JSON.parse(saveRequest[1].body).products[0].sampleTypes[0].sampleType)
+      .toBe('FAECES')
   })
 
   test('AC1: omits sample type when the test has no sample type options', async () => {
@@ -530,7 +535,6 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.chooseTests.tests[0])
-      .not.toHaveProperty('sampleType')
+    expect(JSON.parse(saveRequest[1].body).products[0].sampleTypes).toEqual([])
   })
 })

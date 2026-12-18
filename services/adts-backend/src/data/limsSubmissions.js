@@ -34,6 +34,8 @@ const statusKey = (item) => {
 const toResult = (item) => {
   const key = statusKey(item)
   const id = orFallback(item.submissionId, item.draftSubmissionId)
+  const orderDate = orFallback(item.submittedDate, item.changedStatusDate)
+  const orderTime = new Date(orderDate).getTime()
   const tests = nullishFallback(item.products, [])
     .map(({ name, productType = '---', sampleType = '---' }) => ({
       name: orFallback(name, '---'),
@@ -44,8 +46,10 @@ const toResult = (item) => {
 
   return {
     key,
+    orderTime: Number.isNaN(orderTime) ? undefined : orderTime,
     result: {
       id,
+      isDraft: Boolean(item.draftSubmissionId && !item.submissionId),
       statuses: [nullishFallback(statusLabels[key], nullishFallback(item.status, '---'))],
       limsResultsAvailable: item.resultsAvailable === true,
       samplesOverdue: item.samplesOverdue === true,
@@ -55,11 +59,27 @@ const toResult = (item) => {
       clientFarm: orFallback(item.clientFarm, '---'),
       species: orFallback(item.species, '---'),
       clinician: orFallback(item.clinician, '---'),
-      orderSubmitted: formatDate(orFallback(item.submittedDate, item.changedStatusDate)),
+      orderSubmitted: formatDate(orderDate),
       hasTests: tests.length > 0,
       tests
     }
   }
+}
+
+// Newest first by the date shown on the card; undated records follow, in the order LIMS returned them.
+const newestFirst = (left, right) => {
+  if (left.orderTime === right.orderTime) {
+    return left.orderTime === undefined
+      ? 0
+      : String(right.result.id ?? '').localeCompare(String(left.result.id ?? ''), undefined, { numeric: true })
+  }
+  if (left.orderTime === undefined) {
+    return 1
+  }
+  if (right.orderTime === undefined) {
+    return -1
+  }
+  return right.orderTime - left.orderTime
 }
 
 const buildQuery = (pvsId, filters) => {
@@ -87,6 +107,7 @@ const filterSubmissions = (records, filters) => {
       matchesText(result.client, filters.client) &&
       matchesText(result.clinician, filters.clinician)
     )
+    .sort(newestFirst)
     .map(({ result }) => result)
 }
 

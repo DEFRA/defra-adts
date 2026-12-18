@@ -81,12 +81,19 @@ describe('Submission delivery address page', () => {
     const response = await server.inject({ method: 'GET', url, headers: { cookie } })
 
     expect(response.statusCode).toBe(200)
-    expect(response.payload).toContain('All tests in your basket will be carried out at one laboratory.')
+    expect(response.payload).toContain('Your tests will be carried out at one laboratory.')
+    expect(response.payload).toContain('Send samples to')
     expect(response.payload).toContain('Test Laboratory')
     expect(response.payload).toContain('Test Road')
     expect(response.payload).toContain('Test County, AA1 1AA')
+    expect(response.payload).toContain('Telephone:')
+    expect(response.payload).toContain('class="app-delivery-address-card__phone-text">01234 567890</span>')
     expect(response.payload).toContain('href="tel:01234567890"')
     expect(response.payload).toContain('href="mailto:lab@example.test"')
+    expect(response.payload).toContain(
+      'You can print the address label and dispatch note when you have completed your submission.'
+    )
+    expect(response.payload).not.toContain('Please note')
     expect(response.payload).toContain('aria-current="step"')
   })
 

@@ -313,12 +313,25 @@ test.describe('Interactive accessibility states', () => {
     await expect(page).toHaveURL(/\/submission-05-basket$/)
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page).toHaveURL(/\/submission-06-delivery-address$/)
-    await expect(page.getByText('All tests in your basket will be carried out at one laboratory.'))
+    await expect(page.getByText('Your tests will be carried out at one laboratory.'))
       .toBeVisible()
-    await expect(page.getByRole('link', { name: '01234 567890' }))
-      .toHaveAttribute('href', 'tel:01234567890')
+    await expect(page.getByRole('heading', { name: 'Send samples to' }))
+      .toBeVisible()
+    await expect(page.getByText(
+      'You can print the address label and dispatch note when you have completed your submission.'
+    )).toBeVisible()
+    await expect(page.locator('.app-delivery-address-card__phone-text'))
+      .toBeVisible()
+    await expect(page.locator('.app-delivery-address-card__phone-link'))
+      .toBeHidden()
     await expect(page.getByRole('link', { name: 'lab@example.test' }))
       .toHaveAttribute('href', 'mailto:lab@example.test')
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('.app-delivery-address-card__phone-text'))
+      .toBeHidden()
+    await expect(page.getByRole('link', { name: '01234 567890' }))
+      .toHaveAttribute('href', 'tel:01234567890')
 
     await checkAccessibility(page)
   })

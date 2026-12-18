@@ -6,6 +6,7 @@
 CVE-2026-140044
 CVE-2026-38754
 CVE-2026-107494
+CVE-2026-124747
 
 # ==========================
 # npm bundled dependencies in base image

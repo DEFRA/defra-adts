@@ -67,7 +67,7 @@ const isLocalInsecureAllowed = (provider) => {
 }
 
 const getProvider = () => {
-  const isProduction = process.env.NODE_ENV === 'production'
+  // const isProduction = process.env.NODE_ENV === 'production'
   const providerName = process.env.AUTH_PROVIDER || 'defra-id'
   const provider = providers[providerName]
 

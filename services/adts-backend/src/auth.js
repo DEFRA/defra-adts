@@ -104,6 +104,43 @@ const loadProviders = async () => {
   ])
 }
 
+const getCurrentOrganisationId = (payload) => {
+  const { currentRelationshipId, relationships } = payload
+  if (!Array.isArray(relationships)) {
+    throw new TypeError('Token relationships claim is missing or invalid')
+  }
+
+  const matchingRelationships = relationships.filter((relationship) => {
+    if (typeof relationship === 'string') {
+      return relationship.split(':')[0] === currentRelationshipId
+    }
+
+    return (
+      relationship &&
+      typeof relationship === 'object' &&
+      relationship.relationshipId === currentRelationshipId
+    )
+  })
+
+  if (matchingRelationships.length !== 1) {
+    throw new Error(
+      `Expected one organisation for current relationship ${currentRelationshipId}; ` +
+        `found ${matchingRelationships.length}`
+    )
+  }
+
+  const selectedRelationship = matchingRelationships[0]
+  const organisationId = typeof selectedRelationship === 'string'
+    ? selectedRelationship.split(':')[1]
+    : selectedRelationship.organisationId
+
+  if (typeof organisationId !== 'string' || !organisationId.trim()) {
+    throw new TypeError(`Organisation ID is missing for current relationship ${currentRelationshipId}`)
+  }
+
+  return organisationId
+}
+
 export const verifyAccessToken = async (token, providers) => {
   const unverified = decodeJwt(token)
   const provider = providers.find(({ issuer }) => issuer === unverified.iss)
@@ -117,8 +154,28 @@ export const verifyAccessToken = async (token, providers) => {
   })
 
   if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
-    throw new Error('Token subject is missing')
+    throw new TypeError('Token subject is missing')
   }
+
+  if (
+    typeof payload.id !== 'string' ||
+    payload.id.length === 0 ||
+    typeof payload.email !== 'string' ||
+    payload.email.length === 0
+  ) {
+    throw new TypeError('Token user claims are missing or invalid')
+  }
+
+  if (
+    (payload.roles !== undefined && !Array.isArray(payload.roles)) ||
+    typeof payload.currentRelationshipId !== 'string' ||
+    payload.currentRelationshipId.length === 0 ||
+    !Array.isArray(payload.relationships)
+  ) {
+    throw new TypeError('Token user claims are missing or invalid')
+  }
+
+  const organisationId = getCurrentOrganisationId(payload)
 
   if (
     provider.requiredScope &&
@@ -130,10 +187,14 @@ export const verifyAccessToken = async (token, providers) => {
   return {
     issuer: provider.issuer,
     subject: payload.sub,
+    customerId: payload.id,
     ...(typeof payload.name === 'string' && payload.name.trim() && {
       name: payload.name.trim()
     }),
-    roles: Array.isArray(payload.roles) ? payload.roles : []
+    roles: Array.isArray(payload.roles) ? payload.roles : [],
+    firstName: payload.firstName,
+    lastName: payload.lastName,
+    organisationId
   }
 }
 
@@ -159,6 +220,10 @@ export const registerAuthentication = async (server) => {
           credentials: {
             issuer: 'local-mock',
             subject,
+            customerId: subject,
+            organisationId: 'local-mock-organisation',
+            firstName: 'Local',
+            lastName: 'Mock User',
             name: 'Local ADTS user',
             roles: []
           }

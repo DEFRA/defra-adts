@@ -30,8 +30,9 @@ redirected to `/auth/defra-id/start`, then to
 `http://localhost:3400/cdp-defra-id-stub/authorize?...`. Register
 `demo.mapped@example.com` at `http://localhost:3400` to sign in with the stable
 subject `b198e14c-19e4-4a94-8953-72b4a1f2c835`, which is mapped to `PVS001` in
-local DynamoDB. Any other email receives a generated subject with no mapping and
-should be denied access with `403`. Re-registering the mapped email replaces its
+local DynamoDB. Any other email receives a generated subject; the Backend
+creates an incomplete mapping on first access and denies access with `403`
+until a LIMS ID is configured. Re-registering the mapped email replaces its
 previous registration with the stable subject. Client ID
 `63983fc2-cfff-45bb-8ec2-959e21062b9a` and secret `test_value` are the stub's
 published defaults, not real credentials.

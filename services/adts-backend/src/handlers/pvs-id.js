@@ -1,18 +1,21 @@
 import { constants } from 'node:http2'
-import { getLimsIdForCiId } from '../data/ciLimsMapping.js'
+import { getLimsMappingForCiId } from '../data/ciLimsMapping.js'
 
 export const resolvePvsId = async (request, h, getDynamoClient) => {
   try {
-    const pvsId = await getLimsIdForCiId(
+    const mapping = await getLimsMappingForCiId(
       getDynamoClient(),
-      request.auth.credentials.subject
+      request.auth.credentials
     )
-    if (pvsId) {
-      return { pvsId }
+    if (mapping.status === 'found') {
+      return { pvsId: mapping.limsId }
     }
 
     return {
-      response: h.response({ error: 'No LIMS practice is associated with this account' })
+      response: h.response({
+        code: 'LIMS_ID_NOT_CONFIGURED',
+        error: 'The organisation is not associated with a LIMS practice'
+      })
         .code(constants.HTTP_STATUS_FORBIDDEN)
     }
   } catch (error) {

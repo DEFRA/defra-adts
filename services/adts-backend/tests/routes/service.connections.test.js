@@ -5,6 +5,7 @@
  *
  */
 import { afterAll, afterEach, beforeAll, describe, expect, test, jest } from '@jest/globals'
+import { constants } from 'node:http2'
 import createServer from '../../src/app.js'
 
 describe('Healthcheck endpoint', () => {
@@ -94,5 +95,37 @@ describe('Healthcheck endpoint', () => {
     })
 
     expect(response.statusCode).toBe(400)
+  })
+
+  test('reports LIMS reachability through the submissions service', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ status: 'UP' }))
+
+    const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
+
+    expect(fetch).toHaveBeenCalledWith('http://localhost:3100/health/lims')
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_OK)
+    expect(response.result).toEqual({ service: 'submissions-service', status: 'UP' })
+  })
+
+  test.each([
+    ['LIMS is down', () => Response.json({ status: 'DOWN', dependency: 'lims' }, { status: constants.HTTP_STATUS_SERVICE_UNAVAILABLE })],
+    ['the response is not JSON', () => new Response('bad', { status: constants.HTTP_STATUS_SERVICE_UNAVAILABLE })]
+  ])('returns 503 when %s', async (_name, makeResponse) => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(makeResponse())
+
+    const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
+
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+    expect(response.result.status).toBe('DOWN')
+  })
+
+  test('returns 503 when the submissions service is unreachable', async () => {
+    jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/connection_health/lims' })
+
+    expect(response.statusCode).toBe(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+    expect(response.result).toEqual({ service: 'submissions-service', status: 'DOWN' })
   })
 })

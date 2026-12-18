@@ -49,7 +49,7 @@ const providers = {
   }
 }
 
-const publicPaths = new Set(['/health', '/connection_health'])
+const publicPaths = new Set(['/health', '/connection_health', '/connection_health/lims'])
 const FIRST_CLIENT_ERROR_STATUS_CODE = 400
 const STATUS_CODE_AFTER_SERVER_ERRORS = 600
 

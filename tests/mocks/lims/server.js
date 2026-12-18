@@ -367,7 +367,7 @@ const seedSubmissions = () => {
     sampleRecord({ submissionId: 'VI-26-900002' }), // Submitted
     sampleRecord({ submissionId: 'VI-26-900003', status: 'Cancelled' }),
     sampleRecord({ submissionId: 'VI-26-900004', samplesOverdue: true }),
-    sampleRecord({ submissionId: 'VI-26-900005', resultsAvailable: true }), // All tests complete
+    sampleRecord({ submissionId: 'VI-26-900005', status: 'tests_complete', resultsAvailable: true }),
     sampleRecord({ submissionId: 'VI-26-900023', status: 'In Progress', isDigital: false, resultsAvailable: true }),
     ...variedSubmissions()
   ]

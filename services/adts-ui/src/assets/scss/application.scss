@@ -297,8 +297,56 @@
   margin-bottom: 8px;
 }
 
+.app-result-card__test-mobile-label {
+  display: none;
+}
+
 .app-result-card__footer {
   text-align: right;
+}
+
+@media (max-width: 40.0525em) {
+  .app-result-card__meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: govuk-spacing(3) govuk-spacing(2);
+  }
+
+  .app-result-card__meta-col {
+    min-width: 0;
+    max-width: none;
+    padding-right: 0;
+  }
+
+  .app-result-card__meta-value {
+    overflow-wrap: anywhere;
+  }
+
+  .app-result-card__test-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: govuk-spacing(3) govuk-spacing(2);
+  }
+
+  .app-result-card__test-row--header {
+    display: none;
+  }
+
+  .app-result-card__test-col--name,
+  .app-result-card__test-col--type,
+  .app-result-card__test-col--sample,
+  .app-result-card__test-col--qty {
+    min-width: 0;
+    max-width: none;
+    padding-right: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-result-card__test-mobile-label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: govuk-spacing(1);
+  }
 }
 
 .govuk-pagination.govuk-pagination--block.app-lookup-pagination {

@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
+import { test as submissionTest } from './fixtures/submission-flow.js'
 import { checkAccessibility } from './utils/axe.js'
+import { createDashboardDraft } from './dashboard/draft-test-helpers.js'
+import { DashboardPage } from './pages/dashboard.page.js'
 
 test.describe('Page-level accessibility', () => {
   test('Dashboard page has no critical or serious axe violations', async ({ page }) => {
@@ -80,6 +83,63 @@ test.describe('Page-level accessibility', () => {
 })
 
 test.describe('Interactive accessibility states', () => {
+  test('Dashboard submission actions and search filters follow keyboard tab order', async ({ page }) => {
+    await page.goto('/')
+
+    const controls = [
+      page.getByRole('button', { name: 'Sick animal submission', exact: true }),
+      page.getByRole('button', { name: 'Healthy animal submission', exact: true }),
+      page.getByLabel('Client'),
+      page.getByLabel('Clinician'),
+      page.getByLabel('Status'),
+      page.getByLabel('Submitted date'),
+      page.getByRole('button', { name: 'Search' })
+    ]
+
+    await controls[0].focus()
+    await expect(controls[0]).toBeFocused()
+
+    for (const control of controls.slice(1)) {
+      await page.keyboard.press('Tab')
+      await expect(control).toBeFocused()
+    }
+  })
+
+  test('Draft results and continued draft details have no critical or serious axe violations', async ({ page }) => {
+    const clientName = await createDashboardDraft(page, 'accessibility')
+    const dashboard = new DashboardPage(page)
+
+    await dashboard.goto()
+    await dashboard.fillClientFilter(clientName)
+    await dashboard.statusFilter.selectOption('draft')
+    await dashboard.submitSearch()
+
+    await expect(page.getByRole('heading', { name: 'Submission search results' })).toBeVisible()
+    await expect(dashboard.submissionCount).toHaveText('1 submissions matching criteria')
+
+    const draftCard = dashboard.submissionCards.filter({ hasText: clientName })
+    await expect(draftCard).toHaveCount(1)
+    await expect(draftCard.getByRole('link', { name: /^Continue draft / })).toBeVisible()
+    await expect(draftCard.getByRole('link', { name: /^Cancel draft / })).toBeVisible()
+    await checkAccessibility(page)
+
+    await draftCard.getByRole('link', { name: /^Continue draft / }).click()
+    await expect(page).toHaveURL(/\/submission-01-client-details$/)
+    await expect(page.getByRole('combobox', { name: 'Client' }))
+      .toHaveValue(`${clientName}, Synthetic Farm, 1 Synthetic Road, AB1 2CD`)
+    await expect(page.getByRole('radio', { name: 'Yes', exact: true })).toBeChecked()
+    await checkAccessibility(page)
+  })
+
+  test('Dashboard status filter can be operated with the keyboard', async ({ page }) => {
+    await page.goto('/')
+
+    const status = page.getByLabel('Status')
+    await status.focus()
+    await page.keyboard.press('d')
+    await expect(status).toHaveValue('draft')
+  })
+
   test('Client autocomplete suggestions have no critical or serious axe violations', async ({ page }) => {
     await page.goto('/submission-01-client-details')
     const clientInput = page.getByLabel('Client')
@@ -199,4 +259,12 @@ test.describe('Interactive accessibility states', () => {
 
     await checkAccessibility(page)
   })
+})
+
+submissionTest('Clinical history revealed same-case fields have no critical or serious axe violations', async ({ clinicalHistoryPage }) => {
+  const page = clinicalHistoryPage
+  await page.getByRole('radio', { name: 'Yes', exact: true }).check()
+  await expect(page.locator('#previous-submission-reference')).toBeVisible()
+
+  await checkAccessibility(page)
 })

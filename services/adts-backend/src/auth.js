@@ -142,6 +142,9 @@ export const registerAuthentication = async (server) => {
   if (mode !== 'mock' && mode !== 'live') {
     throw new Error('AUTH_MODE must be set to "mock" or "live"')
   }
+  if (process.env.NODE_ENV === 'production' && mode !== 'live') {
+    throw new Error('AUTH_MODE must be "live" in production')
+  }
 
   const providers = mode === 'live' ? await loadProviders() : []
   const isNonProduction = process.env.NODE_ENV !== 'production'

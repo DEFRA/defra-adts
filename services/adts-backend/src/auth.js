@@ -107,7 +107,7 @@ const loadProviders = async () => {
 const getCurrentOrganisationId = (payload) => {
   const { currentRelationshipId, relationships } = payload
   if (!Array.isArray(relationships)) {
-    throw new Error('Token relationships claim is missing or invalid')
+    throw new TypeError('Token relationships claim is missing or invalid')
   }
 
   const matchingRelationships = relationships.filter((relationship) => {
@@ -135,7 +135,7 @@ const getCurrentOrganisationId = (payload) => {
     : selectedRelationship.organisationId
 
   if (typeof organisationId !== 'string' || !organisationId.trim()) {
-    throw new Error(`Organisation ID is missing for current relationship ${currentRelationshipId}`)
+    throw new TypeError(`Organisation ID is missing for current relationship ${currentRelationshipId}`)
   }
 
   return organisationId
@@ -154,20 +154,25 @@ export const verifyAccessToken = async (token, providers) => {
   })
 
   if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
-    throw new Error('Token subject is missing')
+    throw new TypeError('Token subject is missing')
   }
 
   if (
     typeof payload.id !== 'string' ||
     payload.id.length === 0 ||
     typeof payload.email !== 'string' ||
-    payload.email.length === 0 ||
+    payload.email.length === 0
+  ) {
+    throw new TypeError('Token user claims are missing or invalid')
+  }
+
+  if (
     (payload.roles !== undefined && !Array.isArray(payload.roles)) ||
     typeof payload.currentRelationshipId !== 'string' ||
     payload.currentRelationshipId.length === 0 ||
     !Array.isArray(payload.relationships)
   ) {
-    throw new Error('Token user claims are missing or invalid')
+    throw new TypeError('Token user claims are missing or invalid')
   }
 
   const organisationId = getCurrentOrganisationId(payload)
@@ -190,6 +195,35 @@ export const verifyAccessToken = async (token, providers) => {
   }
 }
 
+const authenticateMock = (request, h, isNonProduction) => {
+  const ownerId = isNonProduction
+    ? request.headers['x-local-draft-owner-id'] || process.env.LOCAL_DRAFT_OWNER_ID || ''
+    : ''
+  return h.authenticated({
+    credentials: {
+      issuer: 'local-mock',
+      subject: ownerId || 'mock-user',
+      ownerId,
+      roles: []
+    }
+  })
+}
+
+const authenticateLive = async (request, h, providers) => {
+  const token = parseBearerToken(request.headers.authorization)
+  if (!token) {
+    throw Boom.unauthorized('Bearer access token is required')
+  }
+
+  try {
+    return h.authenticated({
+      credentials: await verifyAccessToken(token, providers)
+    })
+  } catch {
+    throw Boom.unauthorized('Access token is invalid')
+  }
+}
+
 export const registerAuthentication = async (server) => {
   const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? '' : 'mock')
   if (mode !== 'mock' && mode !== 'live') {
@@ -203,33 +237,10 @@ export const registerAuthentication = async (server) => {
   const isNonProduction = process.env.NODE_ENV !== 'production'
 
   server.auth.scheme(AUTH_STRATEGY, () => ({
-    async authenticate (request, h) {
-      if (mode === 'mock') {
-        const ownerId = isNonProduction
-          ? request.headers['x-local-draft-owner-id'] || process.env.LOCAL_DRAFT_OWNER_ID || ''
-          : ''
-        return h.authenticated({
-          credentials: {
-            issuer: 'local-mock',
-            subject: ownerId || 'mock-user',
-            ownerId,
-            roles: []
-          }
-        })
-      }
-
-      const token = parseBearerToken(request.headers.authorization)
-      if (!token) {
-        throw Boom.unauthorized('Bearer access token is required')
-      }
-
-      try {
-        return h.authenticated({
-          credentials: await verifyAccessToken(token, providers)
-        })
-      } catch {
-        throw Boom.unauthorized('Access token is invalid')
-      }
+    authenticate (request, h) {
+      return mode === 'mock'
+        ? authenticateMock(request, h, isNonProduction)
+        : authenticateLive(request, h, providers)
     }
   }))
   server.auth.strategy(AUTH_STRATEGY, AUTH_STRATEGY)

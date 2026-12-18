@@ -98,6 +98,21 @@ describe('CI-to-LIMS mapping', () => {
     })).rejects.toBe(conditionalError)
   })
 
+  test('propagates unexpected failures when creating the mapping', async () => {
+    const failure = new Error('DynamoDB unavailable')
+    const docClient = {
+      send: jest.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(failure)
+    }
+
+    await expect(getLimsMappingForCiId(docClient, {
+      subject: 'ci-user-123',
+      customerId: 'customer-456',
+      organisationId: 'organisation-789',
+      firstName: 'Alex',
+      lastName: 'Morgan'
+    })).rejects.toBe(failure)
+  })
+
   test('rejects missing CI IDs instead of querying a shared mapping', async () => {
     const docClient = { send: jest.fn() }
 

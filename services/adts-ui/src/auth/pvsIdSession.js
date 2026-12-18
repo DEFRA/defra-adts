@@ -47,7 +47,7 @@ const fetchPvsId = async (request) => {
 
   if (response.status === constants.HTTP_STATUS_FORBIDDEN) {
     const result = await response.json()
-    return { forbidden: result.code }
+    return { forbidden: true, code: result?.code }
   }
   if (!response.ok) {
     throw new Error(`LIMS ID lookup failed with status: ${response.status}`)
@@ -82,7 +82,7 @@ export const createPvsIdSessionHook = (getAuthSession) => async (request, h) => 
   }
 
   if (lookup.forbidden) {
-    const error = pvsIdErrors[lookup.forbidden] ?? {
+    const error = pvsIdErrors[lookup.code] ?? {
       title: 'Your account is not associated with a LIMS practice',
       message: 'Please contact your organisation administrator for help.'
     }

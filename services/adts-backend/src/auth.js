@@ -106,9 +106,6 @@ const loadProviders = async () => {
 
 const getCurrentOrganisationId = (payload) => {
   const { currentRelationshipId, relationships } = payload
-  if (!Array.isArray(relationships)) {
-    throw new TypeError('Token relationships claim is missing or invalid')
-  }
 
   const matchingRelationships = relationships.filter((relationship) => {
     if (typeof relationship === 'string') {
@@ -141,6 +138,25 @@ const getCurrentOrganisationId = (payload) => {
   return organisationId
 }
 
+const isNonEmptyString = (value) => typeof value === 'string' && value.length > 0
+
+const validateUserClaims = (payload) => {
+  const hasValidIdentity = isNonEmptyString(payload.id) && isNonEmptyString(payload.email)
+  const hasValidRoles = payload.roles === undefined || Array.isArray(payload.roles)
+  const hasValidRelationships =
+    isNonEmptyString(payload.currentRelationshipId) && Array.isArray(payload.relationships)
+
+  if (!hasValidIdentity || !hasValidRoles || !hasValidRelationships) {
+    throw new TypeError('Token user claims are missing or invalid')
+  }
+}
+
+const validateRequiredScope = (payload, requiredScope) => {
+  if (requiredScope && !String(payload.scp || '').split(/\s+/).includes(requiredScope)) {
+    throw new Error('Token does not contain the required API scope')
+  }
+}
+
 export const verifyAccessToken = async (token, providers) => {
   const unverified = decodeJwt(token)
   const provider = providers.find(({ issuer }) => issuer === unverified.iss)
@@ -153,36 +169,13 @@ export const verifyAccessToken = async (token, providers) => {
     audience: provider.audience
   })
 
-  if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
+  if (!isNonEmptyString(payload.sub)) {
     throw new TypeError('Token subject is missing')
   }
 
-  if (
-    typeof payload.id !== 'string' ||
-    payload.id.length === 0 ||
-    typeof payload.email !== 'string' ||
-    payload.email.length === 0
-  ) {
-    throw new TypeError('Token user claims are missing or invalid')
-  }
-
-  if (
-    (payload.roles !== undefined && !Array.isArray(payload.roles)) ||
-    typeof payload.currentRelationshipId !== 'string' ||
-    payload.currentRelationshipId.length === 0 ||
-    !Array.isArray(payload.relationships)
-  ) {
-    throw new TypeError('Token user claims are missing or invalid')
-  }
-
+  validateUserClaims(payload)
   const organisationId = getCurrentOrganisationId(payload)
-
-  if (
-    provider.requiredScope &&
-    !String(payload.scp || '').split(/\s+/).includes(provider.requiredScope)
-  ) {
-    throw new Error('Token does not contain the required API scope')
-  }
+  validateRequiredScope(payload, provider.requiredScope)
 
   return {
     issuer: provider.issuer,
@@ -191,7 +184,7 @@ export const verifyAccessToken = async (token, providers) => {
     ...(typeof payload.name === 'string' && payload.name.trim() && {
       name: payload.name.trim()
     }),
-    roles: Array.isArray(payload.roles) ? payload.roles : [],
+    roles: payload.roles ?? [],
     firstName: payload.firstName,
     lastName: payload.lastName,
     organisationId

@@ -114,6 +114,18 @@ describe('unauthenticated access', () => {
       { code: 'LIMS_ID_NOT_CONFIGURED' },
       'Your organisation is not associated with a LIMS practice',
       'Please contact your organisation administrator for help.'
+    ],
+    [
+      'is forbidden with an unrecognised code',
+      { code: 'SOMETHING_ELSE' },
+      'Your account is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ],
+    [
+      'is forbidden without a code',
+      {},
+      'Your account is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
     ]
   ])('shows a specific error page when the signed-in user %s', async (_case, error, title, message) => {
     setEnv({

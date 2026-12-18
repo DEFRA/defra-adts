@@ -469,10 +469,10 @@ describe('Submission basket page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    const savedItems = JSON.parse(saveRequest[1].body).formData.chooseTests.tests
+    const savedItems = JSON.parse(saveRequest[1].body).products
     expect(savedItems[0]).toMatchObject({ isFOP: true, isSOP: true })
     expect(savedItems[1]).toMatchObject({ isFOP: true, isSOP: false })
-    expect(savedItems[2]).not.toHaveProperty('isSOP')
+    expect(savedItems[2].isSOP).toBe(false)
   })
 
   test('does not reuse a saved sample type when the user clears the selection', async () => {

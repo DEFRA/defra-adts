@@ -46,8 +46,8 @@ const fetchPvsId = async (request) => {
   )
 
   if (response.status === constants.HTTP_STATUS_FORBIDDEN) {
-    const result = await response.json()
-    return { forbidden: true, code: result?.code }
+    const forbiddenBody = await response.json()
+    return { forbidden: true, code: forbiddenBody?.code }
   }
   if (!response.ok) {
     throw new Error(`LIMS ID lookup failed with status: ${response.status}`)

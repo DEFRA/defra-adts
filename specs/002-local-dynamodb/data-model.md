@@ -38,7 +38,10 @@ Attributes: `submissionId`, `practiceId`, `userId`, `formData` (JSON string), `c
 |-----|-----------|-------|
 | Partition key | `PK` (String) | The CI user identifier |
 
-Attributes: `ciID`, `limsId`. No indexes.
+Attributes: `ciID`, `organisationId`, `firstName`, `lastName`, `limsId`. No
+indexes. The backend creates a mapping record on the first authenticated LIMS
+ID lookup when none exists; `limsId` is empty until a LIMS practice is assigned,
+and such a record does not grant practice access.
 
 ## Synthetic fixtures (seeded state)
 

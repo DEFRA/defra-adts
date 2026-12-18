@@ -34,11 +34,14 @@ require HTTPS and both provider configurations. Health and connection-health
 routes remain unauthenticated.
 
 After authentication, the backend resolves the token's CI subject to a LIMS ID
-using the CI-to-LIMS mapping table. Users without a mapping receive `403` and
-cannot look up clients, view submissions, or create drafts. The UI also stores
-the resolved PVS ID in the authenticated session; backend requests resolve the
-mapping independently and never trust a browser-supplied PVS identifier. Draft
-reads and writes remain scoped to the validated issuer-and-subject pair.
+using the CI-to-LIMS mapping table. If no record exists, the backend creates one
+with the authenticated user's organisation and name claims and an empty
+`limsId`. A missing or empty `limsId` still receives `403` and cannot look up
+clients, view submissions, or create drafts until a LIMS ID is assigned. The UI
+also stores the resolved PVS ID in the authenticated session; backend requests
+resolve the mapping independently and never trust a browser-supplied PVS
+identifier. Draft reads and writes remain scoped to the validated
+issuer-and-subject pair.
 
 For local development, start the seeded local DynamoDB from the repository root:
 

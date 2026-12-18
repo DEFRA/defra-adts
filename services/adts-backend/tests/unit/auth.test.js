@@ -129,6 +129,34 @@ describe('backend OIDC authentication', () => {
     })
   })
 
+  test('derives organisation ID from an object-form relationship claim', async () => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256')
+    const provider = {
+      issuer: 'https://identity.example',
+      audience: 'adts-api',
+      jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+    }
+    const token = await new SignJWT({
+      id: 'user-123',
+      email: 'user@example.com',
+      currentRelationshipId: 'relationship-2',
+      relationships: [
+        { relationshipId: 'relationship-1', organisationId: 'organisation-1' },
+        { relationshipId: 'relationship-2', organisationId: 'organisation-2' }
+      ]
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(provider.issuer)
+      .setAudience(provider.audience)
+      .setSubject('subject-123')
+      .setExpirationTime('5m')
+      .sign(privateKey)
+
+    await expect(verifyAccessToken(token, [provider])).resolves.toMatchObject({
+      organisationId: 'organisation-2'
+    })
+  })
+
   test.each([
     [
       'no matching relationship',

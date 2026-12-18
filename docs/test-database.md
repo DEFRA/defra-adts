@@ -131,9 +131,12 @@ Global Secondary Indexes (GSI) are used to support retrieval of submissions belo
 
 ### Access Patterns
 
-LIMS ID data provides a link between an authenticated ADTS user and their corresponding LIMS ID.
+LIMS ID data links an authenticated ADTS user to their corresponding LIMS ID.
 
-This mapping is required during the login process so that the application can retrieve the LIMS ID associated with the authenticated user.
+During the authenticated user's first LIMS ID lookup, the backend creates a
+record if one does not already exist. A record with an empty `limsId` is
+unassigned and does not grant access; a LIMS ID must be added before the user
+can access practice-scoped features.
 
 The primary access pattern is:
 
@@ -153,7 +156,10 @@ The user ID is used as the table's partition key, providing direct access to the
 |---|---|---|---|
 | `PK` | String | Partition Key | Unique identifier for the authenticated ADTS user (CI ID). |
 | `ciID` | String | — | Authenticated ADTS user's CI ID. |
-| `limsId` | String | — | LIMS ID associated with the user. |
+| `organisationId` | String | — | Organisation from the authenticated identity claims. |
+| `firstName` | String | — | First name from the authenticated identity claims. |
+| `lastName` | String | — | Last name from the authenticated identity claims. |
+| `limsId` | String | — | LIMS ID associated with the user; empty until assigned. |
 
 This supports:
 
@@ -171,5 +177,18 @@ No sort key or secondary index is required because the table contains a single m
   "PK": "USER-123",
   "ciID": "USER-123",
   "limsId": "LIMS-456789"
+}
+```
+
+A newly created record has no LIMS ID until it is assigned:
+
+```json
+{
+  "PK": "USER-789",
+  "ciID": "USER-789",
+  "organisationId": "ORG-123",
+  "firstName": "Example",
+  "lastName": "User",
+  "limsId": ""
 }
 ```

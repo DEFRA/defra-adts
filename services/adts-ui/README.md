@@ -38,9 +38,11 @@ forwards the session's access token to `adts-backend` as a bearer token; the
 Backend validates it before processing API requests. Entra live mode requires
 `ENTRA_API_SCOPE` so the requested access token is intended for the Backend API.
 The Backend resolves the authenticated CI subject through its CI-to-LIMS
-mapping table. Users without a mapping cannot access clients, submissions, or
-drafts; mapped users can proceed. The UI stores the resolved PVS ID in the
-authenticated session, while the Backend independently checks the mapping and
-does not trust a browser-supplied ID. Draft ownership uses the validated
-issuer-and-subject pair.
+mapping table, creating a record with the user's organisation and name claims
+if one does not exist. A missing or empty LIMS ID prevents access to clients,
+submissions, and drafts; the UI displays an access-denied page explaining that
+the account is not associated with a LIMS practice. The UI stores the resolved
+PVS ID in the authenticated session, while the Backend independently checks
+the mapping and does not trust a browser-supplied ID. Draft ownership uses the
+validated issuer-and-subject pair.
 

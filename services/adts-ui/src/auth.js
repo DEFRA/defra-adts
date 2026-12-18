@@ -68,7 +68,7 @@ const isLocalInsecureAllowed = (provider) => {
 
 const getProvider = () => {
   const isProduction = process.env.NODE_ENV === 'production'
-  const providerName = process.env.AUTH_PROVIDER || (isProduction ? '' : 'defra-id')
+  const providerName = process.env.AUTH_PROVIDER || 'defra-id'
   const provider = providers[providerName]
 
   if (!provider) {
@@ -101,7 +101,7 @@ const validateLiveConfiguration = (provider, mode) => {
   if (process.env.NODE_ENV === 'development' && !isLocalInsecureAllowed(provider)) {
     throw new Error(
       'Live authentication requires secure cookies; use mock mode in development, ' +
-        'or set AUTH_ALLOW_INSECURE_LOCAL=true with a localhost public base URL'
+      'or set AUTH_ALLOW_INSECURE_LOCAL=true with a localhost public base URL'
     )
   }
 
@@ -120,7 +120,7 @@ const getRuntimeConfig = () => {
   return { provider, mode }
 }
 
-export async function registerAuthentication (server) {
+export async function registerAuthentication(server) {
   const { provider, mode } = getRuntimeConfig()
   const plugin = await import(provider.packageName)
   const options = {

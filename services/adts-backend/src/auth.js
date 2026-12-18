@@ -138,12 +138,9 @@ export const verifyAccessToken = async (token, providers) => {
 }
 
 export const registerAuthentication = async (server) => {
-  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? '' : 'mock')
+  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? 'live' : 'mock')
   if (mode !== 'mock' && mode !== 'live') {
     throw new Error('AUTH_MODE must be set to "mock" or "live"')
-  }
-  if (process.env.NODE_ENV === 'production' && mode !== 'live') {
-    throw new Error('AUTH_MODE must be "live" in production')
   }
 
   const providers = mode === 'live' ? await loadProviders() : []

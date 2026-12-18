@@ -25,6 +25,8 @@ import {
   createPvsIdSessionHook
 } from './auth/pvsIdSession.js'
 
+// comment
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SUBMISSION_FORM_STATE_KEY = 'submissionFormState'
 

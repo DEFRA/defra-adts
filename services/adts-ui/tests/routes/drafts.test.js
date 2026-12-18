@@ -79,7 +79,9 @@ describe('Continue draft route', () => {
     ['submission-01-client-details', '/submission-01-client-details'],
     ['submission-02-species', '/submission-02-species'],
     ['submission-02-animal-details', '/submission-02-animal-details'],
-    ['submission-03-clinical-history', '/submission-03-clinical-history']
+    ['submission-03-clinical-history', '/submission-03-clinical-history'],
+    ['deliveryAddress', '/submission-06-delivery-address'],
+    ['submission-06-delivery-address', '/submission-06-delivery-address']
   ])('resumes a draft saved with legacy page name %s', async (lastSavedPage, resumePath) => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({
       draftId: 'draft-001',

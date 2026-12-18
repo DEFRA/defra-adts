@@ -93,6 +93,15 @@ Retrieves available tests or test kits for the Choose tests stage.
 - **Advisor flow**: The selected species determines the advisor group and available clinical-sign categories. The selected category is sent as the LIMS product-search keyword with the selected species ID; sample-type filtering is applied to returned products.
 - **Errors**: Backend or downstream lookup failure; the user must not be allowed to submit a kit selection that cannot be confirmed as available.
 
+## `getDeliveryAddresses`
+
+Retrieves the delivery destination for the current draft from LIMS.
+
+- **Wire contract**: `GET /v1/drafts/{draftId}/delivery-addresses` through `adts-backend`; the backend derives the PVS ID from the trusted user identity and forwards it to `adts-submissions-service`.
+- **Output**: The LIMS response, including `singleAddress.address` for a single-lab order. The single address includes the laboratory ID, address lines, phone (`labPhone`), and email (`labEmail`). The UI requires these values before it can confirm and save the delivery destination.
+- **Behavior**: The backend verifies that the requesting user owns the draft before retrieving its delivery address. The UI saves the confirmed laboratory ID and contact/address fields with the draft before continuing to review.
+- **Errors**: A draft that is not owned by the user, a missing LIMS practice mapping, or an unavailable/invalid upstream response blocks progression and is shown as an explicit error.
+
 ## `completeSubmission`
 
 Completes submission of the fully validated report and mandatory test-kit order through the backend's submission integration.

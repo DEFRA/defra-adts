@@ -121,6 +121,65 @@ describe('Submissions service proxy routes', () => {
     )
   })
 
+  test('retrieves delivery addresses for an owned draft using the trusted LIMS practice ID', async () => {
+    const addresses = {
+      singleAddress: {
+        address: { address1: 'Test Laboratory', labPhone: '01234 567890', labEmail: 'lab@example.test' }
+      },
+      separateAddresses: []
+    }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(addresses))
+    docClient.send.mockImplementation(({ input }) => {
+      if (input.TableName === 'adts-ci-lims-mapping') {
+        return Promise.resolve({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
+      }
+      return Promise.resolve({
+        Item: {
+          draftId: 'DRAFT-123',
+          ownerId: 'user-456',
+          status: 'draft'
+        }
+      })
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/v1/drafts/DRAFT-123/delivery-addresses',
+      headers: { 'x-local-draft-owner-id': 'user-456' }
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.result).toEqual(addresses)
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/drafts/DRAFT-123/delivery-addresses?pvsId=PVS001'
+    )
+  })
+
+  test('does not retrieve delivery addresses for a draft owned by another user', async () => {
+    jest.spyOn(globalThis, 'fetch')
+    docClient.send.mockImplementation(({ input }) => {
+      if (input.TableName === 'adts-ci-lims-mapping') {
+        return Promise.resolve({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
+      }
+      return Promise.resolve({
+        Item: {
+          draftId: 'DRAFT-123',
+          ownerId: 'another-user',
+          status: 'draft'
+        }
+      })
+    })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/v1/drafts/DRAFT-123/delivery-addresses',
+      headers: { 'x-local-draft-owner-id': 'user-456' }
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
   test('requires a client filter when retrieving submission references', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch')
 

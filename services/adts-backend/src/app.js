@@ -200,6 +200,36 @@ const createSubmissionReferencesHandler = (getDynamoClient) => async (request, h
   }
 }
 
+const createDeliveryAddressesHandler = (getDynamoClient) => async (request, h) => {
+  const ownerId = request.auth.credentials.ownerId
+  if (!ownerId) {
+    return h.response({ error: 'Local draft owner is not configured' })
+      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+  }
+
+  const mapping = await resolvePvsId(request, h, getDynamoClient)
+  if ('response' in mapping) {
+    return mapping.response
+  }
+
+  try {
+    const draft = await getDraft(getDynamoClient(), request.params.draftId, ownerId)
+    if (!draft) {
+      return h.response({ error: 'Draft not found' }).code(constants.HTTP_STATUS_NOT_FOUND)
+    }
+
+    const serviceUrl = `${process.env.SUBMISSIONS_SERVICE_URL}/v1/drafts/${encodeURIComponent(request.params.draftId)}/delivery-addresses`
+    const query = new URLSearchParams({ pvsId: mapping.pvsId })
+    const response = await fetch(`${serviceUrl}?${query}`)
+    const payload = await response.json()
+    return h.response(payload).code(response.status)
+  } catch (error) {
+    console.error('Error retrieving delivery addresses:', error.message)
+    return h.response({ error: 'Unable to retrieve delivery addresses' })
+      .code(constants.HTTP_STATUS_BAD_GATEWAY)
+  }
+}
+
 const createDraftHandler = (getDynamoClient) => async (request, h) => {
   const ownerId = request.auth.credentials.ownerId
   if (!ownerId) {
@@ -261,6 +291,17 @@ const registerSubmissionsRoutes = (server, getDynamoClient) => {
         }
       },
       handler: createSubmissionReferencesHandler(getDynamoClient)
+    },
+    {
+      method: 'GET',
+      path: '/v1/drafts/{draftId}/delivery-addresses',
+      options: {
+        validate: {
+          params: Joi.object({ draftId: Joi.string().trim().required() }),
+          query: Joi.object({}).unknown(false)
+        }
+      },
+      handler: createDeliveryAddressesHandler(getDynamoClient)
     },
     {
       method: 'GET',

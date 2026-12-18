@@ -87,6 +87,17 @@ Open questions: the maximum number of animals per submission and the animal ID f
 | `basket.total` | Total | Derived | Subtotal plus VAT. | Screenshot supplied for SUB-16. |
 | `chooseTests.tests[].sampleType` | Sample type | Required only when multiple sample types are available | A single available sample type is auto-selected; no selector/value is shown or saved when the product has no sample type options. With multiple options, require a valid option before continuing and identify the product in the error summary. | SUB-17 AC1–AC3. Implemented. |
 
+### Step 6: Delivery address
+
+**Evidence**
+
+- SUB-19 AC1–AC3: for a single-lab order, state that all tests are carried out at one laboratory, show the destination address and its phone and email, and continue to review before any printing.
+- LIMS `submissions/getDeliveryAddresses` response, retrieved for the current draft and mapped PVS ID.
+
+| Field | User-facing label | Requiredness | Validation / notes | Evidence and status |
+|---|---|---|---|---|
+| `deliveryAddress` | Delivery address | Required before review/submission | In the single-lab response, show one laboratory destination card with address, phone, and email. Continuing confirms and saves the returned `labId` and contact/address fields with the report. An absent or incomplete single-lab address blocks progression and displays an error. | SUB-19 AC1–AC3 and LIMS delivery-address response. Implemented for single-lab routing. |
+
 ### Client details collection
 
 There is no LIMS client create/update operation. The standalone `/create-client`, `/update-client`, and `/edit-client/{clientId}` pages and corresponding home-page actions have been removed. The submission's Step 1 page supports selecting an existing client to prefill the editable form or entering details manually. Values are retained in the report data and used only for that submission; they are not treated as a client-record mutation.

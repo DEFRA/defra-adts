@@ -299,6 +299,29 @@ test.describe('Interactive accessibility states', () => {
 
     await checkAccessibility(page)
   })
+
+  submissionTest('Single-lab delivery address has no critical or serious axe violations', async ({ testsPage }) => {
+    const page = testsPage
+    const search = page.getByRole('searchbox', {
+      name: /Enter any terms related to the tests you need/
+    })
+    await search.fill('PC0384')
+    await page.locator('#test-results')
+      .getByRole('button', { name: 'Add PC0384 to basket' }).click()
+    await page.getByRole('button', { name: 'Continue' }).click()
+
+    await expect(page).toHaveURL(/\/submission-05-basket$/)
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page).toHaveURL(/\/submission-06-delivery-address$/)
+    await expect(page.getByText('All tests in your basket will be carried out at one laboratory.'))
+      .toBeVisible()
+    await expect(page.getByRole('link', { name: '01234 567890' }))
+      .toHaveAttribute('href', 'tel:01234567890')
+    await expect(page.getByRole('link', { name: 'lab@example.test' }))
+      .toHaveAttribute('href', 'mailto:lab@example.test')
+
+    await checkAccessibility(page)
+  })
 })
 
 submissionTest('Clinical history revealed same-case fields have no critical or serious axe violations', async ({ clinicalHistoryPage }) => {

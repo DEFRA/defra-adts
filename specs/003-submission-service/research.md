@@ -20,13 +20,13 @@
 
 **Alternatives considered**: Move LIMS calls into the Backend (rejected because the feature requires the Submission Service to be the only ADTS LIMS caller); create a new service/container (rejected because an existing deployable service is already present).
 
-### 2. Keep Backend-local drafts distinct from LIMS draft records
+### 2. Keep LIMS as the only durable draft source
 
-**Decision**: The Backend remains responsible for its local ADTS draft storage/search behavior. The Submission Service owns only the LIMS integration operations and LIMS draft identifiers. These are separate records and lifecycles; do not make the Submission Service persist a second copy.
+**Decision**: LIMS owns durable ADTS drafts and submissions. The Backend derives the trusted PVS ID from the authenticated CI subject, then proxies draft create/update, search, retrieval, confirmation, and cancellation through this service. DynamoDB is retained only for reference data and CI-to-LIMS mappings; no draft table or local draft index is used.
 
-**Rationale**: Current Backend code searches local Draft records in DynamoDB, while the current Submission Service proxies non-draft searches to LIMS. The older feature model describes Backend-owned form drafts. The active feature requires LIMS draft create/update/retrieve/confirm but explicitly excludes a new store. Treating every record called "draft" as the same entity would cause data ownership and lifecycle errors.
+**Rationale**: The service cannot provide meaningful submission functionality without LIMS, and maintaining a second durable copy in the Backend would create competing sources of truth and reconciliation work. An in-memory LIMS mock supplies draft state and assigned IDs for E2E tests without adding production storage.
 
-**Alternatives considered**: Move all draft persistence to the Submission Service (rejected as out of scope and introduces service-owned storage); treat Backend draft rows as LIMS drafts (rejected because their identifiers and schemas differ).
+**Alternatives considered**: Backend-owned DynamoDB drafts were rejected because they duplicate LIMS state. Submission-Service-owned draft storage was rejected because LIMS remains authoritative and a second service store would add another source of truth.
 
 ### 3. Use a versioned domain-oriented Backend API
 
@@ -70,15 +70,15 @@ The legacy evidence does not establish LIMS validation rules, failure status/bod
 
 **Exception condition**: Before production release, an accountable risk owner must accept the unencrypted HTTP transport risk and record mitigations. The exception must be reviewed until HTTPS is available, then removed and replaced with verified TLS; no date is assumed.
 
-### 6. Bound each outbound request and do not replay operations automatically
+### 6. Bound requests and retry transient LIMS failures
 
-**Decision**: Apply a configurable overall LIMS request deadline (proposed default: 10 seconds) using Node's built-in `AbortSignal.timeout`. Send each request once; do not automatically retry LIMS calls. For draft creation, confirmation, or cancellation with an ambiguous outcome, return `outcome_unknown`; callers must reconcile the LIMS state before retrying. Other operations also use a single attempt in the initial release; callers may retry read-only requests under their own policy.
+**Decision**: Apply `AbortSignal.timeout` (10,000 ms by default) to each LIMS attempt. Retry transport failures, timeouts, and HTTP `408`, `429`, and `5xx` responses with bounded exponential backoff; return other HTTP responses without retrying. Configure the additional-attempt count, base delay, and maximum delay through `LIMS_MAX_RETRIES`, `LIMS_RETRY_BASE_DELAY_MS`, and `LIMS_RETRY_MAX_DELAY_MS`. The defaults are three additional attempts, 250 ms, and 5,000 ms; the retry count is limited to 0–10. Apply this policy to reads and mutations. On exhaustion, return an explicit failure and tell the user to try again later or contact ADTS.
 
-**Rationale**: A single attempt avoids hidden duplicates and makes timeout behavior explicit. The timeout is configurable and is a starting operational default, not a feature-specific latency SLO.
+**Rationale**: The product requires configurable retry and backoff for LIMS availability failures. The shared client ensures all LIMS calls use the same policy instead of relying on callers to retry selectively.
 
-**Alternatives considered**: Generic retry middleware (rejected because it can replay non-idempotent actions); infer idempotency from HTTP verb or the older provisional OpenAPI contract (rejected because authoritative LIMS idempotency guarantees are absent); add a durable idempotency ledger (rejected because new service persistence is out of scope).
+**Alternatives considered**: Sending each request once was rejected because it does not meet the requested reliability behavior. Adding a durable idempotency ledger was rejected because it introduces a new persistence store outside scope.
 
-**Release gate**: Verify whether LIMS supports correlation/idempotency or a lookup sufficient to reconcile a draft create whose ID response was lost. If not, document the manual reconciliation procedure and ensure the Backend cannot blindly resubmit an unknown outcome.
+**Release risk**: LIMS mutation idempotency is not confirmed. If LIMS accepts a create or other mutation but the response is lost, the shared client may replay it and create a duplicate. Confirm LIMS behavior or agree an operational reconciliation procedure before production release; the in-memory mock does not prove LIMS idempotency.
 
 ### 7. Normalize failures without discarding useful LIMS business information
 

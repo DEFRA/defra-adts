@@ -18,8 +18,8 @@
     <div class="govuk-grid-column-two-thirds">
       <a class="govuk-back-link" href="/results?status=draft">Back to draft submissions</a>
       <h1 class="govuk-heading-l govuk-!-margin-top-4">Cancel submission</h1>
-      {% if displayReference %}
-        <p class="govuk-body">Draft ID: {{ displayReference }}</p>
+      {% if draftId %}
+        <p class="govuk-body">Draft ID: {{ draftId }}</p>
       {% endif %}
       <p class="govuk-body">All the submission data will be lost.</p>
       <p class="govuk-body">Are you sure you want to cancel?</p>

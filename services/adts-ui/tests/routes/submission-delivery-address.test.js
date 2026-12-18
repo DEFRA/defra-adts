@@ -100,10 +100,10 @@ describe('Submission delivery address page', () => {
 
     expect(response.statusCode).toBe(302)
     expect(response.headers.location).toBe('/submission-07-review-and-submit')
-    const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
+    expect(globalThis.fetch.mock.calls.some(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
-    )
-    expect(JSON.parse(saveRequest[1].body)).toMatchObject({
+    )).toBe(true)
+    expect(response.request.yar.get('submissionFormState')).toMatchObject({
       lastSavedPage: 'deliveryAddress',
       formData: {
         deliveryAddress: {

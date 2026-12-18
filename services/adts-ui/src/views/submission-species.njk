@@ -9,7 +9,6 @@
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
-{% from "macros/draftReference.njk" import draftReference %}
 
 {% block pageTitle %}{% if clientSummaryError or errors.species or saveError %}Error: {% endif %}Animal details – ADTS{% endblock %}
 
@@ -32,7 +31,6 @@
 
   {{ govukBackLink({ text: "Back", href: "/submission-01-client-details" }) }}
   {{ submissionProgress(2) }}
-  {{ draftReference(submissionFormState.displayReference) }}
   {{ clientSummaryBar(clientSummary) }}
 
   {% if saveError %}
@@ -47,7 +45,7 @@
     {{ govukNotificationBanner({
       type: "important",
       titleText: "Important",
-      text: "Client details could not be loaded. Refresh the page to try again."
+      text: "Client details could not be loaded. Please try again later or contact ADTS."
     }) }}
   {% endif %}
 

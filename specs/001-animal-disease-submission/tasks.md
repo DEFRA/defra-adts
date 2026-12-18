@@ -16,11 +16,11 @@
 
 ## Phase 2: Foundational — Draft and Service Boundaries
 
-**Purpose**: Implement shared prerequisites used by the submission and draft journeys. User-story implementation depends on these owner-safe backend and UI-to-backend boundaries.
+**Purpose**: Implement shared prerequisites used by the submission and LIMS draft journeys. User-story implementation depends on the trusted identity mapping and UI-to-Backend boundary.
 
 - [X] T004 Implement trusted-principal extraction and reject draft requests without an authenticated principal in `services/adts-backend/src/app.js` and `services/adts-backend/src/routes/drafts.js`; cover the guard in `services/adts-backend/tests/routes/drafts.test.js`.
-- [X] T005 [P] Implement backend-owned draft persistence for backend-generated `draftId`, trusted `ownerId`, allowlisted `lastSavedPage`, complete `formData`, lifecycle status, timestamps, and monotonic revision/conditional writes in `services/adts-backend/src/client/drafts.js`; cover ownership, revision conflicts, and storage errors in `services/adts-backend/tests/unit/drafts.test.js`.
-- [X] T006 Expose create/update, list, and owner-scoped get-draft operations through `services/adts-backend/src/routes/drafts.js` and register the routes in `services/adts-backend/src/app.js`; cover authorization, validation, not-found, and dependency failures in `services/adts-backend/tests/routes/drafts.test.js`.
+- [X] T005 [P] Remove Backend-owned draft persistence and its DynamoDB data-access methods; retain DynamoDB only for reference data and trusted CI-to-LIMS mappings. Verify removal and remaining DynamoDB behavior in the Backend integration tests.
+- [X] T006 Proxy draft create/update, search, retrieval, and cancellation through the Submission Service to LIMS in `services/adts-backend/src/routes/drafts.js`; derive `pvsId` from the authenticated subject mapping and cover the proxy and authorization behavior in `services/adts-backend/tests/routes/drafts.test.js`.
 - [ ] T007 [P] Implement typed UI wrappers for the documented draft and lookup backend methods in `services/adts-ui/src/client/all.js`; propagate non-success responses instead of returning empty success-shaped data and cover responses/errors in `services/adts-ui/tests/unit/client-all.test.js`.
 - [ ] T008 Add shared submission page keys, complete-snapshot validation boundary, and stage ordering support in `services/adts-ui/src/routes/submission.js` and `services/adts-ui/src/app.js`; verify route registration and allowlisted page keys in `services/adts-ui/tests/unit/app.test.js`.
 
@@ -37,8 +37,8 @@
 - [X] T010a Implement SUB-07 AC4: show optional age detail with age indicator and estimate flag unless the selected age category is Unknown or Doesn't Apply; persist it alongside the age category and return `ageUnits` in `GetAnimalDetails`.
 - [X] T011 [P] Implement clinical-history details using the field requirements recorded for that page in the living catalogue in `specs/001-animal-disease-submission/data-model.md`; update the catalogue as each relevant ticket, screenshot, or v1 reference is reviewed, and resolve or explicitly track open questions before implementing affected fields. Implement in `services/adts-ui/src/routes/submissionClinicalHistory.js` and its Nunjucks view under `services/adts-ui/src/views/`; cover the route and its validation in `services/adts-ui/tests/routes/submission-clinical-history.test.js`.
 - [ ] T012 [P] Implement test selection, basket, and delivery-address pages in `services/adts-ui/src/routes/submissionTests.js`, `services/adts-ui/src/routes/submissionBasket.js`, `services/adts-ui/src/routes/submissionDeliveryAddress.js`, and their Nunjucks views under `services/adts-ui/src/views/`; capture relevant page fields and their evidence in the living catalogue in `specs/001-animal-disease-submission/data-model.md`, require at least one currently available test and a valid delivery address, and cover validation/unavailable-kit behavior in `services/adts-ui/tests/routes/submission-order.test.js`.
-- [ ] T013 Implement the idempotent LIMS `POST /submissions` adapter using the confirmed contract in `services/adts-submissions-service/src/routes/submissions.js` and register it in `services/adts-submissions-service/src/app.js`; pass the stable draft ID as the idempotency key, return confirmed document references, and cover created/retried/conflicting/failed requests in `services/adts-submissions-service/tests/routes/submissions.test.js`.
-- [ ] T014 Implement backend completion orchestration and lifecycle transitions in `services/adts-backend/src/routes/submissions.js` and `services/adts-backend/src/client/drafts.js`; submit the complete report and required kit order through `adts-submissions-service`, preserve retry safety, and cover validation, conflicts, confirmed completion, and dependency failure in `services/adts-backend/tests/routes/submissions.test.js`.
+- [ ] T013 Implement LIMS draft confirmation using the confirmed legacy operation in `services/adts-submissions-service/src/routes/submission-actions.js`; pass the LIMS-assigned draft ID and trusted PVS ID, return success only after LIMS confirmation, and cover retry exhaustion and ambiguous outcomes in `services/adts-submissions-service/tests/contract/submission-actions-api.test.js`. Do not assume mutation idempotency.
+- [ ] T014 Implement Backend completion orchestration using the LIMS-assigned draft ID and trusted PVS mapping; submit through `adts-submissions-service`, preserve explicit failure outcomes, and cover validation, confirmed completion, and dependency failure in the applicable Backend tests.
 - [ ] T015 Implement final submission handling and confirmation/print-document pages in `services/adts-ui/src/routes/submissionComplete.js` and `services/adts-ui/src/views/submissionComplete.njk`; show success only after confirmed completion, communicate retryable failure without claiming submission, and cover the journey in `tests/e2e/submissions/animal-disease-submission.spec.js`.
 
 ## Phase 4: User Story 2 — Navigate and Review the Form (Priority: P2)
@@ -61,15 +61,15 @@
 
 ### Implementation
 
-- [X] T019 Persist the complete validated snapshot on every successful Continue in the implemented submission stage routes, without requiring later-stage answers; update Yar only after backend confirmation, block progression on save failure, and cover save success/failure in `services/adts-ui/tests/routes/`.
-- [ ] T020 [P] Implement a user's draft-list page and navigation entry in `services/adts-ui/src/routes/drafts.js` and `services/adts-ui/src/views/drafts.njk`; show actionable service errors rather than an empty list on lookup failure and cover the page in `services/adts-ui/tests/routes/drafts.test.js`.
-- [X] T021 Implement draft loading into a new UI session and redirect to the backend-provided allowlisted saved page in `services/adts-ui/src/routes/drafts.js`; restore the full snapshot/revision, prevent cross-owner access, and cover resume behavior in `services/adts-ui/tests/routes/drafts.test.js`.
+- [X] T019 After client details, create the LIMS draft on Continue; on every later successful Continue, update the same LIMS draft ID with the complete current snapshot. Update Yar only after Backend confirmation, block progression on save failure, and cover save success/failure in `services/adts-ui/tests/routes/`.
+- [X] T020 [P] Search LIMS draft records from the submission dashboard and provide continuation/cancellation navigation; show actionable service errors rather than an empty list on lookup failure and cover the journey in `services/adts-ui/tests/routes/results.test.js` and `services/adts-ui/tests/routes/drafts.test.js`.
+- [X] T021 Load a LIMS draft into a new UI session, deserialize its fields, and infer a resume page when Yar metadata is absent; cover restoration, cancellation, and errors in `services/adts-ui/tests/routes/drafts.test.js`.
 
 ## Final Phase: Polish and Cross-Cutting Validation
 
 **Purpose**: Align operational guidance and verify the integrated implementation against the feature scenarios and constitutional quality requirements.
 
-- [ ] T022 Update the service startup, environment, and journey instructions to match implemented endpoints and configuration in `specs/001-animal-disease-submission/quickstart.md`.
+- [X] T022 Update the service startup, environment, and journey instructions to match implemented endpoints and configuration in `specs/001-animal-disease-submission/quickstart.md`.
 - [ ] T023 Run the UI, backend, submissions-service, and end-to-end suites and record the configured coverage result for the 90% new-code threshold or approved exception in the relevant change-review evidence; include `services/adts-ui/tests/`, `services/adts-backend/tests/`, `services/adts-submissions-service/tests/`, and `tests/e2e/submissions/`.
 
 ## Dependencies and Execution Order
@@ -77,7 +77,7 @@
 ### Phase Dependencies
 
 - **Setup**: No code dependencies. T001–T003 may proceed in parallel. T001 establishes the field catalogue and continues as page evidence is reviewed; unresolved field questions gate only the affected fields, not unrelated implementation.
-- **Foundational**: Depends on Setup. T004–T008 establish identity, owner-scoped draft operations, backend wrappers, and shared form boundaries; complete before user stories.
+- **Foundational**: Depends on Setup. T004–T008 establish identity mapping, LIMS draft operations, Backend wrappers, and shared form boundaries; complete before user stories.
 - **User Story 1 (P1)**: Depends on Foundational and confirmed field/LIMS contracts (T001 and T003).
 - **User Story 2 (P2)**: Depends on Foundational and the stage routes from User Story 1 (T009–T012, T015); it can be developed after those routes exist.
 - **User Story 3 (P2)**: Depends on Foundational and the stage routes from User Story 1 (T009–T012) so save/resume can restore real form state.
@@ -87,13 +87,13 @@
 
 - **US1** is the MVP and establishes the report and order pages plus confirmed submission.
 - **US2** builds on US1 pages to provide complete navigation and review/correction behavior.
-- **US3** builds on US1 pages and foundational draft APIs to provide explicit save, list, and resume behavior.
+- **US3** builds on US1 pages and the LIMS draft API to provide save, list, and resume behavior.
 - After shared foundation and US1 stage routes are complete, US2 and US3 can proceed in parallel where they touch different files.
 
 ### Parallel Opportunities
 
 - Setup tasks T001–T003 concern separate design inputs and can run in parallel. T001 is a living catalogue task: update it as field evidence is reviewed during page implementation.
-- In the foundation, T005 draft persistence can proceed independently of T007 UI method wrappers; T006 follows T005, and T008 depends on the route conventions agreed for the UI.
+- In the foundation, T007 UI method wrappers and T008 shared form boundaries can proceed independently after the trusted mapping contract is established.
 - Within US1, T009 client, T010 animal, T011 clinical-history, and T012 test/order tasks use separate route/view/test files and can proceed in parallel once shared page keys are available; update the living field catalogue as evidence is reviewed for each page.
 - US2 review/navigation work and US3 draft-list/resume work can proceed in parallel after the US1 stage route modules exist, coordinating shared edits to `services/adts-ui/src/routes/submission.js`.
 

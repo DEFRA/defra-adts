@@ -8,16 +8,13 @@ import { createDocumentClient } from './data/dynamo.js'
 import { getAnimalDetails } from './data/animalDetails.js'
 import { getCounties } from './data/counties.js'
 import { getSpecies } from './data/species.js'
-import { getDraft } from './data/drafts.js'
-import { getSubmissions } from './data/submissions.js'
 import { getLimsSubmissionReferences, getLimsSubmissions } from './data/limsSubmissions.js'
 import { createClientsHandler } from './handlers/clients.js'
-import { createPvsIdHandler } from './handlers/pvs-id.js'
+import { createPvsIdHandler, resolvePvsId } from './handlers/pvs-id.js'
 import { registerAuthentication } from './auth.js'
 import registerDraftRoutes from './routes/drafts.js'
 import registerAdminLookupRoutes from './routes/adminLookups.js'
 import { getAdminAccess } from './adminAccess.js'
-import { getLimsIdForCiId } from './data/ciLimsMapping.js'
 
 // comment
 
@@ -44,29 +41,6 @@ const createProxyGet = (routePath) => async (request, h) => {
     console.error('Error contacting submissions service:', error.message)
     return h.response({ error: 'Unable to reach submissions service' })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const resolvePvsId = async (request, h, getDynamoClient) => {
-  try {
-    const pvsId = await getLimsIdForCiId(
-      getDynamoClient(),
-      request.auth.credentials.subject
-    )
-    if (pvsId) {
-      return { pvsId }
-    }
-
-    return {
-      response: h.response({ error: 'No LIMS practice is associated with this account' })
-        .code(constants.HTTP_STATUS_FORBIDDEN)
-    }
-  } catch (error) {
-    console.error('Error retrieving CI-to-LIMS mapping:', error.message)
-    return {
-      response: h.response({ error: 'Unable to retrieve LIMS ID mapping' })
-        .code(constants.HTTP_STATUS_BAD_GATEWAY)
-    }
   }
 }
 
@@ -151,16 +125,6 @@ const registerLimsConnectionHealthRoute = (server) => {
 }
 
 const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
-  const status = request.query.status?.toLowerCase()
-  const ownerId = request.auth.credentials.ownerId
-  const shouldGetLims = status !== 'draft'
-  const shouldGetLocalDrafts = !status || ['show_all', 'draft', 'cancelled'].includes(status)
-
-  if (status === 'draft' && !ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
   const mapping = await resolvePvsId(request, h, getDynamoClient)
   if ('response' in mapping) {
     return mapping.response
@@ -168,14 +132,7 @@ const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
   const { pvsId } = mapping
 
   try {
-    const [limsResults, localDrafts] = await Promise.all([
-      shouldGetLims ? getLimsSubmissions(pvsId, request.query) : Promise.resolve([]),
-      shouldGetLocalDrafts && ownerId
-        ? getSubmissions(getDynamoClient(), ownerId, request.query)
-        : { results: [] }
-    ])
-    const results = [...localDrafts.results, ...limsResults]
-
+    const results = await getLimsSubmissions(pvsId, request.query)
     return h.response({ results, totalCount: results.length })
   } catch (error) {
     console.error('Error retrieving submissions:', error.message)
@@ -196,62 +153,6 @@ const createSubmissionReferencesHandler = (getDynamoClient) => async (request, h
   } catch (error) {
     console.error('Error retrieving submission references:', error.message)
     return h.response({ error: 'Unable to retrieve submission references' })
-      .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const createDeliveryAddressesHandler = (getDynamoClient) => async (request, h) => {
-  const ownerId = request.auth.credentials.ownerId
-  if (!ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
-  const mapping = await resolvePvsId(request, h, getDynamoClient)
-  if ('response' in mapping) {
-    return mapping.response
-  }
-
-  try {
-    const draft = await getDraft(getDynamoClient(), request.params.draftId, ownerId)
-    if (!draft) {
-      return h.response({ error: 'Draft not found' }).code(constants.HTTP_STATUS_NOT_FOUND)
-    }
-
-    const serviceUrl = `${process.env.SUBMISSIONS_SERVICE_URL}/v1/drafts/${encodeURIComponent(request.params.draftId)}/delivery-addresses`
-    const query = new URLSearchParams({ pvsId: mapping.pvsId })
-    const response = await fetch(`${serviceUrl}?${query}`)
-    const payload = await response.json()
-    return h.response(payload).code(response.status)
-  } catch (error) {
-    console.error('Error retrieving delivery addresses:', error.message)
-    return h.response({ error: 'Unable to retrieve delivery addresses' })
-      .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const createDraftHandler = (getDynamoClient) => async (request, h) => {
-  const ownerId = request.auth.credentials.ownerId
-  if (!ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
-  const mapping = await resolvePvsId(request, h, getDynamoClient)
-  if ('response' in mapping) {
-    return mapping.response
-  }
-
-  try {
-    const draft = await getDraft(getDynamoClient(), request.params.draftId, ownerId)
-    if (!draft) {
-      return h.response({ error: 'Draft not found' }).code(constants.HTTP_STATUS_NOT_FOUND)
-    }
-
-    return h.response(draft)
-  } catch (error) {
-    console.error('Error retrieving draft:', error.message)
-    return h.response({ error: 'Unable to retrieve draft' })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
   }
 }
@@ -291,22 +192,6 @@ const registerSubmissionsRoutes = (server, getDynamoClient) => {
         }
       },
       handler: createSubmissionReferencesHandler(getDynamoClient)
-    },
-    {
-      method: 'GET',
-      path: '/v1/drafts/{draftId}/delivery-addresses',
-      options: {
-        validate: {
-          params: Joi.object({ draftId: Joi.string().trim().required() }),
-          query: Joi.object({}).unknown(false)
-        }
-      },
-      handler: createDeliveryAddressesHandler(getDynamoClient)
-    },
-    {
-      method: 'GET',
-      path: '/drafts/{draftId}',
-      handler: createDraftHandler(getDynamoClient)
     }
   ])
 }

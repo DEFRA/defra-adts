@@ -22,7 +22,7 @@ const countyItems = [
 describe('GET /GetClients', () => {
   let server
   const docClient = { send: jest.fn() }
-  const originalLocalDraftOwnerId = process.env.LOCAL_DRAFT_OWNER_ID
+  const originalMockSubject = process.env.AUTH_MOCK_SUBJECT
 
   const mockMappingAndCountyData = (counties = countyItems) => {
     docClient.send.mockImplementation(({ input }) => {
@@ -36,16 +36,16 @@ describe('GET /GetClients', () => {
   beforeAll(async () => {
     process.env.PORT = '3200'
     process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
-    process.env.LOCAL_DRAFT_OWNER_ID = 'USER-456'
+    process.env.AUTH_MOCK_SUBJECT = 'USER-456'
     server = await createServer({ docClient })
   })
 
   afterAll(async () => {
     await server.stop()
-    if (originalLocalDraftOwnerId === undefined) {
-      delete process.env.LOCAL_DRAFT_OWNER_ID
+    if (originalMockSubject === undefined) {
+      delete process.env.AUTH_MOCK_SUBJECT
     } else {
-      process.env.LOCAL_DRAFT_OWNER_ID = originalLocalDraftOwnerId
+      process.env.AUTH_MOCK_SUBJECT = originalMockSubject
     }
   })
 

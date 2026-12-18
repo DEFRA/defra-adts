@@ -34,7 +34,7 @@ describe('admin lookup create and update with local DynamoDB', () => {
     expect(item).toMatchObject({ version: 1, values: { description: 'Integration housing', isAvian: false } })
 
     // Existing readers pick the new record up without a redeploy
-    const details = await admin.server.inject({ method: 'GET', url: '/GetAnimalDetails?speciesId=CATTLE', headers: { 'x-local-draft-owner-id': 'user-456' } })
+    const details = await admin.server.inject({ method: 'GET', url: '/GetAnimalDetails?speciesId=CATTLE' })
     expect(details.result.keepingTypes).toContainEqual({ value: code, label: 'Integration housing' })
 
     const edit = await send('PUT', 'species_housings', [{ code, version: 1, values: { description: 'Renamed housing', isAvian: true, index: item.values.index } }])

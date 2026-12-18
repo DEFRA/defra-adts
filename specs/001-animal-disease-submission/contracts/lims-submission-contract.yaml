@@ -3,84 +3,62 @@ info:
   title: ADTS LIMS Submission Contract
   version: 1.0.0
   description: >
-    Planned submission-service boundary for posting a completed report and
-    selected tests to LIMS. Confirm exact LIMS fields and idempotency semantics
-    with the LIMS integration before implementation.
+    Observed legacy LIMS operation for confirming a draft created by
+    createUpdateDraftSubmission. The draft ID is assigned by LIMS. Mutation
+    idempotency is unconfirmed; a lost response may make the result ambiguous.
 servers:
-  - url: /
+  - url: /LIMSRestAPi
 paths:
-  /submissions:
+  /submissions/confirmDraftSubmission:
     post:
-      summary: Create or return a completed submission
+      summary: Confirm a LIMS draft
       description: >
-        The backend draft ID is used as the idempotency key across retries.
-        LIMS creates a submissionId when it accepts the report and returns it
-        in the successful response. The operation must be idempotent so an
-        uncertain response cannot create duplicate reports.
-      parameters:
-        - name: Idempotency-Key
-          in: header
-          required: true
-          schema:
-            type: string
-          description: Stable backend-generated draft ID, used to make retries idempotent.
+        Retries of transient failures follow the configured Submission Service
+        retry policy. Do not treat retries as idempotent unless the LIMS owner
+        confirms that guarantee or an operational reconciliation procedure.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [formData]
+              required: [draftSubmissionId, pvsId]
               properties:
-                formData:
-                  type: object
-                  additionalProperties: true
-                  description: >
-                    Completed ADTS/APHA report, one species, one or more
-                    animals, one or more selected tests, and delivery address.
-                    Exact field schema is pending task refinement.
+                draftSubmissionId:
+                  type: string
+                  description: LIMS-assigned draft ID returned by createUpdateDraftSubmission.
+                pvsId:
+                  type: string
+                  description: Trusted practice ID resolved by the Backend.
       responses:
         '200':
-          description: Previously accepted submission returned for an idempotent retry, including its LIMS-generated submission ID
+          description: Draft confirmed by LIMS.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/SubmissionResult'
-        '201':
-          description: Submission created in LIMS with its LIMS-generated submission ID
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SubmissionResult'
-        '400':
-          description: Invalid report or order payload
-        '409':
-          description: Idempotency key conflicts with a different submission payload
-        '422':
-          description: Required report, kit, or delivery data is invalid
+        '4XX':
+          description: LIMS rejected the confirmation request or draft.
         '5XX':
-          description: LIMS unavailable or submission outcome is uncertain; retry with the same key
+          description: >
+            LIMS failed or the outcome is uncertain. A retry may repeat the
+            mutation; the client must not claim success without confirmation.
 components:
   schemas:
     SubmissionResult:
-      type: object
-      required: [submissionId, status, documents]
-      properties:
-        submissionId:
-          type: string
-        status:
-          type: string
-          enum: [submitted]
-        documents:
-          type: array
-          items:
-            type: object
-            required: [documentId, label]
-            properties:
-              documentId:
+      oneOf:
+        - type: object
+          required: [submissionId]
+          properties:
+            submissionId:
+              type: string
+        - type: object
+          required: [hasErrors, errorMessages]
+          properties:
+            hasErrors:
+              type: boolean
+              enum: [true]
+            errorMessages:
+              type: array
+              items:
                 type: string
-              label:
-                type: string
-              url:
-                type: string
-                format: uri

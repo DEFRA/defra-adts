@@ -820,7 +820,7 @@ describe('client initialization', () => {
     expect(invalidFragmentPage.results.replaceChildren).toHaveBeenCalledWith(
       expect.objectContaining({
         className: 'govuk-error-message',
-        textContent: 'Tests could not be loaded. Try again later.'
+        textContent: 'Tests could not be loaded. Please try again later or contact ADTS.'
       })
     )
     expect(logError).toHaveBeenCalledWith(
@@ -887,7 +887,7 @@ describe('client initialization', () => {
     expect(failedPage.results.replaceChildren).toHaveBeenCalledWith(
       expect.objectContaining({
         className: 'govuk-error-message',
-        textContent: 'Tests could not be loaded. Try again later.'
+        textContent: 'Tests could not be loaded. Please try again later or contact ADTS.'
       })
     )
     expect(logError).toHaveBeenCalledWith('Error loading recommendations:', 'offline')

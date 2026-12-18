@@ -56,9 +56,7 @@ describe('Submission animal details page', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          displayReference: 1,
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetSpecies') {
@@ -211,16 +209,11 @@ describe('Submission animal details page', () => {
       .filter(([requestUrl]) => requestUrl === 'http://localhost:3200/drafts')
       .at(-1)
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'animalDetails',
-      formData: {
-        animalDetails: {
-          speciesId: '2',
-          species: 'Sheep',
-          numberOfAnimals: 1,
-          ageCategory: 'lamb',
-          purpose: 'meat'
-        }
-      }
+      draftSubmissionId: '123e4567-e89b-12d3-a456-426614174000',
+      animalSpeciesId: '2',
+      animalAgeId: 'lamb',
+      animalPurposeId: 'meat',
+      animals: [{ id: 0, name: '001' }]
     })
   })
 

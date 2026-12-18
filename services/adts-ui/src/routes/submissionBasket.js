@@ -11,7 +11,8 @@ const nextPageName = 'submission-06-delivery-address'
 const vatRate = 0.2
 const DEFAULT_ANIMAL_COUNT = 1
 const SAMPLE_NUMBER_LENGTH = 3
-const BASKET_LOAD_ERROR = 'The selected tests could not be loaded. Return to Choose tests and try again.'
+const BASKET_LOAD_ERROR =
+  'The selected tests could not be loaded. Please try again later or contact ADTS.'
 const text = (value) => (typeof value === 'string' ? value.trim() : '')
 const formatPrice = (pence) => new Intl.NumberFormat('en-GB', {
   style: 'currency',
@@ -48,7 +49,8 @@ const normalizeSampleTypes = (item) => {
     return {
       value: String(value),
       label: text(label),
-      isPooled: sampleType?.isPooled === true
+      isPooled: sampleType?.isPooled === true,
+      isPairable: sampleType?.isPairable === true
     }
   })
 }
@@ -107,11 +109,15 @@ const buildBasketItem = (item, index, animalDetails) => {
   const quantity = getAnimalCount(item, animalDetails)
   const samples = Array.isArray(item.samples) ? item.samples : []
   const selectedSampleType = sampleTypes.find(({ value }) => value === selectedType)
+  const supportsPairedSerology = sampleTypes.some(({ isPairable }) => isPairable)
 
   return {
     ...details,
     index,
     sampleTypes,
+    supportsPairedSerology,
+    isPackage: details.productType.toUpperCase() === 'PACKAGE',
+    isSOP: item.isSOP === true,
     selectedSampleType: selectedType,
     selectedSampleTypeName: selectedSampleType?.label,
     hasPooledSampleType: selectedSampleType?.isPooled || false,
@@ -192,6 +198,15 @@ const getSelectedSampleType = (payload, item) => {
   return item.selectedSampleType
 }
 
+const getSelectedIsSOP = (payload, item) => {
+  const fieldName = `isSOP${item.index}`
+  if (Object.hasOwn(payload, fieldName)) {
+    return payload[fieldName] === 'true'
+  }
+
+  return item.isSOP
+}
+
 const getPoolGroupId = (selectedSampleType, payload, fieldName, existingPoolGroupId) => {
   if (!selectedSampleType?.isPooled) {
     return ''
@@ -205,7 +220,7 @@ const getPoolGroupId = (selectedSampleType, payload, fieldName, existingPoolGrou
 const renderPage = async (request, h, submissionFormState, {
   errors = [],
   saveError,
-  submittedSampleTypes = {}
+  submittedAnswers = {}
 } = {}) => {
   const clientSummaryResult = await loadClientSummary(
     submissionFormState,
@@ -219,11 +234,12 @@ const renderPage = async (request, h, submissionFormState, {
   )
   if (!basketResult.error) {
     basketResult.items = basketResult.items.map((item) => {
-      const selectedType = getSelectedSampleType(submittedSampleTypes, item)
+      const selectedType = getSelectedSampleType(submittedAnswers, item)
       const selectedSampleType = item.sampleTypes.find(({ value }) => value === selectedType)
       return {
         ...item,
         selectedSampleType: selectedType,
+        isSOP: getSelectedIsSOP(submittedAnswers, item),
         selectedSampleTypeName: selectedSampleType?.label,
         hasPooledSampleType: selectedSampleType?.isPooled || false,
         error: errors.find(({ itemIndex }) => itemIndex === item.index)?.text
@@ -323,6 +339,10 @@ const buildUpdatedItems = (basketItems, formItems, payload) => {
       }
     })
     const savedItem = { ...formItem, samples }
+    if (item.supportsPairedSerology) {
+      savedItem.isFOP = true
+      savedItem.isSOP = getSelectedIsSOP(payload, item)
+    }
     delete savedItem.sampleType
     return item.sampleTypes.length
       ? { ...savedItem, sampleType }
@@ -346,7 +366,7 @@ const continueBasket = async (request, h, submissionFormStateKey, submissionForm
     formItems,
     request.payload || {}
   )
-  const options = { errors, submittedSampleTypes: request.payload || {} }
+  const options = { errors, submittedAnswers: request.payload || {} }
   if (errors.length) {
     return renderPage(request, h, submissionFormState, options)
   }
@@ -399,7 +419,7 @@ const handleBasketPost = async (request, h, submissionFormStateKey) => {
 
   return renderPage(request, h, submissionFormState, {
     errors: [{ text: 'Choose an action to update your basket.' }],
-    submittedSampleTypes: request.payload || {}
+    submittedAnswers: request.payload || {}
   })
 }
 

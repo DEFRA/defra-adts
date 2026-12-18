@@ -1,6 +1,7 @@
 import { BAD_REQUEST_STATUS } from './submissionViewHelpers.js'
 import {
   animalAddressPageName,
+  CLIENT_LOOKUP_ERROR,
   clientAddressPageName,
   getAnimalAddressFieldValues,
   getClientFieldValues,
@@ -53,7 +54,11 @@ const postClientAddressStartRoute = (submissionFormStateKey) => ({
     const submissionFormState = request.yar.get(submissionFormStateKey) || {}
     const formData = submissionFormState.formData || {}
     const payload = request.payload
-    const clients = await loadClients(request)
+    const clientsResult = await loadClients(request)
+    if (clientsResult.error && (payload.clientId || payload.animalAddressClientId)) {
+      return h.redirect(`/${pageName}?clientLookupError=true`)
+    }
+    const clients = clientsResult.clients
     const selectedClient = clients.find((client) => String(client.clientId) === String(payload.clientId))
     const selectedAnimalAddress = clients.find((client) =>
       String(client.clientId) === String(payload.animalAddressClientId)
@@ -134,8 +139,9 @@ const getAnimalAddressPageRoute = (submissionFormStateKey) => ({
   handler: async (request, h) => {
     const submissionFormState = request.yar.get(submissionFormStateKey) || {}
     const savedDetails = submissionFormState.formData?.clientDetails || {}
-    const clients = await loadClients(request)
+    const clientsResult = await loadClients(request)
     const counties = await loadCounties(request)
+    const clients = clientsResult.clients
     const animalAddressClientId = request.query.animalAddressClientId || savedDetails.animalAddressClientId || ''
     const selectedAnimalAddress = clients.find((client) =>
       String(client.clientId) === String(animalAddressClientId)
@@ -147,7 +153,8 @@ const getAnimalAddressPageRoute = (submissionFormStateKey) => ({
 
     return renderAnimalAddressPage(h, submissionFormState, counties, animalAddressDetails, {
       animalAddressClientId,
-      isEditing
+      isEditing,
+      ...(clientsResult.error && { clientLoadError: CLIENT_LOOKUP_ERROR })
     })
   }
 })
@@ -162,7 +169,11 @@ const postAnimalAddressStartRoute = (submissionFormStateKey) => ({
     const submissionFormState = request.yar.get(submissionFormStateKey) || {}
     const formData = submissionFormState.formData || {}
     const payload = request.payload
-    const clients = await loadClients(request)
+    const clientsResult = await loadClients(request)
+    if (clientsResult.error && (payload.clientId || payload.animalAddressClientId)) {
+      return h.redirect(`/${pageName}?clientLookupError=true`)
+    }
+    const clients = clientsResult.clients
     const selectedClient = clients.find((client) => String(client.clientId) === String(payload.clientId))
     const selectedAnimalAddress = clients.find((client) =>
       String(client.clientId) === String(payload.animalAddressClientId)

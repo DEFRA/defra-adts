@@ -50,7 +50,8 @@ For the AWS SDK v3 set `endpoint: 'http://localhost:8000'`, or export `AWS_ENDPO
 | Table | Key | Indexes |
 |---|---|---|
 | `adts-reference-data` | `PK` + `SK` | `ByCode` (`GSI1PK`/`GSI1SK`), `ByName` (`GSI2PK`/`GSI2SK`), `ByAvian` (`GSI3PK`/`GSI3SK`) |
-| `adts-submissions` | `PK` | `ByUser` (`GSI1PK`/`GSI1SK`), `ByPractice` (`GSI2PK`/`GSI2SK`) |
 | `adts-ci-lims-mapping` | `PK` | none |
+
+Drafts and submissions are stored in LIMS, not DynamoDB. The local LIMS mock keeps E2E draft state in memory and resets it when restarted or when its reset endpoint is called.
 
 Definitions live in [tables/](./tables) and sample data in [seed/](./seed) (DynamoDB JSON). To change a schema, edit the definition and run `./local/dynamodb/test-db.sh reset` to recreate the tables from the updated definitions.

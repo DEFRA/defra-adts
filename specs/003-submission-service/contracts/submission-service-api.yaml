@@ -235,8 +235,10 @@ paths:
     post:
       summary: Create a LIMS draft
       description: >-
-        The service makes one upstream attempt. If the result is ambiguous, it
-        returns outcome_unknown; the caller must reconcile before retrying.
+        The service retries configured transient LIMS failures using bounded
+        exponential backoff. If retries are exhausted, it returns an error and
+        does not claim success without a confirmed draft identifier. LIMS
+        mutation idempotency remains unconfirmed.
       requestBody:
         required: true
         content:
@@ -276,8 +278,11 @@ paths:
     post:
       summary: Confirm a LIMS draft
       description: >-
-        The service makes one upstream attempt. An ambiguous result is returned
-        as outcome_unknown and is not automatically retried.
+        The service applies its configured transient-failure retry policy. If
+        retries are exhausted or the result remains ambiguous, it returns an
+        outcome_unknown error and does not claim confirmation. LIMS mutation
+        idempotency is unconfirmed; a lost response may cause a retry to repeat
+        the operation.
       parameters:
         - $ref: '#/components/parameters/DraftIdPath'
       requestBody:
@@ -307,9 +312,11 @@ paths:
     post:
       summary: Request cancellation of a LIMS draft or submission
       description: >-
-        The service makes one upstream attempt. Business-level cancellation
-        rejections are represented as errors even if LIMS returns HTTP success.
-        An ambiguous result is not automatically retried.
+        The service applies its configured transient-failure retry policy.
+        Business-level cancellation rejections are represented as errors even
+        if LIMS returns HTTP success. If retries are exhausted or the result
+        remains ambiguous, the service returns an explicit error and does not
+        claim cancellation succeeded.
       requestBody:
         required: true
         content:

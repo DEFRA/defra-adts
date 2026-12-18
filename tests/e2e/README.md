@@ -98,13 +98,22 @@ Before each Playwright invocation, global setup runs `local/dynamodb/test-db.sh 
 
 Playwright auto-starts `adts-ui`, `adts-backend`, and `adts-submissions-service`. The UI and submissions service may be reused when already running locally. The backend is always started by Playwright with `DYNAMODB_ENDPOINT=http://localhost:8000`, `AWS_REGION=eu-west-2`, and dummy `local` credentials, so it cannot reuse a backend configured for cloud AWS. Leave port `3200` free and do not manually start the backend.
 
-If you want to watch service logs, you can start the UI and submissions service manually:
+Playwright also starts the in-memory LIMS mock on port `8500`. If you want to
+watch service logs, start the mock, UI, and submissions service manually in
+separate terminals:
 
 ```bash
-# Terminal A — submissions service on :3100
-PORT=3100 npm start --prefix services/adts-submissions-service
+# Terminal A — in-memory LIMS mock on :8500
+npm run mock:lims
 
-# Terminal B — UI on :3000
+# Terminal B — submissions service on :3100
+PORT=3100 \
+LIMS_BASE_URL=http://127.0.0.1:8500 \
+LIMS_PREFIX=/LIMSRestAPi/ \
+LIMS_ALLOW_HTTP=true \
+npm start --prefix services/adts-submissions-service
+
+# Terminal C — UI on :3000
 PORT=3000 \
 SESSION_SECRET=e2e-test-session-secret-with-at-least-32-characters \
 BACKEND_SERVICE_URL=http://localhost:3200 \

@@ -4,6 +4,8 @@ import { getCounties } from '../backend/counties.js'
 export const pageName = 'submission-01-client-details'
 export const clientAddressPageName = 'submission-01-client-address'
 export const animalAddressPageName = 'submission-01-animal-address'
+export const CLIENT_LOOKUP_ERROR =
+  'Client details could not be loaded. Please try again later or contact ADTS.'
 
 export const clientFieldNames = [
   'cph',
@@ -195,10 +197,10 @@ const getClientDetailsViewContext = (submissionFormState, clients, counties, ove
 
 export const loadClients = async (request) => {
   try {
-    return await getClients(request)
+    return { clients: await getClients(request) }
   } catch (error) {
     console.error('Error contacting backend server:', error.message)
-    return []
+    return { clients: [], error }
   }
 }
 
@@ -225,6 +227,7 @@ export const renderAnimalAddressPage = (h, submissionFormState, counties, animal
     animalAddressDetails,
     animalAddressClientId: options.animalAddressClientId || '',
     animalAddressCountyOptions: getCountyOptions(counties, animalAddressDetails.county),
+    clientLoadError: options.clientLoadError,
     isEditing: options.isEditing,
     errors: options.errors || {},
     errorList

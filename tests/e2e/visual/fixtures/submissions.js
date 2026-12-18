@@ -22,8 +22,7 @@ const submission = (id, fields = {}) => ({
 })
 
 export const visualDraft = {
-  draftId: 'internal-draft-7',
-  displayReference: 7,
+  draftId: '7',
   status: 'draft'
 }
 
@@ -46,8 +45,7 @@ export const visualSubmissions = [
     statuses: ['Cancelled'],
     clientFarm: 'South Field'
   }),
-  submission('internal-draft-7', {
-    displayReference: 7,
+  submission('7', {
     statuses: ['Draft'],
     isDraft: true,
     samplesTo: '---',

@@ -6,10 +6,10 @@
 {% from "govuk/components/select/macro.njk" import govukSelect %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
-{% from "macros/draftReference.njk" import draftReference %}
 
-{% block pageTitle %}{% if errorList.length %}Error: {% endif %}Animal address – ADTS{% endblock %}
+{% block pageTitle %}{% if errorList.length or clientLoadError %}Error: {% endif %}Animal address – ADTS{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="/assets/css/application.css">
@@ -22,8 +22,15 @@
 
 {% block content %}
   {{ submissionProgress(1) }}
-  {{ draftReference(submissionFormState.displayReference) }}
   {{ govukBackLink({ text: "Back", href: "/submission-01-client-details" }) }}
+
+  {% if clientLoadError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: clientLoadError
+    }) }}
+  {% endif %}
 
   {% if errorList.length %}
     {{ govukErrorSummary({

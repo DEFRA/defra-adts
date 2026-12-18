@@ -120,7 +120,7 @@ const getRuntimeConfig = () => {
   return { provider, mode }
 }
 
-export async function registerAuthentication(server) {
+export async function registerAuthentication (server) {
   const { provider, mode } = getRuntimeConfig()
   const plugin = await import(provider.packageName)
   const options = {

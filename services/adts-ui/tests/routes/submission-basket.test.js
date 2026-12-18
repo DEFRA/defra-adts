@@ -54,6 +54,31 @@ describe('Submission basket page', () => {
         } else if (request.query.type === 'saved') {
           items = [{ ...selectedItems[0], sampleType: 'CAECAL' }, selectedItems[1]]
           basket = { items }
+        } else if (request.query.type === 'paired') {
+          items = [
+            {
+              productId: 'PC0385',
+              testCode: 'PC0385',
+              name: 'Bov.Resp.Dis. Serol. Package B',
+              price: 76.2,
+              productType: 'Package',
+              isFOP: false,
+              isSOP: false,
+              sampleTypes: [{ sampleId: 'SERUM', sampleName: 'Serum', isPairable: true }]
+            },
+            {
+              productId: 'TC0364',
+              testCode: 'TC0364',
+              name: 'Histophilus somni CFT',
+              price: 38.3,
+              productType: 'CFT',
+              isFOP: false,
+              isSOP: false,
+              sampleTypes: [{ sampleId: 'SERUM', sampleName: 'Serum', isPairable: true }]
+            },
+            selectedItems[1]
+          ]
+          basket = { items }
         } else if (request.query.type === 'non-pooled') {
           items = [{ ...selectedItems[0], sampleType: 'FAECES' }]
           basket = { items }
@@ -189,6 +214,23 @@ describe('Submission basket page', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).not.toContain('id="poolGroup-0-0"')
+  })
+
+  test('shows each paired-serology question alongside its pairable item', async () => {
+    const cookie = await seed('type=paired')
+    const response = await server.inject({ method: 'GET', url, headers: { cookie } })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.payload.match(/Will the second sample also be sent with this submission\?/g))
+      .toHaveLength(2)
+    expect(response.payload.indexOf('Bov.Resp.Dis. Serol. Package B'))
+      .toBeLessThan(response.payload.indexOf('name="isSOP0"'))
+    expect(response.payload.indexOf('name="isSOP0"'))
+      .toBeLessThan(response.payload.indexOf('Histophilus somni CFT'))
+    expect(response.payload.indexOf('Histophilus somni CFT'))
+      .toBeLessThan(response.payload.indexOf('name="isSOP1"'))
+    expect(response.payload).toMatch(/name="isSOP0"[^>]*value="false"[^>]*checked/)
+    expect(response.payload).toContain('Salmonella test')
   })
 
   test.each([
@@ -408,6 +450,29 @@ describe('Submission basket page', () => {
     expect(JSON.parse(saveRequest[1].body).products[0].animalSamples).toEqual([
       { animalId: 0, animalName: '001', sampleId: '', poolGroup: 23 }
     ])
+  })
+
+  test('saves the paired-serology selection on each eligible test item', async () => {
+    const cookie = await seed('type=paired')
+    const response = await server.inject({
+      method: 'POST',
+      url,
+      headers: { cookie },
+      payload: {
+        action: 'continue',
+        isSOP0: 'true',
+        isSOP1: 'false'
+      }
+    })
+
+    expect(response.statusCode).toBe(302)
+    const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
+      requestUrl === 'http://localhost:3200/drafts'
+    )
+    const savedItems = JSON.parse(saveRequest[1].body).products
+    expect(savedItems[0]).toMatchObject({ isFOP: true, isSOP: true })
+    expect(savedItems[1]).toMatchObject({ isFOP: true, isSOP: false })
+    expect(savedItems[2].isSOP).toBe(false)
   })
 
   test('does not reuse a saved sample type when the user clears the selection', async () => {

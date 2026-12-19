@@ -47,6 +47,24 @@ const mockDiscoveryFetch = (status = 200, metadata = {
   })
 )
 
+const createSignedToken = async (payload) => {
+  const { privateKey, publicKey } = await generateKeyPair('RS256')
+  const provider = {
+    issuer: 'https://identity.example',
+    audience: 'adts-api',
+    jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+  }
+  const token = await new SignJWT(payload)
+    .setProtectedHeader({ alg: 'RS256' })
+    .setIssuer(provider.issuer)
+    .setAudience(provider.audience)
+    .setSubject('subject-123')
+    .setExpirationTime('5m')
+    .sign(privateKey)
+
+  return { token, provider }
+}
+
 describe('backend OIDC authentication', () => {
   const originalNodeEnv = process.env.NODE_ENV
   const originalAuthMode = process.env.AUTH_MODE
@@ -73,7 +91,18 @@ describe('backend OIDC authentication', () => {
       requiredScope: 'access_as_user',
       jwks
     }
-    const token = await new SignJWT({ scp: 'openid access_as_user' })
+    const token = await new SignJWT({
+      scp: 'openid access_as_user',
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      firstName: 'Alex',
+      lastName: 'Morgan',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }]
+    })
       .setProtectedHeader({ alg: 'RS256' })
       .setIssuer(provider.issuer)
       .setAudience(provider.audience)
@@ -84,8 +113,153 @@ describe('backend OIDC authentication', () => {
     await expect(verifyAccessToken(token, [provider])).resolves.toEqual({
       issuer: provider.issuer,
       subject: 'subject-123',
-      roles: []
+      customerId: 'customer-123',
+      roles: [],
+      firstName: 'Alex',
+      lastName: 'Morgan',
+      organisationId: 'organisation-456'
     })
+  })
+
+  test('resolves the organisation from a string relationship claim', async () => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256')
+    const provider = {
+      issuer: 'https://identity.example',
+      audience: 'adts-api',
+      jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+    }
+    const token = await new SignJWT({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: ['relationship-123:organisation-456']
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(provider.issuer)
+      .setAudience(provider.audience)
+      .setSubject('subject-123')
+      .setExpirationTime('5m')
+      .sign(privateKey)
+
+    await expect(verifyAccessToken(token, [provider]))
+      .resolves.toMatchObject({ organisationId: 'organisation-456' })
+  })
+
+  test('rejects a token without a uniquely matching organisation', async () => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256')
+    const provider = {
+      issuer: 'https://identity.example',
+      audience: 'adts-api',
+      jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+    }
+    const token = await new SignJWT({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-456',
+        organisationId: 'organisation-456'
+      }]
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(provider.issuer)
+      .setAudience(provider.audience)
+      .setSubject('subject-123')
+      .setExpirationTime('5m')
+      .sign(privateKey)
+
+    await expect(verifyAccessToken(token, [provider]))
+      .rejects.toThrow('Expected one organisation for current relationship relationship-123; found 0')
+  })
+
+  test('rejects a token without the identity claims required for mapping creation', async () => {
+    const { privateKey, publicKey } = await generateKeyPair('RS256')
+    const provider = {
+      issuer: 'https://identity.example',
+      audience: 'adts-api',
+      jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
+    }
+    const token = await new SignJWT({
+      id: 'customer-123',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }]
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setIssuer(provider.issuer)
+      .setAudience(provider.audience)
+      .setSubject('subject-123')
+      .setExpirationTime('5m')
+      .sign(privateKey)
+
+    await expect(verifyAccessToken(token, [provider]))
+      .rejects.toThrow('Token user claims are missing or invalid')
+  })
+
+  test.each([
+    ['a missing customer ID', { id: undefined }],
+    ['an empty customer ID', { id: '' }],
+    ['an empty email', { email: '' }],
+    ['a non-array roles claim', { roles: 'veterinarian' }],
+    ['a missing current relationship ID', { currentRelationshipId: undefined }],
+    ['an empty current relationship ID', { currentRelationshipId: '' }],
+    ['a non-array relationships claim', { relationships: 'relationship-123:organisation-456' }]
+  ])('rejects a token with %s', async (_description, overrides) => {
+    const { token, provider } = await createSignedToken({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }],
+      ...overrides
+    })
+
+    await expect(verifyAccessToken(token, [provider]))
+      .rejects.toThrow('Token user claims are missing or invalid')
+  })
+
+  test.each([
+    [
+      'multiple matching relationships',
+      {
+        relationships: [
+          { relationshipId: 'relationship-123', organisationId: 'organisation-456' },
+          { relationshipId: 'relationship-123', organisationId: 'organisation-789' }
+        ]
+      },
+      'Expected one organisation for current relationship relationship-123; found 2'
+    ],
+    [
+      'a matching relationship without an organisation ID',
+      {
+        relationships: [{ relationshipId: 'relationship-123' }]
+      },
+      'Organisation ID is missing for current relationship relationship-123'
+    ],
+    [
+      'a string relationship with an empty organisation ID',
+      {
+        relationships: ['relationship-123:']
+      },
+      'Organisation ID is missing for current relationship relationship-123'
+    ]
+  ])('rejects a token with %s', async (_description, overrides, error) => {
+    const { token, provider } = await createSignedToken({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }],
+      ...overrides
+    })
+
+    await expect(verifyAccessToken(token, [provider])).rejects.toThrow(error)
   })
 
   test('exposes the configured authentication mode to route handlers', async () => {
@@ -159,7 +333,16 @@ describe('backend OIDC authentication', () => {
       audience: 'adts-api',
       jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
     }
-    const token = await new SignJWT({ roles: ['veterinarian'] })
+    const token = await new SignJWT({
+      roles: ['veterinarian'],
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }]
+    })
       .setProtectedHeader({ alg: 'RS256' })
       .setIssuer(provider.issuer)
       .setAudience(provider.audience)
@@ -180,7 +363,16 @@ describe('backend OIDC authentication', () => {
       requiredScope: 'access_as_user',
       jwks: createLocalJWKSet({ keys: [await exportJWK(publicKey)] })
     }
-    const token = await new SignJWT({ scp: 'openid' })
+    const token = await new SignJWT({
+      scp: 'openid',
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }]
+    })
       .setProtectedHeader({ alg: 'RS256' })
       .setIssuer(provider.issuer)
       .setAudience(provider.audience)
@@ -198,6 +390,35 @@ describe('backend OIDC authentication', () => {
 
     await expect(registerAuthentication(Hapi.server()))
       .rejects.toThrow('AUTH_MODE must be "live" in production')
+  })
+
+  test('provides complete identity details for local mock authentication', async () => {
+    process.env.NODE_ENV = 'test'
+    process.env.AUTH_MODE = 'mock'
+    const server = Hapi.server()
+
+    try {
+      await registerAuthentication(server)
+      server.route({
+        method: 'GET',
+        path: '/private',
+        handler: (request) => request.auth.credentials
+      })
+      await server.initialize()
+
+      const response = await server.inject({ method: 'GET', url: '/private' })
+
+      expect(response.statusCode).toBe(200)
+      expect(response.result).toMatchObject({
+        subject: 'mock-user',
+        customerId: 'mock-user',
+        organisationId: 'local-mock-organisation',
+        firstName: 'Local',
+        lastName: 'Mock User'
+      })
+    } finally {
+      await server.stop()
+    }
   })
 
   test('rejects an unsupported authentication mode', async () => {
@@ -407,11 +628,13 @@ describe('backend OIDC authentication', () => {
 
       expect(clients.statusCode).toBe(403)
       expect(clients.result).toEqual({
-        error: 'No LIMS practice is associated with this account'
+        code: 'LIMS_ID_NOT_CONFIGURED',
+        error: 'The organisation is not associated with a LIMS practice'
       })
       expect(submissions.statusCode).toBe(403)
       expect(submissions.result).toEqual({
-        error: 'No LIMS practice is associated with this account'
+        code: 'LIMS_ID_NOT_CONFIGURED',
+        error: 'The organisation is not associated with a LIMS practice'
       })
     } finally {
       await server.stop()

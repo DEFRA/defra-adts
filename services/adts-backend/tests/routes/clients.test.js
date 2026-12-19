@@ -67,6 +67,31 @@ describe('GET /GetClients', () => {
     })
   })
 
+  test.each([
+    [
+      'a newly created mapping without a LIMS ID',
+      {},
+      'LIMS_ID_NOT_CONFIGURED',
+      'The organisation is not associated with a LIMS practice',
+      2
+    ],
+    [
+      'a mapping record without a LIMS ID',
+      { Item: { PK: 'USER-456' } },
+      'LIMS_ID_NOT_CONFIGURED',
+      'The organisation is not associated with a LIMS practice',
+      1
+    ]
+  ])('distinguishes %s', async (_description, result, code, error, calls) => {
+    docClient.send.mockResolvedValue(result)
+
+    const response = await server.inject({ method: 'GET', url: '/GetPvsId' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.result).toEqual({ code, error })
+    expect(docClient.send).toHaveBeenCalledTimes(calls)
+  })
+
   test('maps LIMS clients to form field names and resolves county names', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(limsClients), {
       status: 200,
@@ -172,7 +197,8 @@ describe('GET /GetClients', () => {
 
     expect(response.statusCode).toBe(403)
     expect(response.result).toEqual({
-      error: 'No LIMS practice is associated with this account'
+      code: 'LIMS_ID_NOT_CONFIGURED',
+      error: 'The organisation is not associated with a LIMS practice'
     })
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })

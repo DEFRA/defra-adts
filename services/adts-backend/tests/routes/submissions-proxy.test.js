@@ -106,6 +106,44 @@ describe('Submissions service proxy routes', () => {
     )
   })
 
+  test('retrieves delivery addresses for a draft using the trusted LIMS practice ID', async () => {
+    const addresses = {
+      singleAddress: {
+        address: { address1: 'Test Laboratory', labPhone: '01234 567890', labEmail: 'lab@example.test' }
+      },
+      separateAddresses: []
+    }
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(addresses))
+    docClient.send.mockResolvedValue({ Item: { PK: 'USER-456', limsId: 'PVS001' } })
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/v1/drafts/DRAFT-123/delivery-addresses',
+      headers: { 'x-local-draft-owner-id': 'user-456' }
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.result).toEqual(addresses)
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/drafts/DRAFT-123/delivery-addresses?pvsId=PVS001',
+      {}
+    )
+  })
+
+  test('does not retrieve delivery addresses without a LIMS practice mapping', async () => {
+    jest.spyOn(globalThis, 'fetch')
+    docClient.send.mockResolvedValue({})
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/v1/drafts/DRAFT-123/delivery-addresses',
+      headers: { 'x-local-draft-owner-id': 'user-456' }
+    })
+
+    expect(response.statusCode).toBeGreaterThanOrEqual(400)
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
   test('requires a client filter when retrieving submission references', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch')
 

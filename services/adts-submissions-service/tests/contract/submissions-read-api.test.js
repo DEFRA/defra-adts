@@ -122,7 +122,20 @@ describe('submission read API', () => {
   })
 
   test('retrieves delivery addresses using the observed draftSubmissionId spelling', async () => {
-    const addresses = [{ label: 'Sample address' }]
+    const addresses = {
+      singleAddress: {
+        address: {
+          address1: 'Test Laboratory',
+          address2: 'Test Road',
+          address3: 'Test County, AA1 1AA',
+          labPhone: '01234 567890',
+          labEmail: 'lab@example.test',
+          labId: 'LAB1'
+        },
+        tests: []
+      },
+      separateAddresses: []
+    }
     limsClient.request.mockResolvedValue(jsonResponse(addresses))
 
     const response = await server.inject({

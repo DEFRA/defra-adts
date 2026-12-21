@@ -47,6 +47,19 @@ const createDraftHandler = (getDynamoClient) => async (request, h) => {
   )
 }
 
+const deliveryAddressesHandler = (getDynamoClient) => async (request, h) => {
+  const mapping = await resolvePvsId(request, h, getDynamoClient)
+  if ('response' in mapping) {
+    return mapping.response
+  }
+
+  const query = new URLSearchParams({ pvsId: mapping.pvsId })
+  return forwardDraftRequest(
+    h,
+    `v1/drafts/${encodeURIComponent(request.params.draftId)}/delivery-addresses?${query}`
+  )
+}
+
 const saveDraftHandler = (getDynamoClient) => async (request, h) => {
   const mapping = await resolvePvsId(request, h, getDynamoClient)
   if ('response' in mapping) {
@@ -94,6 +107,17 @@ const registerDraftRoutes = (server, getDynamoClient) => {
       path: '/drafts/{draftId}',
       options: { validate: { params: draftIdSchema } },
       handler: createDraftHandler(getDynamoClient)
+    },
+    {
+      method: 'GET',
+      path: '/v1/drafts/{draftId}/delivery-addresses',
+      options: {
+        validate: {
+          params: draftIdSchema,
+          query: Joi.object({}).unknown(false)
+        }
+      },
+      handler: deliveryAddressesHandler(getDynamoClient)
     },
     {
       method: 'POST',

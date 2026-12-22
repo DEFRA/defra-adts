@@ -53,6 +53,21 @@ const publicPaths = new Set(['/health', '/connection_health', '/connection_healt
 const FIRST_CLIENT_ERROR_STATUS_CODE = 400
 const STATUS_CODE_AFTER_SERVER_ERRORS = 600
 
+const ERROR_PAGE_CONTENT = {
+  400: ['Bad request', 'The request could not be understood. Go back and try again.'],
+  401: ['You are not signed in', 'Your session is invalid or has expired. Sign in again to continue.'],
+  403: ['You do not have access', 'You do not have permission to view this page.'],
+  404: ['Page not found', 'If you typed the web address, check it is correct.']
+}
+
+const getErrorPageContent = (statusCode) => {
+  const [title, message] = ERROR_PAGE_CONTENT[statusCode] ?? [
+    'Sorry, there is a problem with the service',
+    'Try again later.'
+  ]
+  return { title, message }
+}
+
 // Local-only exception so a local OIDC stub can be used over plain HTTP.
 const isLocalInsecureAllowed = (provider) => {
   if (process.env.AUTH_ALLOW_INSECURE_LOCAL !== 'true') {
@@ -177,7 +192,7 @@ export async function registerAuthentication (server) {
         intended < STATUS_CODE_AFTER_SERVER_ERRORS
       ) {
         return h
-          .response(response.message || 'Error')
+          .view('pvs-id-error.njk', getErrorPageContent(intended))
           .code(intended)
           .takeover()
       }

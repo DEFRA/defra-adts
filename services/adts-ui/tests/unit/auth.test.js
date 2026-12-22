@@ -1,4 +1,5 @@
 import { describe, test, expect, afterEach, jest } from '@jest/globals'
+import Boom from '@hapi/boom'
 import Joi from 'joi'
 import createServer from '../../src/app.js'
 import { PVS_ID_SESSION_KEY } from '../../src/auth/pvsIdSession.js'
@@ -163,6 +164,65 @@ describe('unauthenticated access', () => {
     expect(landing.headers['content-type']).toContain('text/html')
     expect(landing.payload).toContain(`<h1 class="govuk-heading-l">${title}</h1>`)
     expect(landing.payload).toContain(message)
+  })
+
+  test('shows an error page when the LIMS ID lookup fails', async () => {
+    setEnv({
+      NODE_ENV: 'development',
+      AUTH_PROVIDER: 'defra-id',
+      AUTH_MODE: 'mock',
+      SESSION_SECRET: liveEnv.SESSION_SECRET,
+      BACKEND_SERVICE_URL: 'http://localhost:3200'
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/auth/test-login',
+      handler: (request, h) => {
+        request.yar.set('auth', {
+          isAuthenticated: true,
+          subject: 'ci-user-123',
+          token: 'test-access-token'
+        })
+        return h.response('signed in')
+      }
+    })
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Unavailable', { status: 502 }))
+    const login = await server.inject({ method: 'GET', url: '/auth/test-login' })
+    const loginCookie = login.headers['set-cookie'].map((value) => value.split(';')[0]).join('; ')
+
+    const landing = await server.inject({ method: 'GET', url: '/', headers: { cookie: loginCookie } })
+
+    expect(landing.statusCode).toBe(502)
+    expect(landing.headers['content-type']).toContain('text/html')
+    expect(landing.payload).toContain('Unable to retrieve your practice details')
+  })
+
+  test.each([
+    [401, 'You are not signed in'],
+    [403, 'You do not have access'],
+    [404, 'Page not found'],
+    [500, 'Sorry, there is a problem with the service']
+  ])('renders an error page for a %i error', async (status, title) => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/test-error',
+      handler: () => {
+        throw Boom.boomify(new Error('internal-detail'), { statusCode: status })
+      }
+    })
+
+    const response = await server.inject({ method: 'GET', url: '/test-error' })
+
+    expect(response.statusCode).toBe(status)
+    expect(response.payload).toContain(title)
+    expect(response.payload).not.toContain('internal-detail')
   })
 
   test.each(['/health', '/assets/css/application.css'])('does not redirect %s', async (url) => {

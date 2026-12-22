@@ -51,3 +51,8 @@ administrator configures the LIMS practice ID. The UI displays a specific
 organisation-not-associated error for this condition. Draft ownership uses the
 validated issuer-and-subject pair.
 
+Unexpected errors, including a failed practice details (PVS ID) lookup against
+the Backend, are shown as an HTML error page with a message suited to the HTTP
+status (for example 401, 403, 404, 502). The UI never returns raw JSON or
+internal error text to the browser for these errors.
+

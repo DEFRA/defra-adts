@@ -76,7 +76,10 @@ export const createPvsIdSessionHook = (getAuthSession) => async (request, h) => 
     lookup = await fetchPvsId(request)
   } catch (error) {
     console.error('Error retrieving LIMS ID for authenticated user:', error.message)
-    return h.response({ error: practiceDetailsError })
+    return h.view('pvs-id-error.njk', {
+      title: practiceDetailsError,
+      message: 'There was a problem retrieving your practice details. Try again later.'
+    })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
       .takeover()
   }

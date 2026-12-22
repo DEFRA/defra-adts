@@ -1,8 +1,22 @@
 # Visual regression tests
 
-The visual suite captures the Dashboard, Search Results, and draft cancellation
-confirmation pages at desktop and mobile viewports in Chromium, Firefox, and
-WebKit. It runs the UI against a small deterministic backend mock,
+The visual suite captures these pages at desktop and mobile viewports in
+Chromium, Firefox, and WebKit:
+
+- Dashboard: layout, search results, and draft cancellation confirmation
+- Client details: empty layout; with a client selected and animals at the same
+  or a different address; create and edit client address; create and edit
+  animal address; validation errors for the client details and create/edit
+  address pages
+- Animal details (species): layout, with a species selected, and validation
+  errors
+- Animal details (cattle): layout, filled in, and validation errors
+- Clinical history: layout, filled in, same-case contact details, and validation errors
+- Choose tests: layout; manual search and recommendation workflows with tests added to the basket; empty-basket validation for both advice choices
+- Basket: empty layout, workflow with tests added, and empty-basket/missing-sample-type validation errors
+- Delivery address: layout and address-loading error
+
+It runs the UI against a small deterministic backend mock,
 so it does not depend on DynamoDB or the shared LIMS test data.
 
 Run the suite from the repository root:

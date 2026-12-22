@@ -49,17 +49,14 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          dashboard_snapshot_dir="tests/e2e/visual/dashboard-layout.spec.js-snapshots"
-          results_snapshot_dir="tests/e2e/visual/dashboard-results.spec.js-snapshots"
-          workflows_snapshot_dir="tests/e2e/visual/dashboard-workflows.spec.js-snapshots"
           missing=0
-          for browser in chromium firefox webkit; do
-            for viewport in desktop mobile; do
-              if [[ ! -f "${dashboard_snapshot_dir}/dashboard-layout-visual-${browser}-${viewport}-linux.png" ||
-                    ! -f "${results_snapshot_dir}/dashboard-search-results-showAll-18months-visual-${browser}-${viewport}-linux.png" ||
-                    ! -f "${workflows_snapshot_dir}/dashboard-draft-cancel-confirmation-visual-${browser}-${viewport}-linux.png" ]]; then
-                missing=1
-              fi
+          for spec in tests/e2e/visual/*.spec.js; do
+            for browser in chromium firefox webkit; do
+              for viewport in desktop mobile; do
+                if ! compgen -G "${spec}-snapshots/*-visual-${browser}-${viewport}-linux.png" > /dev/null; then
+                  missing=1
+                fi
+              done
             done
           done
           if [[ "${missing}" == "1" ]]; then
@@ -113,9 +110,7 @@ jobs:
         with:
           name: visual-baselines-${{ github.run_id }}
           path: |
-            tests/e2e/visual/dashboard-layout.spec.js-snapshots/*-linux.png
-            tests/e2e/visual/dashboard-results.spec.js-snapshots/*-linux.png
-            tests/e2e/visual/dashboard-workflows.spec.js-snapshots/*-linux.png
+            tests/e2e/visual/*-snapshots/*-linux.png
           retention-days: 7
 
       - name: Upload Playwright report on failure

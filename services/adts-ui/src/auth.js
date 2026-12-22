@@ -158,6 +158,17 @@ export async function registerAuthentication (server) {
 
   server.ext('onPreResponse', (request, h) => {
     const response = request.response
+    if (response?.isBoom && request.url.pathname.startsWith('/auth/')) {
+      // Any failure while processing an authentication callback shows a safe error page.
+      console.error('Authentication callback failed:', response.message)
+      return h
+        .view('pvs-id-error.njk', {
+          title: 'Sign in failed',
+          message: 'There was a problem signing you in. Go back to the start page and try again.'
+        })
+        .code(response.output.statusCode >= FIRST_CLIENT_ERROR_STATUS_CODE ? response.output.statusCode : 500)
+        .takeover()
+    }
     if (response?.isBoom) {
       const intended = response.output.statusCode
       if (

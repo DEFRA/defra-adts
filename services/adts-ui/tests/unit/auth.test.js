@@ -281,6 +281,28 @@ describe('unauthenticated access', () => {
     )
   })
 
+  test('handles an unexpected authentication callback error gracefully', async () => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/auth/test/callback',
+      handler: () => {
+        throw new Error('token exchange exploded: secret-detail')
+      }
+    })
+
+    const response = await server.inject({ method: 'GET', url: '/auth/test/callback' })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.payload).toContain('Sign in failed')
+    expect(response.payload).not.toContain('secret-detail')
+  })
+
   test('returns Boom errors with their intended HTTP status', async () => {
     setEnv({
       AUTH_MODE: 'mock',

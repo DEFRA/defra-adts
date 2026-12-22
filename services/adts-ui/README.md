@@ -32,6 +32,10 @@ URL to match its plugin callback path (`/auth/defra-id/callback` or
 `/auth/entra/callback`). The public base URL must be the externally visible
 HTTPS origin of that deployment.
 
+If an OIDC callback fails, the UI logs the failure server-side and displays a
+generic sign-in error page without exposing callback or token-exchange details
+to the user.
+
 All application pages require sign-in; health checks, static assets, and OIDC
 routes remain public. The initial policy does not check identity roles. This UI
 forwards the session's access token to `adts-backend` as a bearer token; the

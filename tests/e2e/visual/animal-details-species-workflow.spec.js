@@ -1,14 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { selectSpecies } from './helpers.js'
 
 test.describe('Animal details species workflows', () => {
   test('species selected matches its visual baseline', async ({ page }) => {
     await page.goto('/submission-02-species')
 
-    const species = page.getByRole('combobox', { name: 'Species' })
-    await species.fill('Cattle')
-    await page.getByRole('option', { name: 'Cattle', exact: true }).click()
+    const species = await selectSpecies(page, 'Cattle')
 
-    await expect(species).toHaveValue('Cattle')
     await expect(page.getByRole('option')).toHaveCount(0)
 
     await expect(page).toHaveScreenshot('animal-details-species-selected.png', { fullPage: true })

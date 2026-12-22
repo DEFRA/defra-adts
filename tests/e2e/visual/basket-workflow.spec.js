@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { selectSpecies } from './helpers.js'
 
 const goToChooseTests = async (page) => {
   await page.goto('/submission-02-species')
-  await page.getByRole('combobox', { name: 'Species' }).fill('Cattle')
-  await page.getByRole('option', { name: 'Cattle', exact: true }).click()
+  await selectSpecies(page, 'Cattle')
   await page.getByRole('button', { name: 'Continue' }).click()
 
   await expect(page).toHaveURL(/\/submission-02-animal-details$/)

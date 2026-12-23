@@ -50,7 +50,8 @@ const createServer = async () => {
         maxCookieSize: 4096,
         cookieOptions: {
           password: sessionSecret,
-          isSecure: process.env.NODE_ENV !== 'development',
+          // WebKit rejects Secure cookies on http://127.0.0.1, which breaks e2e sessions
+          isSecure: !['development', 'test'].includes(process.env.NODE_ENV),
           isHttpOnly: true,
           isSameSite:
             process.env.AUTH_MODE === 'live' && process.env.NODE_ENV !== 'development'

@@ -39,11 +39,11 @@ jobs:
         run: npm run test:e2e:visual:update
 
       - name: Upload generated baselines
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: visual-baselines-${{ github.run_id }}
           path: |
-            tests/e2e/visual/dashboard-layout.spec.js-snapshots/*-linux.png
-            tests/e2e/visual/dashboard-results.spec.js-snapshots/*-linux.png
-            tests/e2e/visual/dashboard-workflows.spec.js-snapshots/*-linux.png
+            tests/e2e/visual/*-snapshots/*-linux.png
+          if-no-files-found: warn
           retention-days: 7

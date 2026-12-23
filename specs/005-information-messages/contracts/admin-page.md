@@ -17,7 +17,7 @@ Reads the message from the backend and renders the form.
 1. `<h1>` "Edit information message" or "Add information message"
 2. Error summary (only after a failed save), each item linking to its field
 3. "Title": single-line text input, name `title`
-4. "Content": multi-line text area, name `content`
+4. "Content": GOV.UK character-count text area, name `content`, maximum 1000 characters; the limit is enforced in the browser and on the backend
 5. Radio group, legend "What type of message is this?", inline, name `messageType`, values `Information` and `Error`; none selected when the stored type is not valid
 6. Check box "Display message on home page", name `displayOnLoginPage`, value `true`
 7. Green "Save changes" button
@@ -53,4 +53,4 @@ Labels bound to inputs; radios in a fieldset with legend; error summary receives
 
 ## Design
 
-Built only from govuk-frontend components (input, textarea, inline radios, checkbox, button, error summary, notification banner) on the existing layout, matching the feature 004 pages.
+Built only from govuk-frontend components (input, character count, inline radios, checkbox, button, error summary, notification banner) on the existing layout, matching the feature 004 pages.

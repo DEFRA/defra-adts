@@ -5,6 +5,13 @@ import { initLookupUnsavedWarning } from './lookups.js'
 initAll()
 initLookupUnsavedWarning()
 
+document.querySelectorAll('.govuk-character-count[data-maxlength]').forEach((component) => {
+  const textarea = component.querySelector('.govuk-js-character-count')
+  if (textarea) {
+    textarea.maxLength = Number(component.dataset.maxlength)
+  }
+})
+
 const HALF_WIDTH_INPUT_CLASS = 'govuk-!-width-one-half'
 
 const clientSelect = document.querySelector('select#client')

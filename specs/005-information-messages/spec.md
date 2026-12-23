@@ -100,7 +100,7 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 - The data store is unavailable: the super-admin sees a clear "could not save, try again" message and the entered values stay on the form.
 - The stored message has no `isDisabled` value, or one that is not true/false: the box is shown ticked and the next save stores an explicit value.
 - A type other than "Information" or "Error" is submitted: it is rejected as invalid and nothing is stored.
-- The stored message carries the record-kind marker `INFORMATION_MESSAGE` in its type field (the current seed data): it is not treated as a chosen type, so the form behaves as in acceptance scenario 8 of User Story 1.
+- A stored message carries the legacy record-kind marker `INFORMATION_MESSAGE` in its type field: it is not treated as a chosen type, so the form behaves as in acceptance scenario 8 of User Story 1.
 - The stored message has other attributes that the form does not edit (such as its display order and timestamps): they are not lost when the message is saved.
 - Two super-admins save at the same time: the last save wins.
 - Listing, deleting, reordering or holding several messages is out of scope, and so is any delete action.
@@ -153,10 +153,10 @@ The Title and Content are cleaned of unsafe input before they are stored. Markup
 - The service holds exactly one information message, as in the current seed data. A list or several messages would be a separate feature.
 - Messages are plain text: the sanitiser removes markup rather than allowing a subset of formatting.
 - Title and Content maximum lengths are sensible defaults (for example 150 and 1000 characters), to be confirmed during planning.
-- The type is held in the record's `type` field as requested. This replaces the record-kind marker `INFORMATION_MESSAGE` that the field holds today, so planning must confirm nothing else reads that value. The record is still identified by its partition and sort key.
+- The type is held in the record's `type` field as requested. This replaces the legacy record-kind marker `INFORMATION_MESSAGE`; existing records with that value are treated as having no type selected. The record is still identified by its partition and sort key.
 - The stored values are "Information" and "Error", matching the radio labels.
 - Angle brackets are not allowed in the title or content and are removed on save.
 - The check box is the inverse of `isDisabled`: ticking "Display message on home page" means the message is not disabled. This is an assumption to confirm.
-- The seed file's `isDisabled` entry uses the DynamoDB binary type marker (`"B": false`), which is not valid for a true/false value; planning must correct the seed to a boolean.
+- Seeded information messages use the valid message type `"Information"` so the initial form has a selected type. Existing records with the legacy `INFORMATION_MESSAGE` marker remain supported as an unselected type.
 - Which parts of the service display the message, and how they use its type, is outside this feature.
 - The "Cancel" link reloads `/information-message`, discarding unsaved changes, because this page is the only one in the feature.

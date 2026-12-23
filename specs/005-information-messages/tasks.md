@@ -15,7 +15,7 @@
 
 ## Phase 1: Setup
 
-- [X] T001 Correct the seed in `local/dynamodb/seed/adts-ref-data-info-messages.json`: change `"isDisabled": { "B": false }` to `"isDisabled": { "BOOL": false }` (leave `type` as `INFORMATION_MESSAGE` so the "no type chosen" path is exercised locally); confirm `local/dynamodb/init.sh` still seeds it (research R6)
+- [X] T001 Correct `local/dynamodb/seed/adts-ref-data-info-messages.json` to use a DynamoDB boolean for `isDisabled`; set the initial message `type` to `Information` in the local and non-production test seeds so the form opens with a valid selection. Keep legacy `INFORMATION_MESSAGE` handling covered by tests, and confirm `local/dynamodb/init.sh` still seeds the local record (research R6)
 
 ---
 

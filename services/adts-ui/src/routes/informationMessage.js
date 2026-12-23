@@ -5,21 +5,26 @@ const CONFIRMATION_KEY = 'informationMessageConfirmation'
 const BAD_REQUEST = 400
 const BAD_GATEWAY = 502
 const SERVICE_UNAVAILABLE = 503
+const CONTENT_MAX_LENGTH = 1000
 const MESSAGE_TYPES = ['Information', 'Error']
 const MODES = ['add', 'edit']
 const SAVE_FAILED = 'We could not save the message. Try again.'
 
 const FIELD_MESSAGES = {
   title: { required: 'Enter a title', too_long: 'Title must be 150 characters or fewer' },
-  content: { required: 'Enter the message content', too_long: 'Content must be 1000 characters or fewer' },
+  content: {
+    required: 'Enter the message content',
+    too_long: (max = CONTENT_MAX_LENGTH) => `Content must be ${max} characters or fewer`
+  },
   messageType: { required: 'Select whether this is an Information or Error message', invalid: 'Select whether this is an Information or Error message' }
 }
 
 const buildErrors = (backendErrors = []) => {
   const byField = {}
   const summary = []
-  for (const { field, reason } of backendErrors) {
-    const text = FIELD_MESSAGES[field]?.[reason]
+  for (const { field, reason, max } of backendErrors) {
+    const message = FIELD_MESSAGES[field]?.[reason]
+    const text = typeof message === 'function' ? message(max) : message
     if (text && !byField[field]) {
       byField[field] = text
       summary.push({ text, href: `#${field}` })
@@ -38,6 +43,7 @@ const render = (h, { mode, values, errors = noErrors(), confirmation, notice, st
     heading,
     mode,
     values,
+    contentMaxLength: CONTENT_MAX_LENGTH,
     errors: { ...errors, summary },
     confirmation
   }).code(status)

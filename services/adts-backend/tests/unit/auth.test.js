@@ -429,21 +429,14 @@ describe('backend OIDC authentication', () => {
       .rejects.toThrow('AUTH_MODE must be set to "mock" or "live"')
   })
 
-  test('warns about missing live token validation configuration and continues', async () => {
+  test('rejects missing live token validation configuration', async () => {
     const restoreEnvironment = setLiveAuthEnvironment()
-    const fetchSpy = mockDiscoveryFetch()
-    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {})
     delete process.env.ENTRA_API_SCOPE
 
     try {
-      await registerAuthentication(Hapi.server())
-
-      expect(warnSpy).toHaveBeenCalledWith(
-        'Missing live token validation configuration: ENTRA_API_SCOPE'
-      )
+      await expect(registerAuthentication(Hapi.server()))
+        .rejects.toThrow('Missing live token validation configuration: ENTRA_API_SCOPE')
     } finally {
-      warnSpy.mockRestore()
-      fetchSpy.mockRestore()
       restoreEnvironment()
     }
   })

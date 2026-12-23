@@ -80,7 +80,7 @@ const getProvider = () => {
 
 const getMode = () => {
   const isProduction = process.env.NODE_ENV === 'production'
-  const mode = process.env.AUTH_MODE || (isProduction ? 'live' : 'mock')
+  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'test' ? 'mock' : '')
 
   if (mode !== 'mock' && mode !== 'live') {
     throw new Error('AUTH_MODE must be set to "mock" or "live"')

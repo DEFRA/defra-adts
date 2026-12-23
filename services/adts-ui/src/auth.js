@@ -51,13 +51,17 @@ const providers = {
 
 const publicPaths = new Set(['/health', '/connection_health', '/connection_health/lims'])
 const FIRST_CLIENT_ERROR_STATUS_CODE = 400
+const UNAUTHORIZED_STATUS_CODE = 401
+const FORBIDDEN_STATUS_CODE = 403
+const NOT_FOUND_STATUS_CODE = 404
+const INTERNAL_SERVER_ERROR_STATUS_CODE = 500
 const STATUS_CODE_AFTER_SERVER_ERRORS = 600
 
 const ERROR_PAGE_CONTENT = {
-  400: ['Bad request', 'The request could not be understood. Go back and try again.'],
-  401: ['You are not signed in', 'Your session is invalid or has expired. Sign in again to continue.'],
-  403: ['You do not have access', 'You do not have permission to view this page.'],
-  404: ['Page not found', 'If you typed the web address, check it is correct.']
+  [FIRST_CLIENT_ERROR_STATUS_CODE]: ['Bad request', 'The request could not be understood. Go back and try again.'],
+  [UNAUTHORIZED_STATUS_CODE]: ['You are not signed in', 'Your session is invalid or has expired. Sign in again to continue.'],
+  [FORBIDDEN_STATUS_CODE]: ['You do not have access', 'You do not have permission to view this page.'],
+  [NOT_FOUND_STATUS_CODE]: ['Page not found', 'If you typed the web address, check it is correct.']
 }
 
 const getErrorPageContent = (statusCode) => {
@@ -181,7 +185,9 @@ export async function registerAuthentication (server) {
           title: 'Sign in failed',
           message: 'There was a problem signing you in. Go back to the start page and try again.'
         })
-        .code(response.output.statusCode >= FIRST_CLIENT_ERROR_STATUS_CODE ? response.output.statusCode : 500)
+        .code(response.output.statusCode >= FIRST_CLIENT_ERROR_STATUS_CODE
+          ? response.output.statusCode
+          : INTERNAL_SERVER_ERROR_STATUS_CODE)
         .takeover()
     }
     if (response?.isBoom) {

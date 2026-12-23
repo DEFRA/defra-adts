@@ -164,7 +164,8 @@ describe('LIMS draft proxy routes', () => {
 
     expect(response.statusCode).toBe(403)
     expect(response.result).toEqual({
-      error: 'No LIMS practice is associated with this account'
+      code: 'LIMS_ID_NOT_CONFIGURED',
+      error: 'The organisation is not associated with a LIMS practice'
     })
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -177,7 +178,8 @@ describe('LIMS draft proxy routes', () => {
 
     expect(response.statusCode).toBe(403)
     expect(response.result).toEqual({
-      error: 'No LIMS practice is associated with this account'
+      code: 'LIMS_ID_NOT_CONFIGURED',
+      error: 'The organisation is not associated with a LIMS practice'
     })
     expect(fetchSpy).not.toHaveBeenCalled()
   })

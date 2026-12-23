@@ -104,6 +104,59 @@ const loadProviders = async () => {
   ])
 }
 
+const getCurrentOrganisationId = (payload) => {
+  const { currentRelationshipId, relationships } = payload
+
+  const matchingRelationships = relationships.filter((relationship) => {
+    if (typeof relationship === 'string') {
+      return relationship.split(':')[0] === currentRelationshipId
+    }
+
+    return (
+      relationship &&
+      typeof relationship === 'object' &&
+      relationship.relationshipId === currentRelationshipId
+    )
+  })
+
+  if (matchingRelationships.length !== 1) {
+    throw new Error(
+      `Expected one organisation for current relationship ${currentRelationshipId}; ` +
+        `found ${matchingRelationships.length}`
+    )
+  }
+
+  const selectedRelationship = matchingRelationships[0]
+  const organisationId = typeof selectedRelationship === 'string'
+    ? selectedRelationship.split(':')[1]
+    : selectedRelationship.organisationId
+
+  if (typeof organisationId !== 'string' || !organisationId.trim()) {
+    throw new TypeError(`Organisation ID is missing for current relationship ${currentRelationshipId}`)
+  }
+
+  return organisationId
+}
+
+const isNonEmptyString = (value) => typeof value === 'string' && value.length > 0
+
+const validateUserClaims = (payload) => {
+  const hasValidIdentity = isNonEmptyString(payload.id) && isNonEmptyString(payload.email)
+  const hasValidRoles = payload.roles === undefined || Array.isArray(payload.roles)
+  const hasValidRelationships =
+    isNonEmptyString(payload.currentRelationshipId) && Array.isArray(payload.relationships)
+
+  if (!hasValidIdentity || !hasValidRoles || !hasValidRelationships) {
+    throw new TypeError('Token user claims are missing or invalid')
+  }
+}
+
+const validateRequiredScope = (payload, requiredScope) => {
+  if (requiredScope && !String(payload.scp || '').split(/\s+/).includes(requiredScope)) {
+    throw new Error('Token does not contain the required API scope')
+  }
+}
+
 export const verifyAccessToken = async (token, providers) => {
   const unverified = decodeJwt(token)
   const provider = providers.find(({ issuer }) => issuer === unverified.iss)
@@ -116,24 +169,25 @@ export const verifyAccessToken = async (token, providers) => {
     audience: provider.audience
   })
 
-  if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
-    throw new Error('Token subject is missing')
+  if (!isNonEmptyString(payload.sub)) {
+    throw new TypeError('Token subject is missing')
   }
 
-  if (
-    provider.requiredScope &&
-    !String(payload.scp || '').split(/\s+/).includes(provider.requiredScope)
-  ) {
-    throw new Error('Token does not contain the required API scope')
-  }
+  validateUserClaims(payload)
+  const organisationId = getCurrentOrganisationId(payload)
+  validateRequiredScope(payload, provider.requiredScope)
 
   return {
     issuer: provider.issuer,
     subject: payload.sub,
+    customerId: payload.id,
     ...(typeof payload.name === 'string' && payload.name.trim() && {
       name: payload.name.trim()
     }),
-    roles: Array.isArray(payload.roles) ? payload.roles : []
+    roles: payload.roles ?? [],
+    firstName: payload.firstName,
+    lastName: payload.lastName,
+    organisationId
   }
 }
 
@@ -159,6 +213,10 @@ export const registerAuthentication = async (server) => {
           credentials: {
             issuer: 'local-mock',
             subject,
+            customerId: subject,
+            organisationId: 'local-mock-organisation',
+            firstName: 'Local',
+            lastName: 'Mock User',
             name: 'Local ADTS user',
             roles: []
           }

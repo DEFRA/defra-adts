@@ -108,7 +108,26 @@ describe('unauthenticated access', () => {
     expect(session.result).toEqual({ subject: 'ci-user-123', pvsId: 'PVS001' })
   })
 
-  test('blocks the application when the signed-in user has no LIMS mapping', async () => {
+  test.each([
+    [
+      'does not resolve a LIMS practice',
+      { code: 'LIMS_ID_NOT_CONFIGURED' },
+      'Your organisation is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ],
+    [
+      'is forbidden with an unrecognised code',
+      { code: 'SOMETHING_ELSE' },
+      'Your account is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ],
+    [
+      'is forbidden without a code',
+      {},
+      'Your account is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ]
+  ])('shows a specific error page when the signed-in user %s', async (_case, error, title, message) => {
     setEnv({
       NODE_ENV: 'development',
       AUTH_PROVIDER: 'defra-id',
@@ -130,9 +149,7 @@ describe('unauthenticated access', () => {
       }
     })
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ error: 'No LIMS practice is associated with this account' }), {
-        status: 403
-      })
+      new Response(JSON.stringify(error), { status: 403 })
     )
     const login = await server.inject({ method: 'GET', url: '/auth/test-login' })
     const loginCookie = login.headers['set-cookie'].map((value) => value.split(';')[0]).join('; ')
@@ -143,9 +160,9 @@ describe('unauthenticated access', () => {
     })
 
     expect(landing.statusCode).toBe(403)
-    expect(landing.result).toEqual({
-      error: 'Your account is not associated with a LIMS practice'
-    })
+    expect(landing.headers['content-type']).toContain('text/html')
+    expect(landing.payload).toContain(`<h1 class="govuk-heading-l">${title}</h1>`)
+    expect(landing.payload).toContain(message)
   })
 
   test.each(['/health', '/assets/css/application.css'])('does not redirect %s', async (url) => {

@@ -1,22 +1,14 @@
 import { constants } from 'node:http2'
 import { getCountyNames } from '../data/counties.js'
-import { getLimsIdForCiId } from '../data/ciLimsMapping.js'
 import { mapLimsClient } from '../data/limsClients.js'
+import { resolvePvsId } from './pvs-id.js'
 
 export const createClientsHandler = (getDynamoClient) => async (request, h) => {
-  let pvsId
-  try {
-    pvsId = await getLimsIdForCiId(getDynamoClient(), request.auth.credentials.subject)
-  } catch (error) {
-    console.error('Error retrieving CI-to-LIMS mapping:', error.message)
-    return h.response({ error: 'Unable to retrieve LIMS ID mapping' })
-      .code(constants.HTTP_STATUS_BAD_GATEWAY)
+  const mapping = await resolvePvsId(request, h, getDynamoClient)
+  if ('response' in mapping) {
+    return mapping.response
   }
-
-  if (!pvsId) {
-    return h.response({ error: 'No LIMS practice is associated with this account' })
-      .code(constants.HTTP_STATUS_FORBIDDEN)
-  }
+  const { pvsId } = mapping
 
   const url = `${process.env.SUBMISSIONS_SERVICE_URL}/v1/clients?${new URLSearchParams({ pvsId })}`
 

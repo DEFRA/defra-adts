@@ -157,12 +157,11 @@ describe('unauthenticated access', () => {
     expect(response.statusCode).not.toBe(302)
   })
 
-  test('defaults to mock authentication outside production', async () => {
+  test('requires an explicit authentication mode outside tests', async () => {
     setEnv({ ...liveEnv, NODE_ENV: 'development' })
     delete process.env.AUTH_MODE
-    server = await createServer()
 
-    expect(server.app.authMode).toBe('mock')
+    await expect(createServer()).rejects.toThrow('AUTH_MODE must be set to "mock" or "live"')
   })
 
   test.each([

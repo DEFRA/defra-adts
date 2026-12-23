@@ -25,10 +25,7 @@ const jsonResponse = (body) => new Response(JSON.stringify(body), {
 
 const routeBackend = ({ clients = DEFAULT_CLIENTS, counties = DEFAULT_COUNTIES } = {}) => async (requestUrl) => {
   if (requestUrl === 'http://localhost:3200/drafts') {
-    return jsonResponse({
-      draftId: '123e4567-e89b-12d3-a456-426614174000',
-      revision: 1
-    })
+    return jsonResponse({ draftId: '123e4567-e89b-12d3-a456-426614174000' })
   }
   if (requestUrl === 'http://localhost:3200/GetClients') return jsonResponse(clients)
   if (requestUrl === 'http://localhost:3200/GetCounties') return jsonResponse(counties)
@@ -122,20 +119,16 @@ describe('Submission client details page', () => {
       animalsAtClientAddress: 'yes'
     })
     expect(revisitResponse.request.response.source.context.submissionFormState).toMatchObject({
-      draftId: '123e4567-e89b-12d3-a456-426614174000',
-      draftRevision: 1
+      draftId: '123e4567-e89b-12d3-a456-426614174000'
     })
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'clientDetails',
-      formData: {
-        clientDetails: {
-          clientId: '101',
-          name: 'Acme Farm'
-        }
-      }
+      draftSubmissionId: null,
+      submissionType: 'DIAG',
+      clientName: 'Acme Farm',
+      animalSpeciesId: ''
     })
     expect(revisitResponse.payload).toContain('<option value="101" selected>Acme Farm</option>')
     expect(revisitResponse.payload).toContain('data-default-value="Acme Farm"')
@@ -143,11 +136,11 @@ describe('Submission client details page', () => {
   })
 
   test.each([
-    ['/start', 'sick'],
-    ['/start?type=sick', 'sick'],
-    ['/start?type=healthy', 'healthy'],
-    ['/start?type=other', 'sick']
-  ])('starting via %s saves the draft with submission type %s', async (path, expectedType) => {
+    ['/start', 'DIAG'],
+    ['/start?type=sick', 'DIAG'],
+    ['/start?type=healthy', 'MONI'],
+    ['/start?type=other', 'DIAG']
+  ])('starting via %s saves the LIMS draft with submission type %s', async (path, expectedType) => {
     const started = await server.inject({ method: 'GET', url: `${url}${path}` })
     expect(started.statusCode).toBe(302)
     expect(globalThis.fetch).not.toHaveBeenCalledWith('http://localhost:3200/drafts', expect.anything())
@@ -162,7 +155,9 @@ describe('Submission client details page', () => {
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
-    expect(JSON.parse(saveRequest[1].body).formData.submissionType).toBe(expectedType)
+    const savedDraft = JSON.parse(saveRequest[1].body)
+    expect(savedDraft.draftSubmissionId).toBeNull()
+    expect(savedDraft.submissionType).toBe(expectedType)
   })
 
   test('does not advance when the backend returns an invalid draft response', async () => {
@@ -421,16 +416,7 @@ describe('Submission client details page', () => {
     globalThis.fetch.mockImplementation(async (requestUrl, options) => {
       if (requestUrl === 'http://localhost:3200/drafts' && options?.method === 'POST') {
         savedDraft = JSON.parse(options.body)
-        const revision = (savedDraft.revision || 0) + 1
-        return jsonResponse({ draftId: 'draft-client-clear', revision })
-      }
-      if (requestUrl === 'http://localhost:3200/drafts/draft-client-clear') {
-        return jsonResponse({
-          ...savedDraft,
-          draftId: 'draft-client-clear',
-          status: 'Draft',
-          revision: 2
-        })
+        return jsonResponse({ draftId: 'draft-client-clear' })
       }
       return fetchBackend(requestUrl, options)
     })
@@ -461,14 +447,13 @@ describe('Submission client details page', () => {
     expect(firstContinue.statusCode).toBe(302)
     expect(continued.statusCode).toBe(302)
     expect(continued.headers.location).toBe('/submission-02-species')
-    expect(savedDraft.lastSavedPage).toBe('clientDetails')
-    expect(savedDraft.formData.clientDetails).toMatchObject({
-      name: 'New Client',
-      farmName: 'New Farm',
-      addressLine1: '1 New Road',
-      postcode: 'AA1 1AA'
+    expect(savedDraft).toMatchObject({
+      draftSubmissionId: 'draft-client-clear',
+      clientName: 'New Client',
+      clientFarm: 'New Farm',
+      clientAddress: '1 New Road',
+      clientPostcode: 'AA1 1AA'
     })
-    expect(savedDraft.formData.clientDetails.clientId).toBeUndefined()
   })
 
   test('prefills the edit form from the selected client and stores edited values for the submission', async () => {
@@ -808,6 +793,28 @@ describe('Submission client details page', () => {
       animalsAtClientAddress: 'no',
       animalAddressClientId: '102'
     })
+  })
+
+  test.each([
+    ['client address', '/submission-01-client-address/start', 'newClientAddress'],
+    ['animal address', '/submission-01-animal-address/start', 'newAnimalAddress']
+  ])('returns to client details when the %s lookup fails', async (_description, route, intent) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    globalThis.fetch.mockRejectedValue(new Error('Client lookup unavailable'))
+
+    const response = await server.inject({
+      method: 'POST',
+      url: route,
+      payload: {
+        intent,
+        clientId: '101',
+        animalAddressClientId: '102',
+        animalsAtClientAddress: 'no'
+      }
+    })
+
+    expect(response.statusCode).toBe(302)
+    expect(response.headers.location).toBe(`${url}?clientLookupError=true`)
   })
 
   test('shows a GOV.UK error when a manually entered animal address CPH has the wrong format', async () => {
@@ -1157,7 +1164,9 @@ describe('Submission client details page', () => {
     })
 
     expect(response.statusCode).toBe(400)
-    expect(response.payload).toContain('Select a client from the list')
+    expect(response.payload).toContain(
+      'Select a client from the list, or enter client details manually.'
+    )
 
     const revisitResponse = await server.inject({
       method: 'GET',
@@ -1200,8 +1209,10 @@ describe('Submission client details page', () => {
       payload: { clientId: '101', animalsAtClientAddress: 'yes' }
     })
 
-    expect(response.statusCode).toBe(400)
-    expect(response.payload).toContain('Select a client from the list')
+    expect(response.statusCode).toBe(502)
+    expect(response.payload).toContain(
+      'Client details could not be loaded. Please try again later or contact ADTS.'
+    )
     expect(console.error).toHaveBeenCalledWith('Error contacting backend server:', 'Adapter unavailable')
 
     expect(response.request.response.source.context.clientOptions).toEqual([
@@ -1220,6 +1231,9 @@ describe('Submission client details page', () => {
 
     expect(response.statusCode).toBe(200)
     expect(response.payload).toContain('1. Client details')
+    expect(response.payload).toContain(
+      'Client details could not be loaded. Please try again later or contact ADTS.'
+    )
     expect(response.payload).toContain('<select class="govuk-select" id="client" name="clientId"')
     expect(response.request.response.source.context.clientOptions).toEqual([
       { value: '', text: 'Select a client', selected: true }

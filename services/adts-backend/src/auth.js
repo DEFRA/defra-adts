@@ -130,13 +130,15 @@ export const verifyAccessToken = async (token, providers) => {
   return {
     issuer: provider.issuer,
     subject: payload.sub,
-    ownerId: `${provider.issuer}|${payload.sub}`,
+    ...(typeof payload.name === 'string' && payload.name.trim() && {
+      name: payload.name.trim()
+    }),
     roles: Array.isArray(payload.roles) ? payload.roles : []
   }
 }
 
 export const registerAuthentication = async (server) => {
-  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? '' : 'mock')
+  const mode = process.env.AUTH_MODE || (process.env.NODE_ENV === 'production' ? 'live' : 'mock')
   if (mode !== 'mock' && mode !== 'live') {
     throw new Error('AUTH_MODE must be set to "mock" or "live"')
   }
@@ -150,14 +152,14 @@ export const registerAuthentication = async (server) => {
   server.auth.scheme(AUTH_STRATEGY, () => ({
     async authenticate (request, h) {
       if (mode === 'mock') {
-        const ownerId = isNonProduction
-          ? request.headers['x-local-draft-owner-id'] || process.env.LOCAL_DRAFT_OWNER_ID || ''
-          : ''
+        const subject = isNonProduction
+          ? process.env.AUTH_MOCK_SUBJECT?.trim() || 'mock-user'
+          : 'mock-user'
         return h.authenticated({
           credentials: {
             issuer: 'local-mock',
-            subject: ownerId || 'mock-user',
-            ownerId,
+            subject,
+            name: 'Local ADTS user',
             roles: []
           }
         })

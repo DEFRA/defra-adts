@@ -17,7 +17,7 @@ describe('health endpoints', () => {
     server = await createServer({
       config: loadConfig({
         PORT: '3000',
-        LIMS_BASE_URL: 'https://lims.example.test',
+        LIMS_API_URL: 'https://lims.example.test',
         LIMS_PREFIX: 'api',
         LIMS_TIMEOUT_MS: '1000'
       }),

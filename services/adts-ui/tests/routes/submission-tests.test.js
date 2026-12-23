@@ -85,8 +85,7 @@ describe('Submission choose tests page', () => {
       }
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       return new Response('{}', { status: 404 })
@@ -511,22 +510,13 @@ describe('Submission choose tests page', () => {
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'chooseTests',
-      formData: {
-        chooseTests: {
-          advice: 'no',
-          tests: [{
-            productId: product.productId,
-            name: product.name,
-            price: product.price,
-            productType: product.productType,
-            maximumTurnaround: product.maximumTurnaround,
-            averageTurnaround: product.averageTurnaround,
-            sampleTypes: product.sampleTypes,
-            quantity: 1
-          }]
-        }
-      }
+      animalSpeciesId: '',
+      products: [{
+        productId: product.productId,
+        productType: product.productType,
+        animalSamples: [],
+        sampleTypes: [{ packageProductId: '', sampleType: 'SWAB' }]
+      }]
     })
   })
 
@@ -693,17 +683,13 @@ describe('Submission choose tests page', () => {
       .at(-1)
 
     expect(continueResponse.statusCode).toBe(302)
-    expect(JSON.parse(lastDraftSave[1].body).formData.chooseTests.tests)
-      .toEqual([{
-        productId: product.productId,
-        name: product.name,
-        price: product.price,
-        productType: product.productType,
-        maximumTurnaround: product.maximumTurnaround,
-        averageTurnaround: product.averageTurnaround,
-        sampleTypes: product.sampleTypes,
-        quantity: 3
-      }])
+    const savedDraft = JSON.parse(lastDraftSave[1].body)
+    expect(savedDraft.animals).toHaveLength(3)
+    expect(savedDraft.products[0].productId).toBe(product.productId)
+    expect(savedDraft.products[0].sampleTypes).toEqual([
+      { packageProductId: '', sampleType: 'SWAB' }
+    ])
+    expect(savedDraft.products[0].animalSamples).toEqual([])
   })
 
   test('does not add the same test to the basket twice', async () => {
@@ -1000,7 +986,7 @@ describe('Submission choose tests page', () => {
     )
 
     expect(response.statusCode).toBe(502)
-    expect(response.payload).toContain('We could not save your draft. Try again. Your changes have not been saved.')
+    expect(response.payload).toContain('We could not save your draft. Please try again later or contact ADTS.')
   })
 
   test('shows a save error when adding a test cannot be persisted', async () => {
@@ -1021,7 +1007,7 @@ describe('Submission choose tests page', () => {
     })
 
     expect(response.statusCode).toBe(502)
-    expect(response.payload).toContain('We could not save your draft. Try again. Your changes have not been saved.')
+    expect(response.payload).toContain('We could not save your draft. Please try again later or contact ADTS.')
   })
 
   test('shows an error when advisor animal details are unavailable', async () => {

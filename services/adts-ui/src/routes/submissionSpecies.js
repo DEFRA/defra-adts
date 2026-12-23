@@ -47,7 +47,9 @@ const buildViewContext = async (submissionFormState, request, {
     loadClientSummary(submissionFormState, request)
   ])
   const allSpecies = speciesResult.data || []
-  const savedSpecies = submissionFormState.formData?.animalDetails?.species
+  const savedAnimalDetails = submissionFormState.formData?.animalDetails || {}
+  const savedSpecies = savedAnimalDetails.species ||
+    allSpecies.find(({ speciesId }) => speciesId === savedAnimalDetails.speciesId)?.name
   const currentSelection = selection ?? savedSpecies ?? ''
 
   return {

@@ -1,245 +1,235 @@
 import { afterAll, afterEach, beforeAll, describe, expect, jest, test } from '@jest/globals'
 import createServer from '../../src/app.js'
 
-const existingDraft = {
-  PK: 'DRAFT#123e4567-e89b-12d3-a456-426614174000',
-  draftId: '123e4567-e89b-12d3-a456-426614174000',
-  ownerId: 'local-test-owner',
-  lastSavedPage: 'clientDetails',
-  formData: { clientDetails: { name: 'Acme Farm' } },
-  status: 'draft',
-  revision: 1,
-  createdAt: '2026-11-18T10:00:00.000Z',
-  updatedAt: '2026-11-18T10:00:00.000Z',
-  GSI1PK: 'USER#local-test-owner',
-  GSI1SK: '2026-11-18T10:00:00.000Z#DRAFT#123e4567-e89b-12d3-a456-426614174000'
-}
+const jsonResponse = (body, status = 200) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'Content-Type': 'application/json' }
+})
 
-const legacyDraft = {
-  PK: 'DRAFT#oidc-demo-draft',
-  submissionId: 'oidc-demo-draft',
-  ownerId: 'local-test-owner',
-  lastSavedPage: 'species',
-  formData: { animalDetails: { species: 'Cattle' } },
-  status: 'Draft',
-  revision: 2,
-  createdAt: '2026-11-27T09:45:00.000Z',
-  updatedAt: '2026-11-27T10:00:00.000Z'
-}
-
-describe('Draft save route', () => {
+describe('LIMS draft proxy routes', () => {
   let server
+  let fetchSpy
   const docClient = { send: jest.fn() }
-  const originalOwner = process.env.LOCAL_DRAFT_OWNER_ID
-  const originalNodeEnv = process.env.NODE_ENV
+  const environment = {
+    PORT: process.env.PORT,
+    NODE_ENV: process.env.NODE_ENV,
+    AUTH_MODE: process.env.AUTH_MODE,
+    AUTH_MOCK_SUBJECT: process.env.AUTH_MOCK_SUBJECT,
+    SUBMISSIONS_SERVICE_URL: process.env.SUBMISSIONS_SERVICE_URL
+  }
 
-  const mockMappingThen = (...responses) => {
-    const remaining = [...responses]
-    docClient.send.mockImplementation(({ input }) => {
-      if (input.TableName === 'adts-ci-lims-mapping') {
-        return Promise.resolve({ Item: { PK: 'local-test-owner', limsId: 'PVS001' } })
-      }
-      const response = remaining.shift()
-      return response instanceof Error ? Promise.reject(response) : Promise.resolve(response || {})
-    })
+  const mockMapping = (result = { Item: { PK: 'local-test-subject', limsId: 'PVS001' } }) => {
+    docClient.send.mockResolvedValue(result)
   }
 
   beforeAll(async () => {
     process.env.PORT = '3200'
-    process.env.LOCAL_DRAFT_OWNER_ID = 'local-test-owner'
     process.env.NODE_ENV = 'development'
+    process.env.AUTH_MODE = 'mock'
+    process.env.AUTH_MOCK_SUBJECT = 'local-test-subject'
+    process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
     server = await createServer({ docClient })
   })
 
   afterEach(() => {
     jest.restoreAllMocks()
+    fetchSpy = undefined
     docClient.send.mockReset()
-    process.env.LOCAL_DRAFT_OWNER_ID = 'local-test-owner'
-    process.env.NODE_ENV = 'development'
   })
 
   afterAll(async () => {
     await server.stop()
-    if (originalOwner === undefined) {
-      delete process.env.LOCAL_DRAFT_OWNER_ID
-    } else {
-      process.env.LOCAL_DRAFT_OWNER_ID = originalOwner
-    }
-    if (originalNodeEnv === undefined) {
-      delete process.env.NODE_ENV
-    } else {
-      process.env.NODE_ENV = originalNodeEnv
+    for (const [key, value] of Object.entries(environment)) {
+      if (value === undefined) {
+        delete process.env[key]
+      } else {
+        process.env[key] = value
+      }
     }
   })
 
-  const post = (payload, headers = {}) =>
-    server.inject({ method: 'POST', url: '/drafts', payload, headers })
+  test('creates a LIMS draft with the trusted PVS ID and returns its ID', async () => {
+    mockMapping()
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ draftId: '101' }, 201)
+    )
 
-  test('creates a DynamoDB draft using the local development owner', async () => {
-    mockMappingThen({})
-
-    const response = await post({
-      lastSavedPage: 'clientDetails',
-      formData: { clientDetails: { name: 'Acme Farm' } }
+    const response = await server.inject({
+      method: 'POST',
+      url: '/drafts',
+      payload: {
+        draftSubmissionId: null,
+        pvsId: 'UNTRUSTED',
+        clientName: 'Acme Farm'
+      }
     })
 
     expect(response.statusCode).toBe(201)
-    expect(response.result).toMatchObject({
-      revision: 1,
-      lastSavedPage: 'clientDetails'
+    expect(response.result).toEqual({ draftId: '101' })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/drafts',
+      expect.objectContaining({ method: 'POST' })
+    )
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toMatchObject({
+      draftSubmissionId: null,
+      pvsId: 'PVS001',
+      clientName: 'Acme Farm'
     })
-    expect(response.result.draftId).toMatch(/^[\da-f-]{36}$/i)
-    expect(docClient.send.mock.calls[1][0].input.Item).toMatchObject({
-      ownerId: 'local-test-owner',
-      lastSavedPage: 'clientDetails',
-      formData: { clientDetails: { name: 'Acme Farm' } }
+    expect(docClient.send.mock.calls[0][0].input).toEqual({
+      TableName: 'adts-ci-lims-mapping',
+      Key: { PK: 'local-test-subject' }
     })
   })
 
-  test('uses the authenticated owner ID for live-mode draft creation', async () => {
-    const originalAuthMode = server.app.authMode
-    const originalLocalOwner = process.env.LOCAL_DRAFT_OWNER_ID
-    const originalNodeEnv = process.env.NODE_ENV
-    server.app.authMode = 'live'
-    process.env.NODE_ENV = 'production'
-    delete process.env.LOCAL_DRAFT_OWNER_ID
-    mockMappingThen({})
-
-    try {
-      const response = await post({
-        lastSavedPage: 'clientDetails',
-        formData: { clientDetails: { name: 'Acme Farm' } }
-      }, { 'x-local-draft-owner-id': 'issuer|subject-123' })
-
-      expect(response.statusCode).toBe(201)
-      expect(docClient.send.mock.calls[1][0].input.Item.ownerId).toBe('issuer|subject-123')
-    } finally {
-      server.app.authMode = originalAuthMode
-      process.env.NODE_ENV = originalNodeEnv
-      if (originalLocalOwner === undefined) {
-        delete process.env.LOCAL_DRAFT_OWNER_ID
-      } else {
-        process.env.LOCAL_DRAFT_OWNER_ID = originalLocalOwner
-      }
-    }
-  })
-
-  test('updates an existing draft with its expected revision', async () => {
-    mockMappingThen(
-      { Item: existingDraft },
-      {
-        Attributes: {
-          ...existingDraft,
-          lastSavedPage: 'clinicalHistory',
-          formData: { clinicalHistory: { sampleTakenDate: '2026-11-18' } },
-          revision: 2,
-          updatedAt: '2026-11-18T11:00:00.000Z'
-        }
-      }
+  test('updates an existing LIMS draft using its draft ID', async () => {
+    mockMapping()
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ draftId: '101' })
     )
 
-    const response = await post({
-      draftId: existingDraft.draftId,
-      revision: 1,
-      lastSavedPage: 'clinicalHistory',
-      formData: { clinicalHistory: { sampleTakenDate: '2026-11-18' } }
+    const response = await server.inject({
+      method: 'POST',
+      url: '/drafts',
+      payload: { draftSubmissionId: '101', pvsId: 'UNTRUSTED' }
     })
 
     expect(response.statusCode).toBe(200)
-    expect(response.result).toMatchObject({
-      draftId: existingDraft.draftId,
-      revision: 2,
-      lastSavedPage: 'clinicalHistory'
-    })
-    expect(docClient.send).toHaveBeenCalledTimes(3)
+    expect(response.result).toEqual({ draftId: '101' })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/drafts/101',
+      expect.objectContaining({ method: 'PUT' })
+    )
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body).pvsId).toBe('PVS001')
   })
 
-  test('updates a legacy draft with a non-UUID ID and title-case status', async () => {
-    const formData = { animalDetails: { species: 'Cattle', speciesId: 'CATTLE' } }
-    mockMappingThen(
-      { Item: legacyDraft },
-      {
-        Attributes: {
-          ...legacyDraft,
-          lastSavedPage: 'species',
-          formData,
-          revision: 3,
-          updatedAt: '2026-11-27T11:00:00.000Z'
-        }
-      }
-    )
+  test('retrieves a LIMS draft scoped by the trusted PVS ID', async () => {
+    mockMapping()
+    const draft = { draftSubmissionId: '101', status: 'Draft' }
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(draft))
 
-    const response = await post({
-      draftId: 'oidc-demo-draft',
-      revision: 2,
-      lastSavedPage: 'species',
-      formData
-    })
+    const response = await server.inject({ method: 'GET', url: '/drafts/101' })
 
     expect(response.statusCode).toBe(200)
-    expect(response.result).toMatchObject({
-      draftId: 'oidc-demo-draft',
-      revision: 3,
-      lastSavedPage: 'species'
-    })
-    expect(docClient.send.mock.calls[2][0].input.ExpressionAttributeValues[':expectedStatus'])
-      .toBe('Draft')
+    expect(response.result).toEqual(draft)
+    const requestUrl = new URL(fetchSpy.mock.calls[0][0])
+    expect(requestUrl.pathname).toBe('/v1/drafts/101')
+    expect(requestUrl.searchParams.get('pvsId')).toBe('PVS001')
   })
 
-  test('rejects invalid snapshots and client-supplied owner IDs', async () => {
-    const invalidPage = await post({
-      lastSavedPage: 'arbitrary-page',
-      formData: {}
-    })
-    const suppliedOwner = await post({
-      ownerId: 'another-owner',
-      lastSavedPage: 'clientDetails',
-      formData: {}
-    })
+  test('cancels a LIMS draft through the cancellation service', async () => {
+    mockMapping()
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ hasErrors: false, errorMessages: [] })
+    )
 
-    expect(invalidPage.statusCode).toBe(400)
-    expect(suppliedOwner.statusCode).toBe(400)
-    expect(docClient.send).not.toHaveBeenCalled()
+    const response = await server.inject({ method: 'DELETE', url: '/drafts/101' })
+
+    expect(response.statusCode).toBe(200)
+    expect(response.result).toEqual({ hasErrors: false, errorMessages: [] })
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/cancellation-requests',
+      expect.objectContaining({ method: 'POST' })
+    )
+    expect(JSON.parse(fetchSpy.mock.calls[0][1].body)).toEqual({
+      pvsId: 'PVS001',
+      draftId: '101',
+      clinician: 'Local ADTS user'
+    })
   })
 
-  test('does not use the local owner fallback in production', async () => {
-    process.env.NODE_ENV = 'production'
+  test('preserves no-content responses from the submissions service', async () => {
+    mockMapping()
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, { status: 204 })
+    )
 
-    const response = await post({
-      lastSavedPage: 'clientDetails',
-      formData: {}
-    })
+    const response = await server.inject({ method: 'GET', url: '/drafts/101' })
 
-    expect(response.statusCode).toBe(401)
-    expect(docClient.send).not.toHaveBeenCalled()
+    expect(response.statusCode).toBe(204)
+    expect(fetchSpy).toHaveBeenCalledWith(
+      'http://localhost:3100/v1/drafts/101?pvsId=PVS001',
+      {}
+    )
   })
 
-  test('returns a gateway error when DynamoDB cannot save the draft', async () => {
-    mockMappingThen(new Error('DynamoDB unavailable'))
-    jest.spyOn(console, 'error').mockImplementation(() => {})
+  test('denies draft access when the authenticated CI user has no LIMS mapping', async () => {
+    mockMapping({})
+    fetchSpy = jest.spyOn(globalThis, 'fetch')
 
-    const response = await post({
-      lastSavedPage: 'clientDetails',
-      formData: {}
-    })
-
-    expect(response.statusCode).toBe(502)
-    expect(response.result).toEqual({ error: 'Unable to save draft' })
-    expect(console.error).toHaveBeenCalledWith('Error saving draft:', 'DynamoDB unavailable')
-  })
-
-  test('denies draft creation when the CI user has no LIMS mapping', async () => {
-    docClient.send.mockResolvedValue({})
-
-    const response = await post({
-      lastSavedPage: 'clientDetails',
-      formData: { clientDetails: { name: 'Acme Farm' } }
+    const response = await server.inject({
+      method: 'POST',
+      url: '/drafts',
+      payload: { draftSubmissionId: null }
     })
 
     expect(response.statusCode).toBe(403)
     expect(response.result).toEqual({
       error: 'No LIMS practice is associated with this account'
     })
-    expect(docClient.send).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('denies draft cancellation when the authenticated CI user has no LIMS mapping', async () => {
+    mockMapping({})
+    fetchSpy = jest.spyOn(globalThis, 'fetch')
+
+    const response = await server.inject({ method: 'DELETE', url: '/drafts/101' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.result).toEqual({
+      error: 'No LIMS practice is associated with this account'
+    })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('reports a LIMS mapping failure without attempting a draft request', async () => {
+    docClient.send.mockRejectedValue(new Error('DynamoDB unavailable'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    fetchSpy = jest.spyOn(globalThis, 'fetch')
+
+    const response = await server.inject({
+      method: 'GET',
+      url: '/drafts/101'
+    })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.result).toEqual({ error: 'Unable to retrieve LIMS ID mapping' })
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  test('returns an explicit error when the submissions service responds with invalid JSON', async () => {
+    mockMapping()
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('not json', { status: 200 })
+    )
+
+    const response = await server.inject({ method: 'GET', url: '/drafts/101' })
+
+    expect(response.statusCode).toBe(502)
+    expect(response.result).toEqual({ error: 'Invalid response from submissions service' })
+  })
+
+  test('forwards service errors and reports transport failures explicitly', async () => {
+    mockMapping()
+    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({ category: 'business_error' }, 422)
+    )
+
+    const serviceError = await server.inject({
+      method: 'POST',
+      url: '/drafts',
+      payload: { draftSubmissionId: null }
+    })
+
+    expect(serviceError.statusCode).toBe(422)
+    expect(serviceError.result).toEqual({ category: 'business_error' })
+
+    fetchSpy.mockRejectedValueOnce(new Error('Connection refused'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const unavailable = await server.inject({ method: 'GET', url: '/drafts/101' })
+
+    expect(unavailable.statusCode).toBe(502)
+    expect(unavailable.result).toEqual({ error: 'Unable to reach submissions service' })
   })
 })

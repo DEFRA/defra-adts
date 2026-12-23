@@ -16,7 +16,7 @@ In another terminal, start the Submission Service against it:
 
 ```sh
 PORT=9182 \
-LIMS_BASE_URL=http://127.0.0.1:8500 \
+LIMS_API_URL=http://127.0.0.1:8500 \
 LIMS_PREFIX=/LIMSRestAPi/ \
 LIMS_TIMEOUT_MS=2000 \
 LIMS_ALLOW_HTTP=true \
@@ -43,13 +43,15 @@ curl http://127.0.0.1:9182/health
 curl 'http://127.0.0.1:9182/v1/products?filter=respiratory&species=CATTLE'
 ```
 
-The mock starts with seeded sample records covering each status: In progress (`VI-26-900001`), Submitted (`-900002`), Cancelled (`-900003`), Samples overdue (`-900004`), All tests complete (`-900005`), all for client `Example Farm`. A further 17 records (`-900006` to `-900022`) vary client, clinician, species, status and submission date (January to November 2026) to exercise search and filtering. Drafts are not seeded because the Backend stores them locally. Reset clears all drafts and submissions and re-seeds the submissions:
+The mock starts with seeded sample records covering Submitted (`VI-26-900002`), In Progress with results unavailable (`-900001`) and available (`-900023`), Cancelled (`-900003`), Samples overdue (`-900004`), and All tests complete (`-900005`), all for client `Example Farm`. Samples overdue is an independent alert, not a submission status. A further 17 records (`-900006` to `-900022`) vary client, clinician, species, status and submission date (January to November 2026) to exercise search and filtering. Drafts are created and updated through the LIMS draft endpoint and kept in an in-memory map for E2E tests; they are not seeded. Reset clears all drafts and submissions and re-seeds the submissions:
 
 ```sh
 curl -X POST http://127.0.0.1:8500/__admin/reset
 ```
 
 The reset endpoint is only exposed on the loopback-bound mock.
+
+Draft search rows use the catalogue to populate product names, product types and selected sample types, and fall back to saved animal data for sample counts. Draft create/update and cancellation refresh `changedStatusDate` so search results reflect the latest draft activity.
 
 ## Configuration
 

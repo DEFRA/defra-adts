@@ -12,7 +12,8 @@ See [ADTS Test Strategy v1.3](../../docs/test-strategy/README.md) for how this l
 |---|---|---|
 | `smoke/` | Application-level smoke checks — the service is up and the key pages render | Before promotion to Preprod, Prod, and on release pipelines |
 | `journeys/` | Full user journeys that cross services (e.g. sick animal submission end-to-end) | On merge to main, nightly, pre-release |
-| `dashboard/` | Dashboard-specific journeys and acceptance tests (DASH-* tickets) | On every PR that touches UI, submissions service, or E2E config (see path filters in `.github/workflows/e2e-tests.yml`) |
+| `dashboard/` | Dashboard page behaviours and user journeys | On every PR that touches UI, submissions service, or E2E config (see `.github/workflows/_e2e-tests.yml`) |
+| `visual/` | Deterministic screenshot regression checks for the dashboard and search results | On pull requests that trigger E2E |
 | `pages/` | Page Object files — selectors and page-level actions in one place | — |
 | `fixtures/` | Reusable setup — test users, authenticated states. **Never store real credentials here.** | — |
 | `utils/` | Shared helpers (e.g. `axe.js` for WCAG 2.2 AA accessibility checks) | — |
@@ -41,11 +42,20 @@ The E2E suite requires Docker with the Compose plugin and host port `8000` avail
 ### The common commands
 
 ```bash
-# Run everything
+# Run the cross-service E2E suite (visual checks are listed separately below)
 npm run test:e2e
 
-# Chromium only (matches CI exactly)
+# Run cross-service E2E in Chromium
 npm run test:e2e:chromium
+
+# Dashboard and results visual regression checks
+npm run test:e2e:visual
+
+# Chromium visual checks only
+npm run test:e2e:visual:chromium
+
+# After a visual run, open the visual report
+npm run test:e2e:visual:report
 
 # Playwright UI mode — step through, see traces, re-run from any step
 npm run test:e2e:ui
@@ -60,22 +70,26 @@ npm run test:e2e:report
 # One folder (e.g. just smoke)
 npx playwright test tests/e2e/smoke
 
-# One file
-npx playwright test tests/e2e/dashboard/dash-12-submission-management.spec.js
+# One dashboard behaviour
+npx playwright test tests/e2e/dashboard/dashboard-submission-management.spec.js
+
+# Draft continuation and cancellation flows
+npx playwright test tests/e2e/dashboard/dashboard-draft-continue.spec.js
+npx playwright test tests/e2e/dashboard/dashboard-draft-cancel.spec.js
 
 # By test name
-npx playwright test --grep "DASH-02"
-npx playwright test --grep "AC6: Submitted date value is preserved"
+npx playwright test --grep "Dashboard filter persistence"
+npx playwright test --grep "filters results by client and clinician"
 ```
 
 ### Debugging a failing test
 
 ```bash
 # Watch the browser as the test runs
-npx playwright test --grep "DASH-02" --headed
+npx playwright test --grep "Dashboard filter persistence" --headed
 
 # Step through interactively
-npx playwright test --grep "AC6" --debug
+npx playwright test --grep "filters results by client and clinician" --debug
 ```
 
 ## Local database and services
@@ -84,13 +98,22 @@ Before each Playwright invocation, global setup runs `local/dynamodb/test-db.sh 
 
 Playwright auto-starts `adts-ui`, `adts-backend`, and `adts-submissions-service`. The UI and submissions service may be reused when already running locally. The backend is always started by Playwright with `DYNAMODB_ENDPOINT=http://localhost:8000`, `AWS_REGION=eu-west-2`, and dummy `local` credentials, so it cannot reuse a backend configured for cloud AWS. Leave port `3200` free and do not manually start the backend.
 
-If you want to watch service logs, you can start the UI and submissions service manually:
+Playwright also starts the in-memory LIMS mock on port `8500`. If you want to
+watch service logs, start the mock, UI, and submissions service manually in
+separate terminals:
 
 ```bash
-# Terminal A — submissions service on :3100
-PORT=3100 npm start --prefix services/adts-submissions-service
+# Terminal A — in-memory LIMS mock on :8500
+npm run mock:lims
 
-# Terminal B — UI on :3000
+# Terminal B — submissions service on :3100
+PORT=3100 \
+LIMS_API_URL=http://127.0.0.1:8500 \
+LIMS_PREFIX=/LIMSRestAPi/ \
+LIMS_ALLOW_HTTP=true \
+npm start --prefix services/adts-submissions-service
+
+# Terminal C — UI on :3000
 PORT=3000 \
 SESSION_SECRET=e2e-test-session-secret-with-at-least-32-characters \
 BACKEND_SERVICE_URL=http://localhost:3200 \
@@ -133,6 +156,10 @@ After every run:
 
 Both folders are gitignored.
 
+Visual screenshots use platform-specific Playwright baselines. The CI baselines
+are generated on Ubuntu; see `tests/e2e/visual/README.md` for baseline
+generation and update instructions.
+
 In CI, the Playwright report is uploaded as a workflow artifact (`playwright-report` on failure, `playwright-report-success` on green runs — kept 7 and 3 days respectively).
 
 ## When to add a test here vs elsewhere
@@ -145,7 +172,7 @@ In CI, the Playwright report is uploaded as a workflow artifact (`playwright-rep
 | Service-internal integration | `services/<service>/tests/integration/` |
 | Contract or API-shape checks between services | `tests/api/` |
 | User journey that spans UI → submissions service → UI | **Here** (`tests/e2e/journeys/`) |
-| Dashboard-specific acceptance tests (DASH-* tickets) | **Here** (`tests/e2e/dashboard/`) |
+| Dashboard page and functionality tests | **Here** (`tests/e2e/dashboard/`) |
 | Smoke check against a deployed environment | **Here** (`tests/e2e/smoke/`) |
 
 If a test can be written at a lower layer, prefer that — faster, cheaper, less flaky. E2E is for the behaviours only an end-to-end test can prove.
@@ -159,8 +186,9 @@ Runs on push/PR to `main` when any of these E2E harness inputs change:
 - `tests/mocks/**`
 - `local/dynamodb/**`
 - `playwright.config.js`
+- `playwright.visual.config.js`
 - Root `package.json` / `package-lock.json`
-- `.github/workflows/adts-services_build.yml` and `.github/workflows/_e2e-tests.yml`
+- `.github/workflows/adts-services_build.yml`, `.github/workflows/_e2e-tests.yml`, and `.github/workflows/visual-baselines.yml`
 
 Changes limited to service source files do not run E2E automatically.
 
@@ -175,4 +203,4 @@ A quick checklist:
 4. Prefer `getByLabel`, `getByRole`, `getByText` over CSS/XPath selectors — accessible selectors are more stable and test accessibility by default.
 5. Add each new user-facing page to `accessibility.spec.js`; keep axe scans out of individual behaviour tests.
 6. Keep assertions user-visible: `getByLabel('Status').toHaveValue('draft')` not `.app-status-dropdown[value="draft"]`.
-7. Tag the test file with `@story <TICKET>` and `@acs <AC list>` in a JSDoc at the top so traceability back to tickets is clear.
+7. Keep test names focused on the page and behaviour; do not include story tags or acceptance-criteria IDs.

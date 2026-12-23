@@ -2,7 +2,7 @@
 
 {% from "macros/serviceHeader.njk" import appServiceHeader %}
 
-{% block pageTitle %}Unable to continue draft – ADTS{% endblock %}
+{% block pageTitle %}{{ title }} – ADTS{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="/assets/css/application.css">
@@ -15,7 +15,7 @@
 {% block content %}
   <div class="govuk-grid-row">
     <div class="govuk-grid-column-two-thirds">
-      <h1 class="govuk-heading-l">Unable to continue draft</h1>
+      <h1 class="govuk-heading-l">{{ title }}</h1>
       <p class="govuk-body">{{ message }}</p>
       <a class="govuk-link" href="/">Return to your submissions</a>
     </div>

@@ -9,7 +9,7 @@
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 
-{% block pageTitle %}{% if selectionError or errorList.length or saveError %}Error: {% endif %}Client details – ADTS{% endblock %}
+{% block pageTitle %}{% if selectionError or errorList.length or saveError or clientLoadError %}Error: {% endif %}Client details – ADTS{% endblock %}
 
 {% block head %}
   <link rel="stylesheet" href="/assets/css/application.css">
@@ -35,6 +35,14 @@
       type: "important",
       titleText: "Important",
       text: saveError
+    }) }}
+  {% endif %}
+
+  {% if clientLoadError %}
+    {{ govukNotificationBanner({
+      type: "important",
+      titleText: "Important",
+      text: clientLoadError
     }) }}
   {% endif %}
 

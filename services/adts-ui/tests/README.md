@@ -40,20 +40,24 @@ npm run lint
 npm run kill
 ```
 
-The UI expects `adts-backend` on port 3200. For the species and animal-details
-pages, the backend needs the seeded local DynamoDB. Start it from the repository
-root:
+The UI expects `adts-backend` on port 3200. Start the seeded local DynamoDB and
+in-memory LIMS mock from the repository root in separate terminals:
 
 ```bash
 ./local/dynamodb/test-db.sh up
+npm run mock:lims
 ```
 
-The backend also expects `adts-submissions-service` on port 3100. Start the
-submissions service and backend in separate terminals:
+The backend uses DynamoDB only for reference data and CI-to-LIMS mappings; LIMS
+owns drafts and submissions. Start the submissions service and backend in
+separate terminals:
 
 ```bash
-PORT=3100 npm start --prefix services/adts-submissions-service
-DYNAMODB_ENDPOINT=http://localhost:8000 AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local PORT=3200 SUBMISSIONS_SERVICE_URL=http://localhost:3100 npm start --prefix services/adts-backend
+PORT=3100 LIMS_API_URL=http://localhost:8500 LIMS_PREFIX=/LIMSRestAPi/ LIMS_ALLOW_HTTP=true npm start --prefix services/adts-submissions-service
+NODE_ENV=development AUTH_MODE=mock AUTH_MOCK_SUBJECT=user-456 \
+DYNAMODB_ENDPOINT=http://localhost:8000 AWS_REGION=eu-west-2 \
+AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local PORT=3200 \
+SUBMISSIONS_SERVICE_URL=http://localhost:3100 npm start --prefix services/adts-backend
 ```
 
 Check `curl http://localhost:3200/GetSpecies`; it should return the seeded

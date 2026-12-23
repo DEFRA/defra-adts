@@ -34,20 +34,20 @@ description: "Implementation tasks for local DynamoDB integration and E2E testin
 
 ## Phase 3: User Story 1 - Run backend tests with local data (Priority: P1) 🎯 MVP
 
-**Goal**: Run backend integration tests against repeatable local fixtures without hosted AWS access, including filtering Draft submissions stored in local DynamoDB.
+**Goal**: Run backend integration tests against repeatable local reference-data and CI-to-LIMS fixtures without hosted AWS access. Draft persistence and search use LIMS and the LIMS mock.
 
-**Independent Test**: Run `npm run test:integration --prefix services/adts-backend` without AWS credentials or connectivity; confirm `GET /GetSpecies` returns the seeded species in the established response shape and order, and submission search returns the expected Draft records for client, clinician, and date filters. Database failures must be reported as errors rather than successful empty results. Non-Draft submission coverage remains out of scope until a local LIMS mock exists.
+**Independent Test**: Run `npm run test:integration --prefix services/adts-backend` without AWS credentials or connectivity; confirm `GET /GetSpecies` returns the seeded species in the established response shape and order, and CI-to-LIMS mapping lookups use the seeded mapping table. Database failures must be reported as errors rather than successful empty results. Draft and submission search is covered through the in-memory LIMS mock, not DynamoDB.
 
 ### Implementation for User Story 1
 
 - [X] T005 [P] [US1] Add `services/adts-backend/tests/integration/dynamo.integration.test.js` to exercise the backend's real DynamoDB species lookup against the local endpoint and verify expected fixture results and query failure handling
 - [X] T006 [P] [US1] Add a `test:integration` npm script to `services/adts-backend/package.json` that starts and resets the local database before running the backend integration tests
-- [X] T007 [P] [US1] Add synthetic Draft submissions with distinct client, clinician, and submission-date values to `local/dynamodb/seed/adts-submissions.json`, retaining the table's required keys and index attributes
-- [X] T008 [P] [US1] Document the Draft fixtures and their client, clinician, and date filter values in `specs/002-local-dynamodb/data-model.md`
-- [X] T009 [US1] Create `services/adts-backend/src/data/submissions.js` with a `getSubmissions` data-access method that reads Draft submissions from DynamoDB through the shared client, honours supported search filters, and uses the existing `DYNAMODB_ENDPOINT` configuration without affecting production defaults
-- [X] T010 [US1] Wire the backend `/submissions` route in `services/adts-backend/src/app.js` so Draft searches use DynamoDB and non-Draft submissions retain their existing submissions-service/LIMS path and response contract
+- [X] T007 [P] [US1] Remove the obsolete DynamoDB draft fixtures and submissions table; use the in-memory LIMS mock for E2E draft state
+- [X] T008 [P] [US1] Update `specs/002-local-dynamodb/data-model.md` to document only reference-data and CI-to-LIMS mapping fixtures
+- [X] T009 [US1] Remove DynamoDB draft CRUD/search from the Backend data layer while retaining the reference-data and trusted CI-to-LIMS mapping access patterns
+- [X] T010 [US1] Route all Backend submission searches through the Submission Service and LIMS; do not merge DynamoDB draft records into results
 - [X] T011 [US1] Set `DYNAMODB_ENDPOINT=http://localhost:8000` explicitly in the backend `test:integration` command in `services/adts-backend/package.json` so the test run targets local DynamoDB regardless of ambient AWS endpoint settings
-- [X] T012 [US1] Extend `services/adts-backend/tests/integration/dynamo.integration.test.js` to verify exact Draft search results for client, clinician, date, and combined filters using the seeded submissions
+- [X] T012 [US1] Add Backend-to-Submission-Service integration coverage for LIMS draft create and update; use the LIMS mock for E2E draft search and lifecycle tests
 - [X] T013 [US1] Add the root `test:integration` wrapper in `package.json` to invoke the backend integration script
 - [X] T014 [US1] Update `.github/workflows/adts-services_build.yml` to run the backend integration script after backend validation tests and include `local/dynamodb/**` in the backend and E2E change filters
 
@@ -132,10 +132,7 @@ description: "Implementation tasks for local DynamoDB integration and E2E testin
 Parallel after Phase 2:
 - T005: Add the real local-DynamoDB integration coverage in services/adts-backend/tests/integration/dynamo.integration.test.js
 - T006: Add the backend test:integration script in services/adts-backend/package.json
-Parallel:
-- T007: Seed synthetic Draft submissions in local/dynamodb/seed/adts-submissions.json
-- T008: Document the Draft fixture fields in specs/002-local-dynamodb/data-model.md
-Then complete T009 and T010, set the explicit local endpoint in T011, extend the integration assertions in T012, and complete T013 and T014.
+Then remove obsolete draft fixtures and the submissions table in T007, update the reference-data/mapping model in T008, complete T009 and T010, set the explicit local endpoint in T011, extend the LIMS integration assertions in T012, and complete T013 and T014.
 ```
 
 ### User Story 2

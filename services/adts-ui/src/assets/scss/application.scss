@@ -47,6 +47,18 @@
   }
 }
 
+.app-delivery-address-card {
+  border: 1px solid $govuk-border-colour;
+  background-color: govuk-colour("white");
+  box-sizing: border-box;
+  padding: govuk-spacing(4);
+}
+
+.app-delivery-address-card__address {
+  font-style: normal;
+  margin-bottom: 0;
+}
+
 .app-button--healthy,
 .app-button--sick {
   background-color: $govuk-brand-colour;
@@ -158,6 +170,13 @@
 .app-client-details-divider {
   border-bottom: 1px solid $govuk-text-colour;
   margin: 30px 0 64px;
+}
+
+.app-basket-table-wrapper {
+  margin-left: -10px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding-left: 10px;
 }
 
 .app-basket-remove {
@@ -292,6 +311,10 @@
   width: 100%;
 }
 
+.app-result-card__test-row--header {
+  border-bottom: 1px solid $govuk-border-colour;
+}
+
 .app-result-card__test-col--name   { flex: 0 0 50%; max-width: 50%; padding-right: 15px; }
 .app-result-card__test-col--type   { flex: 0 0 20%; max-width: 20%; padding-right: 15px; }
 .app-result-card__test-col--sample { flex: 0 0 20%; max-width: 20%; padding-right: 15px; }
@@ -304,25 +327,58 @@
   margin-bottom: 8px;
 }
 
+.app-result-card__test-mobile-label {
+  display: none;
+}
+
 .app-result-card__footer {
   text-align: right;
 }
 
-// Status tag color assignments
-.app-tag--submitted {
-  background-color: govuk-colour("yellow") !important;
-  color: $govuk-text-colour !important;
-}
-
-.app-tag--overdue {
-  background-color: govuk-colour("red") !important;
-  color: govuk-colour("white") !important;
-}
-
- .govuk-tag {
-    margin-top: 0 !important;
-    margin-bottom: 0 !important;
+@media (max-width: 40.0525em) {
+  .app-result-card__meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: govuk-spacing(3) govuk-spacing(2);
   }
+
+  .app-result-card__meta-col {
+    min-width: 0;
+    max-width: none;
+    padding-right: 0;
+  }
+
+  .app-result-card__meta-value {
+    overflow-wrap: anywhere;
+  }
+
+  .app-result-card__test-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: govuk-spacing(3) govuk-spacing(2);
+  }
+
+  .app-result-card__test-row--header {
+    display: none;
+  }
+
+  .app-result-card__test-col--name,
+  .app-result-card__test-col--type,
+  .app-result-card__test-col--sample,
+  .app-result-card__test-col--qty {
+    min-width: 0;
+    max-width: none;
+    padding-right: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .app-result-card__test-mobile-label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: govuk-spacing(1);
+  }
+}
+
 .govuk-pagination.govuk-pagination--block.app-lookup-pagination {
   display: flex;
   flex-direction: row;

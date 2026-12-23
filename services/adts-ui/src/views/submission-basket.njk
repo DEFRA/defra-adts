@@ -4,6 +4,7 @@
 {% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
 {% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
 {% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
 {% from "macros/submissionProgress.njk" import submissionProgress %}
 {% from "macros/clientSummary.njk" import clientSummaryBar %}
 {% from "macros/serviceHeader.njk" import appServiceHeader %}
@@ -42,7 +43,7 @@
     {{ govukNotificationBanner({
       type: "important",
       titleText: "Important",
-      text: "Client details could not be loaded. Refresh the page to try again."
+      text: "Client details could not be loaded. Please try again later or contact ADTS."
     }) }}
   {% endif %}
 
@@ -67,88 +68,112 @@
 
   <form method="post" action="/submission-05-basket">
   {% if basket.items and basket.items.length %}
-    <table class="govuk-table">
-      <caption class="govuk-visually-hidden">Tests selected and sample details</caption>
-      <thead class="govuk-table__head">
-        <tr class="govuk-table__row">
-          <th scope="col" class="govuk-table__header govuk-!-font-size-16">Tests selected</th>
-          <th scope="col" class="govuk-table__header govuk-!-font-size-16">Add sample ID<br>(optional)</th>
-          <th scope="col" class="govuk-table__header govuk-!-font-size-16">Animal ID</th>
-          <th scope="col" class="govuk-table__header govuk-!-font-size-16">Pool group<br>pooled testing only</th>
-          <th scope="col" class="govuk-table__header govuk-!-font-size-16">Price</th>
-        </tr>
-      </thead>
-      {% for item in basket.items %}
-        <tbody class="govuk-table__body">
-          {% for animal in item.animals %}
-            <tr class="govuk-table__row">
-              {% if loop.first %}
-                <td class="govuk-table__cell" rowspan="{{ item.quantity }}">
-                  <h2 class="govuk-heading-m">{{ item.name }}</h2>
-                  <p class="govuk-body-l">({{ item.code }})</p>
-                  {% if item.productType %}
-                    <p class="govuk-body">{{ item.productType }}</p>
-                  {% endif %}
-                  {% if item.maximumTurnaround is defined %}
-                    <p class="govuk-body-s">Maximum turnaround days: {{ item.maximumTurnaround }}</p>
-                  {% endif %}
-                  {% if item.averageTurnaround is defined %}
-                    <p class="govuk-body-s">Average turnaround days: {{ item.averageTurnaround }}</p>
-                  {% endif %}
-                  {% if item.sampleTypes.length == 1 %}
-                    <input type="hidden" name="sampleType{{ item.index }}" value="{{ item.sampleTypes[0].value }}">
-                    <p class="govuk-body-s"><strong>Sample type</strong> {{ item.sampleTypes[0].label }}</p>
-                  {% elif item.sampleTypes.length > 1 %}
-                    <div class="govuk-form-group{% if item.error %} govuk-form-group--error{% endif %}">
-                      <label class="govuk-label govuk-!-font-size-16 govuk-!-font-weight-bold" for="sampleType-{{ item.index }}">Sample type</label>
-                      {% if item.error %}
-                        <p class="govuk-error-message" id="sampleType-{{ item.index }}-error">
-                          <span class="govuk-visually-hidden">Error:</span> {{ item.error }}
-                        </p>
-                      {% endif %}
-                      <select class="govuk-select{% if item.error %} govuk-select--error{% endif %}"
-                        id="sampleType-{{ item.index }}" name="sampleType{{ item.index }}"
-                        {% if item.error %}aria-describedby="sampleType-{{ item.index }}-error"{% endif %}>
-                        <option value=""{% if not item.selectedSampleType %} selected{% endif %}>Select a sample type</option>
-                        {% for sampleType in item.sampleTypes %}
-                          <option value="{{ sampleType.value }}"{% if sampleType.value == item.selectedSampleType %} selected{% endif %}>{{ sampleType.label }}</option>
-                        {% endfor %}
-                      </select>
-                    </div>
-                  {% endif %}
-                  <button class="govuk-link app-basket-remove" type="submit"
-                    name="removeProductId" value="{{ item.productId }}">Remove {{ item.code }} from basket</button>
-                </td>
-              {% endif %}
-              <td class="govuk-table__cell">
-                <div class="govuk-form-group govuk-!-margin-bottom-0">
-                  <label class="govuk-label govuk-visually-hidden"
-                    for="sampleId-{{ item.index }}-{{ animal.index }}">Sample {{ animal.sampleNumber }} for test {{ item.code }}</label>
-                  <input class="govuk-input" type="text"
-                    id="sampleId-{{ item.index }}-{{ animal.index }}"
-                    name="sampleId{{ item.index }}_{{ animal.index }}"
-                    value="{{ animal.sampleId }}">
-                </div>
-              </td>
-              <td class="govuk-table__cell govuk-!-font-size-16">{{ animal.animalId }}</td>
-              <td class="govuk-table__cell">
-                {% if item.hasPooledSampleType %}
+    <div class="app-basket-table-wrapper" role="region" aria-label="Tests selected and sample details" tabindex="0">
+      <table class="govuk-table">
+        <caption class="govuk-visually-hidden">Tests selected and sample details</caption>
+        <thead class="govuk-table__head">
+          <tr class="govuk-table__row">
+            <th scope="col" class="govuk-table__header govuk-!-font-size-16">Tests selected</th>
+            <th scope="col" class="govuk-table__header govuk-!-font-size-16">Add sample ID<br>(optional)</th>
+            <th scope="col" class="govuk-table__header govuk-!-font-size-16">Animal ID</th>
+            <th scope="col" class="govuk-table__header govuk-!-font-size-16">Pool group<br>pooled testing only</th>
+            <th scope="col" class="govuk-table__header govuk-!-font-size-16">Price</th>
+          </tr>
+        </thead>
+        {% for item in basket.items %}
+          <tbody class="govuk-table__body">
+            {% for animal in item.animals %}
+              <tr class="govuk-table__row">
+                {% if loop.first %}
+                  <td class="govuk-table__cell" rowspan="{{ item.quantity }}">
+                    <h2 class="govuk-heading-m">{{ item.name }}</h2>
+                    <p class="govuk-body-l">({{ item.code }})</p>
+                    {% if item.productType %}
+                      <p class="govuk-body">{{ item.productType }}</p>
+                    {% endif %}
+                    {% if item.maximumTurnaround is defined %}
+                      <p class="govuk-body-s">Maximum turnaround days: {{ item.maximumTurnaround }}</p>
+                    {% endif %}
+                    {% if item.averageTurnaround is defined %}
+                      <p class="govuk-body-s">Average turnaround days: {{ item.averageTurnaround }}</p>
+                    {% endif %}
+                    {% if item.sampleTypes.length == 1 %}
+                      <input type="hidden" name="sampleType{{ item.index }}" value="{{ item.sampleTypes[0].value }}">
+                      <p class="govuk-body-s"><strong>Sample type</strong> {{ item.sampleTypes[0].label }}</p>
+                    {% elif item.sampleTypes.length > 1 %}
+                      <div class="govuk-form-group{% if item.error %} govuk-form-group--error{% endif %}">
+                        <label class="govuk-label govuk-!-font-size-16 govuk-!-font-weight-bold" for="sampleType-{{ item.index }}">Sample type</label>
+                        {% if item.error %}
+                          <p class="govuk-error-message" id="sampleType-{{ item.index }}-error">
+                            <span class="govuk-visually-hidden">Error:</span> {{ item.error }}
+                          </p>
+                        {% endif %}
+                        <select class="govuk-select{% if item.error %} govuk-select--error{% endif %}"
+                          id="sampleType-{{ item.index }}" name="sampleType{{ item.index }}"
+                          {% if item.error %}aria-describedby="sampleType-{{ item.index }}-error"{% endif %}>
+                          <option value=""{% if not item.selectedSampleType %} selected{% endif %}>Select a sample type</option>
+                          {% for sampleType in item.sampleTypes %}
+                            <option value="{{ sampleType.value }}"{% if sampleType.value == item.selectedSampleType %} selected{% endif %}>{{ sampleType.label }}</option>
+                          {% endfor %}
+                        </select>
+                      </div>
+                    {% endif %}
+                    <button class="govuk-link app-basket-remove" type="submit"
+                      name="removeProductId" value="{{ item.productId }}">Remove {{ item.code }} from basket</button>
+                  </td>
+                {% endif %}
+                <td class="govuk-table__cell">
                   <div class="govuk-form-group govuk-!-margin-bottom-0">
                     <label class="govuk-label govuk-visually-hidden"
-                      for="poolGroup-{{ item.index }}-{{ animal.index }}">Pool group for test {{ item.code }}</label>
+                      for="sampleId-{{ item.index }}-{{ animal.index }}">Sample {{ animal.sampleNumber }} for test {{ item.code }}</label>
                     <input class="govuk-input" type="text"
-                      id="poolGroup-{{ item.index }}-{{ animal.index }}"
-                      name="poolGroupId{{ item.index }}_{{ animal.index }}"
-                      value="{{ animal.poolGroupId }}">
+                      id="sampleId-{{ item.index }}-{{ animal.index }}"
+                      name="sampleId{{ item.index }}_{{ animal.index }}"
+                      value="{{ animal.sampleId }}">
                   </div>
-                {% endif %}
-              </td>
-              <td class="govuk-table__cell govuk-!-font-size-16">{{ item.price }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      {% endfor %}
-    </table>
+                </td>
+                <td class="govuk-table__cell govuk-!-font-size-16">{{ animal.animalId }}</td>
+                <td class="govuk-table__cell">
+                  {% if item.hasPooledSampleType %}
+                    <div class="govuk-form-group govuk-!-margin-bottom-0">
+                      <label class="govuk-label govuk-visually-hidden"
+                        for="poolGroup-{{ item.index }}-{{ animal.index }}">Pool group for test {{ item.code }}</label>
+                      <input class="govuk-input" type="text"
+                        id="poolGroup-{{ item.index }}-{{ animal.index }}"
+                        name="poolGroupId{{ item.index }}_{{ animal.index }}"
+                        value="{{ animal.poolGroupId }}">
+                    </div>
+                  {% endif %}
+                </td>
+                <td class="govuk-table__cell govuk-!-font-size-16">{{ item.price }}</td>
+              </tr>
+            {% endfor %}
+            {% if item.supportsPairedSerology %}
+              <tr class="govuk-table__row">
+                <td class="govuk-table__cell" colspan="5">
+                  <h2 class="govuk-heading-m">Paired Serology</h2>
+                  {% if item.isPackage %}
+                    <p class="govuk-body">The package you have chosen must be used for paired serology testing.</p>
+                  {% else %}
+                    <p class="govuk-body">The sample type you have chosen can be used for paired serology testing.</p>
+                  {% endif %}
+                  {{ govukRadios({
+                    idPrefix: "isSOP-" + item.index,
+                    name: "isSOP" + item.index,
+                    classes: "govuk-radios--small govuk-radios--inline",
+                    fieldset: { legend: { text: "Will the second sample also be sent with this submission?", classes: "govuk-fieldset__legend--s" } },
+                    items: [
+                      { value: "true", text: "Yes", checked: item.isSOP },
+                      { value: "false", text: "No", checked: not item.isSOP }
+                    ]
+                  }) }}
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        {% endfor %}
+      </table>
+    </div>
 
   {% else %}
     <p class="govuk-body">No tests in basket</p>

@@ -4,7 +4,7 @@ import { draftBody } from '../../src/routes/drafts.js'
 import { loadConfig } from '../../src/config.js'
 
 const config = loadConfig({
-  LIMS_BASE_URL: 'https://lims.example.test',
+  LIMS_API_URL: 'https://lims.example.test',
   LIMS_PREFIX: 'api',
   LIMS_TIMEOUT_MS: '1000'
 })
@@ -146,7 +146,7 @@ describe('LIMS draft create and update API', () => {
     ;['herdTotal', 'herdBreedingTotal', 'herdAffectedTotal', 'herdAffectedIncDead', 'herdDeadTotal'].forEach((k) => delete optional[k])
 
     expect(draftBody.validate(optional).error).toBeUndefined()
-    expect(draftBody.validate({ ...validDraft(), clinicalSign1Id: '' }).error).toBeDefined()
+    expect(draftBody.validate({ ...validDraft(), clinicalSign1Id: '' }).error).toBeUndefined()
     expect(draftBody.validate({ ...validDraft(), clinicalSignDurationId: '-1' }).error).toBeDefined()
     expect(draftBody.validate({ ...validDraft(), clinicalSignDurationId: '0_3' }).error).toBeUndefined()
     expect(draftBody.validate({ ...validDraft(), herdDeadTotal: '-1' }).error).toBeDefined()

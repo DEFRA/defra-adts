@@ -10,7 +10,7 @@ describe('arbitrary connection health probe', () => {
     limsClient = { request: jest.fn() }
     server = await createServer({
       config: loadConfig({
-        LIMS_BASE_URL: 'https://lims.example.test',
+        LIMS_API_URL: 'https://lims.example.test',
         LIMS_PREFIX: 'api',
         LIMS_TIMEOUT_MS: '1000'
       }),

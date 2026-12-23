@@ -67,7 +67,7 @@ export const clearPreviousTestSearch = (request) => {
   request.yar.set(testSearchStateKey, {})
 }
 
-const getAnimalCount = (submissionFormState) => {
+export const getAnimalCount = (submissionFormState) => {
   const count = submissionFormState.formData?.animalDetails?.numberOfAnimals
   return Number.isInteger(count) && count > 0 ? count : 1
 }
@@ -139,6 +139,29 @@ const getBasketSummary = (basket) => {
 }
 
 const productName = (product) => text(product.name) || text(product.label) || product.productId
+
+// The basket keeps only what it needs from a catalogue product, so saved and restored items match.
+export const toBasketItem = (product, quantity) => {
+  const price = getProductPriceInPence(product)
+
+  return {
+    productId: product.productId,
+    name: productName(product),
+    ...(price !== null && { price: price / 100 }),
+    ...((product.productType || product.type) && {
+      productType: product.productType || product.type
+    }),
+    ...(product.maximumTurnaround !== undefined && {
+      maximumTurnaround: product.maximumTurnaround
+    }),
+    ...(product.averageTurnaround !== undefined && {
+      averageTurnaround: product.averageTurnaround
+    }),
+    ...(Array.isArray(product.sampleTypes) && { sampleTypes: product.sampleTypes }),
+    quantity
+  }
+}
+
 const AVIAN_CATEGORIES = [
   { value: 'Enteric', label: 'Enteric' },
   { value: 'Respiratory', label: 'Respiratory' },
@@ -294,29 +317,13 @@ export const saveBasketItem = async (
     }
   }
 
-  const price = getProductPriceInPence(product)
   const updatedFormData = {
     ...submissionFormState.formData,
     chooseTests: {
       advice,
       tests: [
         ...basket,
-        {
-          productId: product.productId,
-          name: productName(product),
-          ...(price !== null && { price: price / 100 }),
-          ...((product.productType || product.type) && {
-            productType: product.productType || product.type
-          }),
-          ...(product.maximumTurnaround !== undefined && {
-            maximumTurnaround: product.maximumTurnaround
-          }),
-          ...(product.averageTurnaround !== undefined && {
-            averageTurnaround: product.averageTurnaround
-          }),
-          ...(Array.isArray(product.sampleTypes) && { sampleTypes: product.sampleTypes }),
-          quantity: getAnimalCount(submissionFormState)
-        }
+        toBasketItem(product, getAnimalCount(submissionFormState))
       ]
     }
   }

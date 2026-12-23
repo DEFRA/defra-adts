@@ -1,5 +1,9 @@
 import { trimSlashes } from '../path-utils.js'
 
+const REQUEST_TIMEOUT_STATUS = 408
+const TOO_MANY_REQUESTS_STATUS = 429
+const SERVER_ERROR_STATUS = 500
+
 const normalizePath = trimSlashes
 
 const validateRelativePath = (path) => {
@@ -45,6 +49,28 @@ const validateClientOptions = ({ base, timeoutMs, allowHttp, fetchImpl }) => {
   }
 }
 
+const validateRetryOptions = ({ maxRetries, retryBaseDelayMs, retryMaxDelayMs }) => {
+  if (!Number.isSafeInteger(maxRetries) || maxRetries < 0) {
+    throw new TypeError('LIMS maximum retries must be a non-negative integer')
+  }
+  if (!Number.isSafeInteger(retryBaseDelayMs) || retryBaseDelayMs < 0) {
+    throw new TypeError('LIMS retry base delay must be a non-negative integer in milliseconds')
+  }
+  if (!Number.isSafeInteger(retryMaxDelayMs) || retryMaxDelayMs < 0) {
+    throw new TypeError('LIMS retry maximum delay must be a non-negative integer in milliseconds')
+  }
+}
+
+const isRetryableStatus = (status) =>
+  status === REQUEST_TIMEOUT_STATUS ||
+  status === TOO_MANY_REQUESTS_STATUS ||
+  status >= SERVER_ERROR_STATUS
+
+const retryDelay = (retry, retryBaseDelayMs, retryMaxDelayMs) =>
+  Math.min(retryBaseDelayMs * (2 ** retry), retryMaxDelayMs)
+
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
+
 const appendQuery = (url, query) => {
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) {
@@ -57,11 +83,15 @@ export const createLimsClient = ({
   baseUrl,
   prefix = '',
   timeoutMs,
+  maxRetries = 3,
+  retryBaseDelayMs = 250,
+  retryMaxDelayMs = 5000,
   allowHttp = false,
   fetchImpl = globalThis.fetch
 }) => {
   const base = new URL(baseUrl)
   validateClientOptions({ base, timeoutMs, allowHttp, fetchImpl })
+  validateRetryOptions({ maxRetries, retryBaseDelayMs, retryMaxDelayMs })
 
   const normalizedPrefix = normalizePath(prefix)
   if (normalizedPrefix) {
@@ -92,13 +122,31 @@ export const createLimsClient = ({
       requestBody = typeof body === 'string' ? body : JSON.stringify(body)
     }
 
-    return fetchImpl(url, {
-      method,
-      headers: requestHeaders,
-      body: requestBody,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(timeoutMs)
-    })
+    for (let retry = 0; ; retry += 1) {
+      let response
+      try {
+        response = await fetchImpl(url, {
+          method,
+          headers: requestHeaders,
+          body: requestBody,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(timeoutMs)
+        })
+      } catch (error) {
+        if (retry >= maxRetries) {
+          throw error
+        }
+        await wait(retryDelay(retry, retryBaseDelayMs, retryMaxDelayMs))
+        continue
+      }
+
+      if (!isRetryableStatus(response.status) || retry >= maxRetries) {
+        return response
+      }
+
+      await response.body?.cancel()
+      await wait(retryDelay(retry, retryBaseDelayMs, retryMaxDelayMs))
+    }
   }
 
   return { request }

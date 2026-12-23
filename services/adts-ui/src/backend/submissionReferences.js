@@ -1,4 +1,6 @@
-export const getSubmissionReferences = async (clientDetails = {}) => {
+import { fetchFromBackend } from './auth.js'
+
+export const getSubmissionReferences = async (request, clientDetails = {}) => {
   const query = new URLSearchParams()
   for (const [field, value] of Object.entries({
     clientId: clientDetails.clientId,
@@ -15,7 +17,10 @@ export const getSubmissionReferences = async (clientDetails = {}) => {
   }
 
   const backendBaseUrl = process.env.BACKEND_SERVICE_URL
-  const response = await fetch(`${backendBaseUrl}/submission-references?${query}`)
+  const response = await fetchFromBackend(
+    `${backendBaseUrl}/submission-references?${query}`,
+    request
+  )
   if (!response.ok) {
     throw new Error(`Submission reference lookup failed with status ${response.status}`)
   }

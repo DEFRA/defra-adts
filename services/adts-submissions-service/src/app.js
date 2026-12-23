@@ -5,6 +5,7 @@ import Hapi from '@hapi/hapi'
 import Inert from '@hapi/inert'
 import Joi from 'joi'
 import { loadConfig } from './config.js'
+import { trustCertificate } from './tls.js'
 import { createLimsClient } from './clients/lims-client.js'
 import { registerHealthRoutes } from './routes/health.js'
 import { registerReferenceDataRoutes } from './routes/reference-data.js'
@@ -36,18 +37,14 @@ const registerFailureLogging = (server) => {
   })
 }
 
-const getClientsHandler = async (request, h) => {
-  const { LIMS_API_URL } = process.env
+const createClientsHandler = (limsClient) => async (request, h) => {
   const { pvsId } = request.query
-  if (!LIMS_API_URL) {
-    console.error('LIMS_API_URL must be configured to retrieve clients')
-    return h.response({ error: 'LIMS client lookup is not configured' })
-      .code(constants.HTTP_STATUS_INTERNAL_SERVER_ERROR)
-  }
 
   try {
-    const query = new URLSearchParams({ pvsId, filter: '' })
-    const response = await fetch(`${LIMS_API_URL}/general/getClients?${query}`)
+    const response = await limsClient.request('general/getClients', {
+      method: 'GET',
+      query: { pvsId, filter: '' }
+    })
     if (!response.ok) {
       return h.response({ error: 'LIMS integration error' }).code(response.status)
     }
@@ -104,6 +101,10 @@ const createSubmissionsHandler = (limsClient) => async (request, h) => {
 }
 
 const createServer = async ({ config = loadConfig(), limsClient = createLimsClient(config.lims) } = {}) => {
+  if (config.lims.caCert) {
+    trustCertificate(config.lims.caCert)
+  }
+
   const server = Hapi.server({
     port: process.env.PORT
   })
@@ -147,7 +148,7 @@ const createServer = async ({ config = loadConfig(), limsClient = createLimsClie
         }).required()
       }
     },
-    handler: getClientsHandler
+    handler: createClientsHandler(limsClient)
   })
   server.route({ method: 'GET', path: '/submissions', handler: createSubmissionsHandler(limsClient) })
 

@@ -6,7 +6,7 @@
 
 ## Summary
 
-Provide a local DynamoDB Local instance, started from Docker Compose, that mirrors the three ADTS tables the backend queries (`adts-reference-data`, `adts-submissions`, `adts-ci-lims-mapping`) with synthetic seed data. Integration and E2E test commands start the container, wait for it to be healthy, reset the tables to a known state (seeded or empty), and then run the tests against `http://localhost:8000`. Most of the local setup already exists in `local/dynamodb/`. The remaining work is a reset path, a shared test-DB script, pinned image tags, a backend integration test layer, Playwright wiring so E2E uses the local endpoint, and CI updates. Decisions are in [research.md](./research.md).
+Provide a local DynamoDB Local instance, started from Docker Compose, for the two Backend-owned tables: `adts-reference-data` and `adts-ci-lims-mapping`. Integration and E2E test commands start the container, wait for it to be healthy, reset the tables to a known state (seeded or empty), and then run the tests against `http://localhost:8000`. LIMS drafts and submissions are not stored in DynamoDB; E2E tests use the in-memory LIMS mock. Most of the local setup already exists in `local/dynamodb/`. Decisions are in [research.md](./research.md).
 
 ## Technical Context
 
@@ -28,11 +28,11 @@ Provide a local DynamoDB Local instance, started from Docker Compose, that mirro
 
 **Project Type**: Multi-service monorepo (web application with a Hapi backend and a separate submissions service, plus test infrastructure)
 
-**Performance Goals**: Local DB ready and seeded within 5 minutes for a first-time setup (SC-001). Reset and readiness adds only seconds to a test run, since there are three tables and 12 seed items.
+**Performance Goals**: Local DB ready and seeded within 5 minutes for a first-time setup (SC-001). Reset and readiness adds only seconds to a test run because only two tables are created.
 
 **Constraints**: No hosted AWS credentials or endpoints in dev or CI (FR-004, SC-002). Local DB endpoint must not be inherited from ambient AWS config (FR-005). Failures must be visible, never returned as empty results (FR-009). Local configuration must not affect production images (FR-010). Seed data is synthetic only.
 
-**Scale/Scope**: 3 tables, 3 GSIs on reference data and 2 on submissions, 12 seed items, 1 backend service under test that reads the reference table. Existing species route `GET /GetSpecies` is the only data-reading route in the backend today.
+**Scale/Scope**: 2 tables, 3 GSIs on reference data, synthetic reference and CI-to-LIMS mapping fixtures, and 1 backend service under test that reads reference data and trusted practice mappings.
 
 ## Constitution Check
 

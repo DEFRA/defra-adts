@@ -37,7 +37,7 @@
     {{ govukNotificationBanner({
       type: "important",
       titleText: "Important",
-      text: "Client details could not be loaded. Refresh the page to try again."
+      text: "Client details could not be loaded. Please try again later or contact ADTS."
     }) }}
   {% endif %}
 
@@ -45,12 +45,12 @@
     {{ govukNotificationBanner({
       type: "important",
       titleText: "Important",
-      text: "Tests could not be loaded. Try again later."
+      text: "Tests could not be loaded. Please try again later or contact ADTS."
     }) }}
   {% endif %}
 
   {% if errors.searchTerm or errors.advice or errors.clinicalCategory or errors.product %}
-    <div class="govuk-error-summary" role="alert" aria-labelledby="error-summary-title" tabindex="-1">
+    <div class="govuk-error-summary" role="alert" aria-labelledby="error-summary-title" tabindex="-1" data-module="govuk-error-summary">
       <h2 class="govuk-error-summary__title" id="error-summary-title">There is a problem</h2>
       <div class="govuk-error-summary__body">
         <ul class="govuk-list govuk-error-summary__list">
@@ -85,7 +85,7 @@
   <hr class="govuk-section-break govuk-section-break--visible app-client-details-divider">
 
   {% if errors.basket %}
-    <div class="govuk-error-summary" role="alert" aria-labelledby="basket-error-summary-title" tabindex="-1">
+    <div class="govuk-error-summary" role="alert" aria-labelledby="basket-error-summary-title" tabindex="-1" data-module="govuk-error-summary">
       <h2 class="govuk-error-summary__title" id="basket-error-summary-title">There is a problem</h2>
       <div class="govuk-error-summary__body">
         <ul class="govuk-list govuk-error-summary__list">

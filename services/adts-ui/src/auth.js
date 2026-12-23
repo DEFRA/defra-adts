@@ -49,7 +49,7 @@ const providers = {
   }
 }
 
-const publicPaths = new Set(['/health', '/connection_health'])
+const publicPaths = new Set(['/health', '/connection_health', '/connection_health/lims'])
 const FIRST_CLIENT_ERROR_STATUS_CODE = 400
 const STATUS_CODE_AFTER_SERVER_ERRORS = 600
 
@@ -67,8 +67,8 @@ const isLocalInsecureAllowed = (provider) => {
 }
 
 const getProvider = () => {
-  const isProduction = process.env.NODE_ENV === 'production'
-  const providerName = process.env.AUTH_PROVIDER || (isProduction ? '' : 'defra-id')
+  // const isProduction = process.env.NODE_ENV === 'production'
+  const providerName = process.env.AUTH_PROVIDER || 'defra-id'
   const provider = providers[providerName]
 
   if (!provider) {
@@ -101,7 +101,7 @@ const validateLiveConfiguration = (provider, mode) => {
   if (process.env.NODE_ENV === 'development' && !isLocalInsecureAllowed(provider)) {
     throw new Error(
       'Live authentication requires secure cookies; use mock mode in development, ' +
-        'or set AUTH_ALLOW_INSECURE_LOCAL=true with a localhost public base URL'
+      'or set AUTH_ALLOW_INSECURE_LOCAL=true with a localhost public base URL'
     )
   }
 

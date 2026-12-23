@@ -26,8 +26,7 @@ describe('Submission species page', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetSpecies') {
@@ -76,15 +75,14 @@ describe('Submission species page', () => {
     const revisit = await getSaved(response)
     expect(savedAnimalDetails(revisit)).toEqual({ speciesId: '2', species: 'Sheep' })
     expect(revisit.request.response.source.context.submissionFormState).toMatchObject({
-      draftId: '123e4567-e89b-12d3-a456-426614174000',
-      draftRevision: 1
+      draftId: '123e4567-e89b-12d3-a456-426614174000'
     })
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'species',
-      formData: { animalDetails: { speciesId: '2', species: 'Sheep' } }
+      draftSubmissionId: null,
+      animalSpeciesId: '2'
     })
     expect(revisit.payload).toMatch(/<option value="Sheep" selected>Sheep<\/option>/)
   })
@@ -170,13 +168,9 @@ describe('Submission species page', () => {
     )
 
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      draftId: '123e4567-e89b-12d3-a456-426614174000',
-      revision: 1,
-      lastSavedPage: 'species',
-      formData: {
-        clientDetails: { name: 'Updated Client Name' },
-        animalDetails: { speciesId: '4', species: 'Goat' }
-      }
+      draftSubmissionId: '123e4567-e89b-12d3-a456-426614174000',
+      clientName: 'Updated Client Name',
+      animalSpeciesId: '4'
     })
     expect(revisit.request.response.source.context.submissionFormState.formData.clientDetails).toEqual({
       clientId: '101',
@@ -258,8 +252,7 @@ describe('Submission species page', () => {
     globalThis.fetch.mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetClients') {

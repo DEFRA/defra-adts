@@ -11,20 +11,85 @@ describe('Backend to Submission Service integration', () => {
   let originalFetch
   let originalPort
   let originalServiceUrl
-  let originalLocalDraftOwnerId
+  let originalMockSubject
+  let validDraft
 
   beforeAll(async () => {
     originalPort = process.env.PORT
     originalServiceUrl = process.env.SUBMISSIONS_SERVICE_URL
-    originalLocalDraftOwnerId = process.env.LOCAL_DRAFT_OWNER_ID
+    originalMockSubject = process.env.AUTH_MOCK_SUBJECT
     originalFetch = globalThis.fetch
     process.env.PORT = '0'
-    process.env.LOCAL_DRAFT_OWNER_ID = 'mock-user'
+    process.env.AUTH_MOCK_SUBJECT = 'mock-user'
 
     const config = loadConfig({
-      LIMS_BASE_URL: 'https://lims.example.test',
+      LIMS_API_URL: 'https://lims.example.test',
       LIMS_PREFIX: 'api',
       LIMS_TIMEOUT_MS: '1000'
+    })
+
+    validDraft = (overrides = {}) => ({
+      draftSubmissionId: null,
+      submissionType: 'DIAG',
+      pvsId: 'UNTRUSTED',
+      clientName: 'Synthetic Client',
+      clientFarm: 'Sample Farm',
+      clientAddress: 'Main Road, Sampleton',
+      clientPostcode: 'AA1 1AA',
+      clientCounty: 'Test County',
+      clientSubCounty: null,
+      clientCPHH: '00-000-0000',
+      clinician: 'Test Vet',
+      resultsReadyConfirmationEmail: '',
+      resultsReadyConfirmationPhoneNumber: '',
+      areAnimalsAtFarmAddress: true,
+      animalCPHH: '',
+      animalFarm: '',
+      animalAddress: '',
+      animalPostcode: '',
+      animalCounty: '',
+      animalSubCounty: '',
+      animalSpeciesId: 'CATTLE',
+      animalBreedId: 'BREED-1',
+      animals: [{ id: 0, name: '001' }],
+      animalSexId: 'MALE',
+      animalAgeId: 'ADULT',
+      ageDetail: '3',
+      ageIndicator: 'YEARS',
+      ageIsEstimate: false,
+      animalOrganicId: '',
+      animalPurposeId: 'SUCKLER',
+      animalHousingId: 'OUTDOOR',
+      dateSamplesTaken: '28/10/2026',
+      previousSubmissionId: '',
+      previousSubmissionContactByPhone: false,
+      previousSubmissionContactByAphaFarmVisit: false,
+      herdTotal: '100',
+      herdBreedingTotal: '100',
+      herdAffectedTotal: '2',
+      herdAffectedIncDead: '2',
+      herdDeadTotal: '0',
+      clinicalSign1Id: 'MALAISE',
+      clinicalSign2Id: '',
+      clinicalSign3Id: '',
+      clinicalSignDurationId: '0_3',
+      clinicalHistory: 'Synthetic clinical history',
+      products: [{
+        productId: 'PC0203',
+        productType: 'TEST',
+        isFOP: false,
+        isSOP: false,
+        animalSamples: [{ animalId: 0, animalName: '001', sampleId: 'S-001', poolGroup: null }],
+        sampleTypes: [{ packageProductId: '', sampleType: 'SERUM' }],
+        options: []
+      }],
+      samplesWillSendToSeparateAddresses: false,
+      canUseSurveillance: false,
+      cancelSubmission: null,
+      masterSubmissionId: null,
+      linkedFirstOfPairSubmissionId: null,
+      sendersReference: 'SYNTHETIC-REF',
+      ...overrides
     })
     limsClient = {
       request: jest.fn()
@@ -68,10 +133,10 @@ describe('Backend to Submission Service integration', () => {
       process.env.SUBMISSIONS_SERVICE_URL = originalServiceUrl
     }
 
-    if (originalLocalDraftOwnerId === undefined) {
-      delete process.env.LOCAL_DRAFT_OWNER_ID
+    if (originalMockSubject === undefined) {
+      delete process.env.AUTH_MOCK_SUBJECT
     } else {
-      process.env.LOCAL_DRAFT_OWNER_ID = originalLocalDraftOwnerId
+      process.env.AUTH_MOCK_SUBJECT = originalMockSubject
     }
   })
 
@@ -129,5 +194,46 @@ describe('Backend to Submission Service integration', () => {
       method: 'GET',
       query: { pvsid: 'PVS001', clientId: 'C-456' }
     })
+  })
+
+  test('creates then updates a draft through the Backend, Submission Service, and LIMS boundary', async () => {
+    limsClient.request.mockImplementation(() => new Response(
+      JSON.stringify({ draftSubmissionId: 'DRAFT-101' }),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    ))
+
+    const createResponse = await backendServer.inject({
+      method: 'POST',
+      url: '/drafts',
+      payload: validDraft()
+    })
+    const updateResponse = await backendServer.inject({
+      method: 'POST',
+      url: '/drafts',
+      payload: validDraft({ draftSubmissionId: 'DRAFT-101', clientName: 'Updated Client' })
+    })
+
+    expect(createResponse.statusCode).toBe(201)
+    expect(createResponse.result).toEqual({ draftId: 'DRAFT-101' })
+    expect(updateResponse.statusCode).toBe(200)
+    expect(updateResponse.result).toEqual({ draftId: 'DRAFT-101' })
+    expect(fetchSpy.mock.calls.map(([url, options]) => [
+      String(url).replace(process.env.SUBMISSIONS_SERVICE_URL, ''),
+      options.method
+    ])).toEqual([
+      ['/v1/drafts', 'POST'],
+      ['/v1/drafts/DRAFT-101', 'PUT']
+    ])
+    expect(limsClient.request).toHaveBeenCalledTimes(2)
+    expect(limsClient.request.mock.calls.map(([path, options]) => [
+      path,
+      options.method,
+      options.body.draftSubmissionId,
+      options.body.pvsId,
+      options.body.clientName
+    ])).toEqual([
+      ['submissions/createUpdateDraftSubmission', 'POST', null, 'PVS001', 'Synthetic Client'],
+      ['submissions/createUpdateDraftSubmission', 'POST', 'DRAFT-101', 'PVS001', 'Updated Client']
+    ])
   })
 })

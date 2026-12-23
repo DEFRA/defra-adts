@@ -18,8 +18,7 @@ describe('Submission clinical history page', () => {
     jest.spyOn(globalThis, 'fetch').mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetSpecies') {
@@ -232,7 +231,11 @@ describe('Submission clinical history page', () => {
     expect(response.payload).toContain('id="contactMethod-error"')
   })
 
-  test('loads reference options scoped to the saved client and farm', async () => {
+  test.each([
+    ['without an access token', undefined, []],
+    ['with the signed-in user access token', 'access-token', [{ headers: { Authorization: 'Bearer access-token' } }]]
+  ])('loads reference options scoped to the saved client and farm %s', async (_description, token, requestOptions) => {
+    jest.spyOn(server.app, 'getAuthSession').mockReturnValue({ token })
     const fetchSpy = globalThis.fetch
     fetchSpy.mockImplementation(async (requestUrl) => {
       if (requestUrl === 'http://localhost:3200/GetClients' ||
@@ -241,8 +244,7 @@ describe('Submission clinical history page', () => {
       }
       if (requestUrl === 'http://localhost:3200/drafts') {
         return new Response(JSON.stringify({
-          draftId: '123e4567-e89b-12d3-a456-426614174000',
-          revision: 1
+          draftId: '123e4567-e89b-12d3-a456-426614174000'
         }), { status: 201 })
       }
       if (requestUrl === 'http://localhost:3200/GetAnimalDetails?speciesId=CHICKEN') {
@@ -284,7 +286,8 @@ describe('Submission clinical history page', () => {
 
     expect(response.statusCode).toBe(200)
     expect(fetchSpy).toHaveBeenCalledWith(
-      'http://localhost:3200/submission-references?clientName=Acme+Farm&clientFarm=North+Field'
+      'http://localhost:3200/submission-references?clientName=Acme+Farm&clientFarm=North+Field',
+      ...requestOptions
     )
     expect(response.payload).toContain('<option value="SUB-123">SUB-123</option>')
   })
@@ -344,15 +347,16 @@ describe('Submission clinical history page', () => {
         sampleTakenDate: '2024-02-29'
       })
     expect(revisit.request.response.source.context.submissionFormState).toMatchObject({
-      draftId: '123e4567-e89b-12d3-a456-426614174000',
-      draftRevision: 1
+      draftId: '123e4567-e89b-12d3-a456-426614174000'
     })
     const saveRequest = globalThis.fetch.mock.calls.find(([requestUrl]) =>
       requestUrl === 'http://localhost:3200/drafts'
     )
     expect(JSON.parse(saveRequest[1].body)).toMatchObject({
-      lastSavedPage: 'clinicalHistory',
-      formData: { clinicalHistory: { sampleTakenDate: '2024-02-29' } }
+      draftSubmissionId: '123e4567-e89b-12d3-a456-426614174000',
+      dateSamplesTaken: '29/02/2024',
+      clinicalSign1Id: 'AB_FAEC',
+      previousSubmissionContactByPhone: false
     })
     expect(revisit.payload).toContain('name="sampleTakenDate-day" type="text" value="29"')
     expect(revisit.payload).toContain('name="sampleTakenDate-month" type="text" value="02"')

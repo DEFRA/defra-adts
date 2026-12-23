@@ -4,10 +4,14 @@ import createServer from '../../src/app.js'
 describe('Backend API contracts', () => {
   let server
   const docClient = { send: jest.fn() }
-  const originalNodeEnv = process.env.NODE_ENV
+  const originalEnvironment = {
+    NODE_ENV: process.env.NODE_ENV,
+    AUTH_MOCK_SUBJECT: process.env.AUTH_MOCK_SUBJECT
+  }
 
   beforeAll(async () => {
     process.env.NODE_ENV = 'development'
+    process.env.AUTH_MOCK_SUBJECT = 'user-456'
     process.env.PORT = '3200'
     process.env.SUBMISSIONS_SERVICE_URL = 'http://localhost:3100'
     server = await createServer({ docClient })
@@ -15,7 +19,13 @@ describe('Backend API contracts', () => {
 
   afterAll(async () => {
     await server.stop()
-    process.env.NODE_ENV = originalNodeEnv
+    for (const [key, value] of Object.entries(originalEnvironment)) {
+      if (value === undefined) {
+        delete process.env[key]
+      } else {
+        process.env[key] = value
+      }
+    }
   })
 
   afterEach(() => {
@@ -54,27 +64,19 @@ describe('Backend API contracts', () => {
   })
 
   test('GET /submissions?status=draft returns the Draft search contract', async () => {
-    docClient.send.mockImplementation(({ input }) => {
-      if (input.TableName === 'adts-ci-lims-mapping') {
-        return Promise.resolve({ Item: { PK: 'user-456', limsId: 'PVS001' } })
-      }
-      return Promise.resolve({
-        Items: [{
-          submissionId: 'draft-001',
-          status: 'Draft',
-          userId: 'user-456',
-          submittedAt: '2026-10-20T00:00:00.000Z',
-          client: 'Acme Farm',
-          clinician: 'Dr Alice Morgan',
-          tests: []
-        }]
-      })
-    })
+    docClient.send.mockResolvedValue({ Item: { PK: 'user-456', limsId: 'PVS001' } })
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify([{
+      draftSubmissionId: 'draft-001',
+      submissionId: '',
+      status: 'Draft',
+      clientName: 'Acme Farm',
+      clinician: 'Dr Alice Morgan',
+      products: []
+    }]), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 
     const response = await server.inject({
       method: 'GET',
-      url: '/submissions?status=draft',
-      headers: { 'x-local-draft-owner-id': 'user-456' }
+      url: '/submissions?status=draft'
     })
 
     expect(response.statusCode).toBe(200)
@@ -83,6 +85,7 @@ describe('Backend API contracts', () => {
     expect(response.result.results[0]).toMatchObject({
       id: 'draft-001',
       statuses: ['Draft'],
+      isDraft: true,
       client: 'Acme Farm',
       clinician: 'Dr Alice Morgan'
     })

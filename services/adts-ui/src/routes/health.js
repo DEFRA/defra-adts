@@ -1,4 +1,5 @@
 import Joi from 'joi'
+import { constants } from 'node:http2'
 
 const health = (server) => {
   server.route([
@@ -7,6 +8,20 @@ const health = (server) => {
       path: '/health',
       handler: (_request, h) => {
         return h.response({ status: 'UP' })
+      }
+    },
+    {
+      method: 'GET',
+      path: '/connection_health/lims',
+      handler: async (_request, h) => {
+        try {
+          const response = await fetch(`${process.env.BACKEND_SERVICE_URL}/connection_health/lims`)
+          const body = await response.json().catch(() => ({ status: 'DOWN' }))
+          return h.response({ service: 'backend', ...body }).code(response.ok ? constants.HTTP_STATUS_OK : constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+        } catch (error) {
+          console.error('Error contacting backend: %s', error.message)
+          return h.response({ service: 'backend', status: 'DOWN' }).code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+        }
       }
     },
     {

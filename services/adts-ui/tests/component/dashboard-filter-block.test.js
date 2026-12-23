@@ -53,7 +53,7 @@ describe('Dashboard submission filters (DASH-12)', () => {
 
     it('renders the component heading and all required labels', () => {
       const html = renderSubmissionSearchForm(defaultFilteredValues)
-      expect(html).toMatch(/<h3[^>]*>\s*Filter submissions by\s*<\/h3>/)
+      expect(html).toMatch(/<h2[^>]*>\s*Filter submissions by\s*<\/h2>/)
       expect(html).toMatch(/<label[^>]*>\s*Client\s*<\/label>/)
       expect(html).toMatch(/<label[^>]*>\s*Clinician\s*<\/label>/)
       expect(html).toMatch(/<label[^>]*>\s*Status\s*<\/label>/)

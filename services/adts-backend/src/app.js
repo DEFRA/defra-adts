@@ -8,24 +8,20 @@ import { createDocumentClient } from './data/dynamo.js'
 import { getAnimalDetails } from './data/animalDetails.js'
 import { getCounties } from './data/counties.js'
 import { getSpecies } from './data/species.js'
-import { getDraft } from './data/drafts.js'
-import { getSubmissions } from './data/submissions.js'
 import { getLimsSubmissionReferences, getLimsSubmissions } from './data/limsSubmissions.js'
 import { createClientsHandler } from './handlers/clients.js'
-import { createPvsIdHandler } from './handlers/pvs-id.js'
+import { createPvsIdHandler, resolvePvsId } from './handlers/pvs-id.js'
 import { registerAuthentication } from './auth.js'
 import registerDraftRoutes from './routes/drafts.js'
 import registerAdminLookupRoutes from './routes/adminLookups.js'
 import registerAdminInformationMessageRoutes from './routes/adminInformationMessage.js'
 import { getMessage } from './data/informationMessage/repository.js'
 import { getAdminAccess } from './adminAccess.js'
-import { getLimsIdForCiId } from './data/ciLimsMapping.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const createDynamoClientGetter = (docClient) => {
   let dynamoClient = docClient
-
   return () => {
     dynamoClient ??= createDocumentClient()
     return dynamoClient
@@ -45,29 +41,6 @@ const createProxyGet = (routePath) => async (request, h) => {
     console.error('Error contacting submissions service:', error.message)
     return h.response({ error: 'Unable to reach submissions service' })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const resolvePvsId = async (request, h, getDynamoClient) => {
-  try {
-    const pvsId = await getLimsIdForCiId(
-      getDynamoClient(),
-      request.auth.credentials.subject
-    )
-    if (pvsId) {
-      return { pvsId }
-    }
-
-    return {
-      response: h.response({ error: 'No LIMS practice is associated with this account' })
-        .code(constants.HTTP_STATUS_FORBIDDEN)
-    }
-  } catch (error) {
-    console.error('Error retrieving CI-to-LIMS mapping:', error.message)
-    return {
-      response: h.response({ error: 'Unable to retrieve LIMS ID mapping' })
-        .code(constants.HTTP_STATUS_BAD_GATEWAY)
-    }
   }
 }
 
@@ -133,17 +106,25 @@ const registerConnectionHealthRoute = (server) => {
   })
 }
 
+const registerLimsConnectionHealthRoute = (server) => {
+  server.route({
+    method: 'GET',
+    path: '/connection_health/lims',
+    options: { auth: false },
+    handler: async (_request, h) => {
+      try {
+        const response = await fetch(`${process.env.SUBMISSIONS_SERVICE_URL}/health/lims`)
+        const body = await response.json().catch(() => ({ status: 'DOWN' }))
+        return h.response({ service: 'submissions-service', ...body }).code(response.ok ? constants.HTTP_STATUS_OK : constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+      } catch (error) {
+        console.error('Error contacting submissions service: %s', error.message)
+        return h.response({ service: 'submissions-service', status: 'DOWN' }).code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
+      }
+    }
+  })
+}
+
 const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
-  const status = request.query.status?.toLowerCase()
-  const ownerId = request.auth.credentials.ownerId
-  const shouldGetLims = status !== 'draft'
-  const shouldGetLocalDrafts = !status || status === 'show_all' || status === 'draft'
-
-  if (status === 'draft' && !ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
   const mapping = await resolvePvsId(request, h, getDynamoClient)
   if ('response' in mapping) {
     return mapping.response
@@ -151,14 +132,7 @@ const createSubmissionsHandler = (getDynamoClient) => async (request, h) => {
   const { pvsId } = mapping
 
   try {
-    const [limsResults, localDrafts] = await Promise.all([
-      shouldGetLims ? getLimsSubmissions(pvsId, request.query) : Promise.resolve([]),
-      shouldGetLocalDrafts && ownerId
-        ? getSubmissions(getDynamoClient(), ownerId, request.query)
-        : { results: [] }
-    ])
-    const results = [...localDrafts.results, ...limsResults]
-
+    const results = await getLimsSubmissions(pvsId, request.query)
     return h.response({ results, totalCount: results.length })
   } catch (error) {
     console.error('Error retrieving submissions:', error.message)
@@ -179,32 +153,6 @@ const createSubmissionReferencesHandler = (getDynamoClient) => async (request, h
   } catch (error) {
     console.error('Error retrieving submission references:', error.message)
     return h.response({ error: 'Unable to retrieve submission references' })
-      .code(constants.HTTP_STATUS_BAD_GATEWAY)
-  }
-}
-
-const createDraftHandler = (getDynamoClient) => async (request, h) => {
-  const ownerId = request.auth.credentials.ownerId
-  if (!ownerId) {
-    return h.response({ error: 'Local draft owner is not configured' })
-      .code(constants.HTTP_STATUS_SERVICE_UNAVAILABLE)
-  }
-
-  const mapping = await resolvePvsId(request, h, getDynamoClient)
-  if ('response' in mapping) {
-    return mapping.response
-  }
-
-  try {
-    const draft = await getDraft(getDynamoClient(), request.params.draftId, ownerId)
-    if (!draft) {
-      return h.response({ error: 'Draft not found' }).code(constants.HTTP_STATUS_NOT_FOUND)
-    }
-
-    return h.response(draft)
-  } catch (error) {
-    console.error('Error retrieving draft:', error.message)
-    return h.response({ error: 'Unable to retrieve draft' })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
   }
 }
@@ -244,11 +192,6 @@ const registerSubmissionsRoutes = (server, getDynamoClient) => {
         }
       },
       handler: createSubmissionReferencesHandler(getDynamoClient)
-    },
-    {
-      method: 'GET',
-      path: '/drafts/{draftId}',
-      handler: createDraftHandler(getDynamoClient)
     }
   ])
 }
@@ -347,6 +290,7 @@ const createServer = async ({ docClient } = {}) => {
   await registerAuthentication(server)
   registerStaticRoutes(server)
   registerConnectionHealthRoute(server)
+  registerLimsConnectionHealthRoute(server)
   registerSubmissionsRoutes(server, getDynamoClient)
   registerDraftRoutes(server, getDynamoClient)
   registerSpeciesRoute(server, getDynamoClient)

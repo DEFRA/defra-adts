@@ -307,7 +307,7 @@ const readJson = async (request) => {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-// The backend derives the displayed status from status, samplesOverdue, resultsAvailable and isDigital.
+// The LIMS status is displayed independently from results availability and sample alerts.
 const sampleRecord = (overrides) => ({
   draftSubmissionId: '',
   submissionId: '',
@@ -363,11 +363,12 @@ const variedSubmissions = () => {
 
 const seedSubmissions = () => {
   const seeded = [
-    sampleRecord({ submissionId: 'VI-26-900001', isDigital: false }), // In progress
+    sampleRecord({ submissionId: 'VI-26-900001', status: 'In Progress', isDigital: false }), // In progress, results unavailable
     sampleRecord({ submissionId: 'VI-26-900002' }), // Submitted
     sampleRecord({ submissionId: 'VI-26-900003', status: 'Cancelled' }),
     sampleRecord({ submissionId: 'VI-26-900004', samplesOverdue: true }),
-    sampleRecord({ submissionId: 'VI-26-900005', resultsAvailable: true }), // All tests complete
+    sampleRecord({ submissionId: 'VI-26-900005', status: 'tests_complete', resultsAvailable: true }),
+    sampleRecord({ submissionId: 'VI-26-900023', status: 'In Progress', isDigital: false, resultsAvailable: true }),
     ...variedSubmissions()
   ]
   for (const record of seeded) {
@@ -382,6 +383,23 @@ const resetState = () => {
   submissions.clear()
   requests.length = 0
   seedSubmissions()
+}
+
+// Drafts only hold product IDs, so list rows resolve the display details from the catalogue as LIMS does.
+const toListProduct = ({ productId, name, productType, animalSamples = [], sampleTypes = [] }) => {
+  const catalogProduct = products.find((product) => product.productId === productId)
+  const selectedSampleType = animalSamples.length > 0 || sampleTypes.length === 1
+    ? sampleTypes[0]?.sampleType
+    : undefined
+  const sampleType = catalogProduct?.sampleTypes
+    ?.find(({ sampleId }) => sampleId === selectedSampleType)?.sampleName ?? selectedSampleType
+
+  return {
+    productId,
+    name: name || catalogProduct?.name || '',
+    productType: productType || catalogProduct?.productType || '',
+    ...(sampleType && { sampleType })
+  }
 }
 
 seedSubmissions()
@@ -477,8 +495,8 @@ const handleGet = (endpoint, url, response) => {
           samplesOverdue: item.samplesOverdue ?? false,
           resultsAvailable: item.resultsAvailable ?? false,
           isDigital: item.isDigital ?? true,
-          numberSamples: item.numberSamples ?? null,
-          products: (item.products ?? []).map(({ productId, name = '', productType = '' }) => ({ productId, name, productType }))
+          numberSamples: item.numberSamples ?? (item.animals?.length || null),
+          products: (item.products ?? []).map(toListProduct)
         }))
       return sendJson(response, 200, records)
     }
@@ -493,7 +511,7 @@ const handleGet = (endpoint, url, response) => {
     case 'submissions/getDeliveryAddresses':
       return sendJson(response, 200, {
         singleAddress: {
-          address: { address1: 'Test Laboratory', address2: 'Test Road', address3: 'Test County, AA1 1AA', labEmail: 'lab@example.test', labId: 'LAB1', rmLicence: '' },
+          address: { address1: 'Test Laboratory', address2: 'Test Road', address3: 'Test County, AA1 1AA', labPhone: '01234 567890', labEmail: 'lab@example.test', labId: 'LAB1', rmLicence: '' },
           tests: []
         },
         separateAddresses: []
@@ -600,12 +618,13 @@ const server = createServer(async (request, response) => {
     }
 
     const id = payload.submissionDraftId
+    const now = new Date().toISOString()
     if (drafts.has(id)) {
       const draft = drafts.get(id)
-      drafts.set(id, { ...draft, status: 'Cancelled' })
+      drafts.set(id, { ...draft, status: 'Cancelled', changedStatusDate: now })
     } else if (submissions.has(id)) {
       const submission = submissions.get(id)
-      submissions.set(id, { ...submission, status: 'Cancelled' })
+      submissions.set(id, { ...submission, status: 'Cancelled', changedStatusDate: now })
     }
     return sendJson(response, 200, { hasErrors: false, errorMessages: [] })
   }

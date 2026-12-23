@@ -44,8 +44,10 @@ test.describe('Dashboard submission management', () => {
     await dashboard.submitSearch()
 
     await expect(page).toHaveURL(/\/results\?/)
-    await expect(dashboard.submissionCount).toHaveText('10 submissions matching criteria')
-    await expect(dashboard.submissionCards).toHaveCount(10)
+    // "Example Farm" is a shared test client used by many other specs, which may
+    // concurrently create additional draft submissions for it. Assert the known
+    // fixed submissions are present rather than an exact total count.
+    await expect(dashboard.submissionCount).toHaveText(/^\d+ submissions matching criteria$/)
 
     for (const { id, status } of [
       { id: 'VI-26-900001', status: 'In progress' },

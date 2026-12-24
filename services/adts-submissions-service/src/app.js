@@ -15,6 +15,7 @@ import { registerReportRoutes } from './routes/reports.js'
 import { registerDraftRoutes } from './routes/drafts.js'
 import { registerSubmissionActionRoutes } from './routes/submission-actions.js'
 import { logDiagnosticEvent } from './observability.js'
+import { logLimsStartupCheck } from './startup-check.js'
 import { createServiceError, normalizeLimsBusinessError, normalizeUpstreamStatus } from './errors.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -110,6 +111,10 @@ const createServer = async ({ config = loadConfig(), limsClient = createLimsClie
   })
 
   registerFailureLogging(server)
+  // A start event listener runs after start() has begun, so the check cannot delay or block startup.
+  server.events.on('start', async () => {
+    await logLimsStartupCheck(limsClient)
+  })
 
   await server.register([Inert])
   server.route({

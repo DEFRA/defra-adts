@@ -376,6 +376,29 @@ describe('client initialization', () => {
     expect(counter.textContent).toBe('979 characters remaining.')
   })
 
+  test('restores native maximum length after GOV.UK character-count initialization', async () => {
+    const textarea = { maxLength: -1 }
+    const characterCount = {
+      dataset: { maxlength: '1000' },
+      querySelector: jest.fn(() => textarea)
+    }
+    initAll.mockImplementationOnce(() => {
+      textarea.maxLength = -1
+    })
+    globalThis.document = {
+      body: {},
+      querySelector: jest.fn(() => null),
+      querySelectorAll: jest.fn((selector) =>
+        selector === '.govuk-character-count[data-maxlength]' ? [characterCount] : []
+      )
+    }
+
+    await import('../../src/client/all.js')
+
+    expect(initAll).toHaveBeenCalledTimes(1)
+    expect(textarea.maxLength).toBe(1000)
+  })
+
   test('formats CPH input while typing and preserves deletion at separators', async () => {
     const createCphInput = () => {
       const listeners = {}

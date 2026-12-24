@@ -14,6 +14,8 @@ import { createPvsIdHandler, resolvePvsId } from './handlers/pvs-id.js'
 import { registerAuthentication } from './auth.js'
 import registerDraftRoutes from './routes/drafts.js'
 import registerAdminLookupRoutes from './routes/adminLookups.js'
+import registerAdminInformationMessageRoutes from './routes/adminInformationMessage.js'
+import { getMessage } from './data/informationMessage/repository.js'
 import { getAdminAccess } from './adminAccess.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -210,6 +212,29 @@ const registerSpeciesRoute = (server, getDynamoClient) => {
   })
 }
 
+// Read-only view for signed-in users: only an enabled message is returned, and only the fields the home page shows.
+const registerInformationMessageRoute = (server, getDynamoClient) => {
+  server.route({
+    method: 'GET',
+    path: '/information-message',
+    handler: async (_request, h) => {
+      try {
+        const message = await getMessage(getDynamoClient())
+        if (!message?.displayOnLoginPage || !message.messageType) {
+          return h.response().code(constants.HTTP_STATUS_NO_CONTENT)
+        }
+
+        const { title, content, messageType } = message
+        return h.response({ title, content, messageType })
+      } catch (error) {
+        console.error('Error retrieving information message:', error.message)
+        return h.response({ error: 'Unable to retrieve information message' })
+          .code(constants.HTTP_STATUS_BAD_GATEWAY)
+      }
+    }
+  })
+}
+
 const registerCountiesRoute = (server, getDynamoClient) => {
   server.route({
     method: 'GET',
@@ -269,10 +294,12 @@ const createServer = async ({ docClient } = {}) => {
   registerSubmissionsRoutes(server, getDynamoClient)
   registerDraftRoutes(server, getDynamoClient)
   registerSpeciesRoute(server, getDynamoClient)
+  registerInformationMessageRoute(server, getDynamoClient)
   registerCountiesRoute(server, getDynamoClient)
   registerAnimalDetailsRoute(server, getDynamoClient)
   if (adminAccess.enabled) {
     registerAdminLookupRoutes(server, getDynamoClient)
+    registerAdminInformationMessageRoutes(server, getDynamoClient)
   }
 
   return server

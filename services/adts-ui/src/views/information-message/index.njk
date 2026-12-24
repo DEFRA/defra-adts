@@ -1,0 +1,71 @@
+{% extends "lookups/layout.njk" %}
+{% from "govuk/components/button/macro.njk" import govukButton %}
+{% from "govuk/components/character-count/macro.njk" import govukCharacterCount %}
+{% from "govuk/components/error-summary/macro.njk" import govukErrorSummary %}
+{% from "govuk/components/input/macro.njk" import govukInput %}
+{% from "govuk/components/radios/macro.njk" import govukRadios %}
+{% from "govuk/components/checkboxes/macro.njk" import govukCheckboxes %}
+{% from "govuk/components/notification-banner/macro.njk" import govukNotificationBanner %}
+
+{% block content %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      {% if errors.summary.length %}
+        {{ govukErrorSummary({ titleText: "There is a problem", errorList: errors.summary }) }}
+      {% endif %}
+
+      {% if confirmation %}
+        {{ govukNotificationBanner({ type: "success", text: confirmation }) }}
+      {% endif %}
+
+      <h1 class="govuk-heading-l">{{ heading }}</h1>
+
+      <form method="post" action="/information-message" novalidate>
+        <input type="hidden" name="mode" value="{{ mode }}">
+
+        {{ govukInput({
+          id: "title",
+          name: "title",
+          label: { text: "Title", classes: "govuk-label--s" },
+          value: values.title,
+          attributes: { maxlength: titleMaxLength },
+          errorMessage: { text: errors.byField.title } if errors.byField.title
+        }) }}
+
+        {{ govukCharacterCount({
+          id: "content",
+          name: "content",
+          maxlength: contentMaxLength,
+          rows: 5,
+          label: { text: "Content", classes: "govuk-label--s" },
+          value: values.content,
+          attributes: { maxlength: contentMaxLength },
+          errorMessage: { text: errors.byField.content } if errors.byField.content
+        }) }}
+
+        {{ govukRadios({
+          idPrefix: "messageType",
+          name: "messageType",
+          classes: "govuk-radios--inline",
+          fieldset: { legend: { text: "What type of message is this?", classes: "govuk-fieldset__legend--s" } },
+          errorMessage: { text: errors.byField.messageType } if errors.byField.messageType,
+          items: [
+            { value: "Information", text: "Information", checked: values.messageType == "Information" },
+            { value: "Error", text: "Error", checked: values.messageType == "Error" }
+          ]
+        }) }}
+
+        {{ govukCheckboxes({
+          idPrefix: "displayOnLoginPage",
+          name: "displayOnLoginPage",
+          items: [
+            { value: "true", text: "Display message on home page", checked: values.displayOnLoginPage }
+          ]
+        }) }}
+
+        {{ govukButton({ text: "Save changes", classes: "govuk-button--success", preventDoubleClick: true }) }}
+        <p class="govuk-body"><a class="govuk-link" href="/information-message">Cancel</a></p>
+      </form>
+    </div>
+  </div>
+{% endblock %}

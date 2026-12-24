@@ -20,6 +20,12 @@
       {% if account %}
         <p class="govuk-body">Signed in as {{ account.name }}</p>
       {% endif %}
+      {% if informationMessage %}
+        <div class="app-message app-message--{{ informationMessage.messageType | lower }}" data-testid="information-message">
+          <h2 class="govuk-heading-m">{{ informationMessage.title }}</h2>
+          <p class="govuk-body app-message__content">{{ informationMessage.content }}</p>
+        </div>
+      {% endif %}
       <h1 class="govuk-heading-m">New submission</h1>
       <p class="govuk-body">Start a new sick animal submission or healthy animal submission.</p>
       <div class="app-button-stack">

@@ -5,6 +5,7 @@ Super-admin pages for editing the DynamoDB reference data (age categories, clini
 - Pages: `adts-ui` at `/crud/` (menu), `/crud/N/edit`, `/crud/N/create`, `/crud/N/delete`
 - API: `adts-backend` at `/admin/lookups` (called only by `adts-ui`)
 - Design: `specs/004-lookup-data-admin/`
+- See also: [admin-information-message.md](./admin-information-message.md)
 
 ## `ADMIN_ACCESS_MODE`
 

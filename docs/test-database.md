@@ -80,7 +80,11 @@ Use one table for reference/configuration records. The partition key groups reco
 
 LIMS ID data provides a link between an authenticated ADTS user and their corresponding LIMS ID.
 
-This mapping is required during the login process so that the application can retrieve the LIMS ID associated with the authenticated user.
+This mapping is resolved during the login process so that the application can
+retrieve the LIMS ID associated with the authenticated user. When no mapping
+exists, the Backend creates a record from the authenticated identity with an
+empty `limsId`; access remains blocked until an administrator configures the
+LIMS ID.
 
 The primary access pattern is:
 
@@ -88,7 +92,8 @@ The primary access pattern is:
 |---|---|
 | Get LIMS ID by CI ID | Retrieve the LIMS ID associated with a specific authenticated user (CI ID). |
 
-The mapping is expected to be one-to-one, with each ADTS user associated with a single LIMS ID.
+The mapping is one-to-one, with each ADTS user having a single mapping record.
+The `limsId` may be empty while the organisation is awaiting configuration.
 
 ### Recommended Design
 
@@ -98,8 +103,11 @@ The user ID is used as the table's partition key, providing direct access to the
 
 | Attribute | DynamoDB type | Key | Purpose |
 |---|---|---|---|
-| `PK` | String | Partition Key | Unique identifier for the authenticated ADTS user (CI ID). |
-| `ciID` | String | — | Authenticated ADTS user's CI ID. |
+| `PK` | String | Partition Key | Unique identifier for the authenticated ADTS user (CI subject). |
+| `ciID` | String | — | Customer ID from the authenticated ADTS identity. |
+| `organisationId` | String | — | Current organisation from the authenticated identity. |
+| `firstName` | String | — | Authenticated user's first name. |
+| `lastName` | String | — | Authenticated user's last name. |
 | `limsId` | String | — | LIMS ID associated with the user. |
 
 This supports:
@@ -117,6 +125,9 @@ No sort key or secondary index is required because the table contains a single m
 {
   "PK": "USER-123",
   "ciID": "USER-123",
+  "organisationId": "ORG-456",
+  "firstName": "Alex",
+  "lastName": "Morgan",
   "limsId": "LIMS-456789"
 }
 ```

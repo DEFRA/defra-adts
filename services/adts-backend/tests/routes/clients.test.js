@@ -67,6 +67,58 @@ describe('GET /GetClients', () => {
     })
   })
 
+  test.each([
+    [
+      'a newly created mapping without a LIMS ID',
+      {},
+      'LIMS_ID_NOT_CONFIGURED',
+      'The organisation is not associated with a LIMS practice',
+      2
+    ],
+    [
+      'a mapping record without a LIMS ID',
+      { Item: { PK: 'USER-456' } },
+      'LIMS_ID_NOT_CONFIGURED',
+      'The organisation is not associated with a LIMS practice',
+      1
+    ]
+  ])('distinguishes %s', async (_description, result, code, error, calls) => {
+    docClient.send.mockResolvedValue(result)
+
+    const response = await server.inject({ method: 'GET', url: '/GetPvsId' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.result).toEqual({ code, error })
+    expect(docClient.send).toHaveBeenCalledTimes(calls)
+  })
+
+  test('creates a mapping record on a brand-new CI user first login and still returns LIMS_ID_NOT_CONFIGURED', async () => {
+    docClient.send.mockResolvedValue({})
+
+    const response = await server.inject({ method: 'GET', url: '/GetPvsId' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.result).toEqual({
+      code: 'LIMS_ID_NOT_CONFIGURED',
+      error: 'The organisation is not associated with a LIMS practice'
+    })
+    expect(docClient.send).toHaveBeenCalledTimes(2)
+    expect(docClient.send.mock.calls[0][0].constructor.name).toBe('GetCommand')
+    expect(docClient.send.mock.calls[1][0].constructor.name).toBe('PutCommand')
+    expect(docClient.send.mock.calls[1][0].input).toEqual({
+      TableName: 'adts-ci-lims-mapping',
+      Item: {
+        PK: 'USER-456',
+        ciID: 'USER-456',
+        organisationId: 'local-mock-organisation',
+        firstName: 'Local',
+        lastName: 'Mock User',
+        limsId: ''
+      },
+      ConditionExpression: 'attribute_not_exists(PK)'
+    })
+  })
+
   test('maps LIMS clients to form field names and resolves county names', async () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(limsClients), {
       status: 200,
@@ -172,7 +224,8 @@ describe('GET /GetClients', () => {
 
     expect(response.statusCode).toBe(403)
     expect(response.result).toEqual({
-      error: 'No LIMS practice is associated with this account'
+      code: 'LIMS_ID_NOT_CONFIGURED',
+      error: 'The organisation is not associated with a LIMS practice'
     })
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })

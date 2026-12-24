@@ -51,7 +51,26 @@ const providers = {
 
 const publicPaths = new Set(['/health', '/connection_health', '/connection_health/lims'])
 const FIRST_CLIENT_ERROR_STATUS_CODE = 400
+const UNAUTHORIZED_STATUS_CODE = 401
+const FORBIDDEN_STATUS_CODE = 403
+const NOT_FOUND_STATUS_CODE = 404
+const INTERNAL_SERVER_ERROR_STATUS_CODE = 500
 const STATUS_CODE_AFTER_SERVER_ERRORS = 600
+
+const ERROR_PAGE_CONTENT = {
+  [FIRST_CLIENT_ERROR_STATUS_CODE]: ['Bad request', 'The request could not be understood. Go back and try again.'],
+  [UNAUTHORIZED_STATUS_CODE]: ['You are not signed in', 'Your session is invalid or has expired. Sign in again to continue.'],
+  [FORBIDDEN_STATUS_CODE]: ['You do not have access', 'You do not have permission to view this page.'],
+  [NOT_FOUND_STATUS_CODE]: ['Page not found', 'If you typed the web address, check it is correct.']
+}
+
+const getErrorPageContent = (statusCode) => {
+  const [title, message] = ERROR_PAGE_CONTENT[statusCode] ?? [
+    'Sorry, there is a problem with the service',
+    'Try again later.'
+  ]
+  return { title, message }
+}
 
 // Local-only exception so a local OIDC stub can be used over plain HTTP.
 const isLocalInsecureAllowed = (provider) => {
@@ -158,6 +177,19 @@ export async function registerAuthentication (server) {
 
   server.ext('onPreResponse', (request, h) => {
     const response = request.response
+    if (response?.isBoom && request.url.pathname.startsWith('/auth/')) {
+      // Any failure while processing an authentication callback shows a safe error page.
+      console.error('Authentication callback failed:', response.message)
+      return h
+        .view('pvs-id-error.njk', {
+          title: 'Sign in failed',
+          message: 'There was a problem signing you in. Go back to the start page and try again.'
+        })
+        .code(response.output.statusCode >= FIRST_CLIENT_ERROR_STATUS_CODE
+          ? response.output.statusCode
+          : INTERNAL_SERVER_ERROR_STATUS_CODE)
+        .takeover()
+    }
     if (response?.isBoom) {
       const intended = response.output.statusCode
       if (
@@ -166,7 +198,7 @@ export async function registerAuthentication (server) {
         intended < STATUS_CODE_AFTER_SERVER_ERRORS
       ) {
         return h
-          .response(response.message || 'Error')
+          .view('pvs-id-error.njk', getErrorPageContent(intended))
           .code(intended)
           .takeover()
       }

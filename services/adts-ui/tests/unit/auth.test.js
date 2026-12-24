@@ -1,4 +1,5 @@
 import { describe, test, expect, afterEach, jest } from '@jest/globals'
+import Boom from '@hapi/boom'
 import Joi from 'joi'
 import createServer from '../../src/app.js'
 import { PVS_ID_SESSION_KEY } from '../../src/auth/pvsIdSession.js'
@@ -108,7 +109,26 @@ describe('unauthenticated access', () => {
     expect(session.result).toEqual({ subject: 'ci-user-123', pvsId: 'PVS001' })
   })
 
-  test('blocks the application when the signed-in user has no LIMS mapping', async () => {
+  test.each([
+    [
+      'does not resolve a LIMS practice',
+      { code: 'LIMS_ID_NOT_CONFIGURED' },
+      'Your organisation is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ],
+    [
+      'is forbidden with an unrecognised code',
+      { code: 'SOMETHING_ELSE' },
+      'Your account is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ],
+    [
+      'is forbidden without a code',
+      {},
+      'Your account is not associated with a LIMS practice',
+      'Please contact your organisation administrator for help.'
+    ]
+  ])('shows a specific error page when the signed-in user %s', async (_case, error, title, message) => {
     setEnv({
       NODE_ENV: 'development',
       AUTH_PROVIDER: 'defra-id',
@@ -130,9 +150,7 @@ describe('unauthenticated access', () => {
       }
     })
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ error: 'No LIMS practice is associated with this account' }), {
-        status: 403
-      })
+      new Response(JSON.stringify(error), { status: 403 })
     )
     const login = await server.inject({ method: 'GET', url: '/auth/test-login' })
     const loginCookie = login.headers['set-cookie'].map((value) => value.split(';')[0]).join('; ')
@@ -143,9 +161,73 @@ describe('unauthenticated access', () => {
     })
 
     expect(landing.statusCode).toBe(403)
-    expect(landing.result).toEqual({
-      error: 'Your account is not associated with a LIMS practice'
+    expect(landing.headers['content-type']).toContain('text/html')
+    expect(landing.payload).toContain(`<h1 class="govuk-heading-l">${title}</h1>`)
+    expect(landing.payload).toContain(message)
+  })
+
+  test('shows an error page when the LIMS ID lookup fails', async () => {
+    setEnv({
+      NODE_ENV: 'development',
+      AUTH_PROVIDER: 'defra-id',
+      AUTH_MODE: 'mock',
+      SESSION_SECRET: liveEnv.SESSION_SECRET,
+      BACKEND_SERVICE_URL: 'http://localhost:3200'
     })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/auth/test-login',
+      handler: (request, h) => {
+        request.yar.set('auth', {
+          isAuthenticated: true,
+          subject: 'ci-user-123',
+          token: 'test-access-token'
+        })
+        return h.response('signed in')
+      }
+    })
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Unavailable', { status: 502 }))
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+    const login = await server.inject({ method: 'GET', url: '/auth/test-login' })
+    const loginCookie = login.headers['set-cookie'].map((value) => value.split(';')[0]).join('; ')
+
+    const landing = await server.inject({ method: 'GET', url: '/', headers: { cookie: loginCookie } })
+
+    expect(landing.statusCode).toBe(502)
+    expect(landing.headers['content-type']).toContain('text/html')
+    expect(landing.payload).toContain('Unable to retrieve your practice details')
+    expect(consoleError).toHaveBeenCalledWith(
+      'Error retrieving LIMS ID for authenticated user:',
+      'LIMS ID lookup failed with status: 502'
+    )
+  })
+
+  test.each([
+    [401, 'You are not signed in'],
+    [403, 'You do not have access'],
+    [404, 'Page not found'],
+    [500, 'Sorry, there is a problem with the service']
+  ])('renders an error page for a %i error', async (status, title) => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/test-error',
+      handler: () => {
+        throw Boom.boomify(new Error('internal-detail'), { statusCode: status })
+      }
+    })
+
+    const response = await server.inject({ method: 'GET', url: '/test-error' })
+
+    expect(response.statusCode).toBe(status)
+    expect(response.payload).toContain(title)
+    expect(response.payload).not.toContain('internal-detail')
   })
 
   test.each(['/health', '/assets/css/application.css'])('does not redirect %s', async (url) => {
@@ -261,6 +343,81 @@ describe('unauthenticated access', () => {
     await expect(createServer()).rejects.toThrow(
       'Missing live authentication configuration: DEFRA_ID_POLICY'
     )
+  })
+
+  test('handles an unexpected authentication callback error gracefully', async () => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/auth/test/callback',
+      handler: () => {
+        throw new Error('token exchange exploded: secret-detail')
+      }
+    })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/auth/test/callback' })
+
+    expect(response.statusCode).toBe(500)
+    expect(response.payload).toContain('Sign in failed')
+    expect(response.payload).not.toContain('secret-detail')
+    expect(consoleError).toHaveBeenCalledWith(
+      'Authentication callback failed:',
+      'token exchange exploded: secret-detail'
+    )
+  })
+
+  test('preserves the intended 4xx status for a Boom error on an auth callback path', async () => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/auth/test/callback',
+      handler: () => {
+        throw Boom.boomify(new Error('invalid state parameter'), { statusCode: 403 })
+      }
+    })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/auth/test/callback' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.payload).toContain('Sign in failed')
+    expect(response.payload).not.toContain('invalid state parameter')
+    expect(consoleError).toHaveBeenCalledWith('Authentication callback failed:', 'invalid state parameter')
+  })
+
+  test('does not treat a path merely containing /auth/ as an authentication callback', async () => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/not-auth/x',
+      handler: () => {
+        throw Boom.boomify(new Error('unexpected failure'), { statusCode: 403 })
+      }
+    })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/not-auth/x' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.payload).toContain('You do not have access')
+    expect(response.payload).not.toContain('Sign in failed')
+    expect(consoleError).not.toHaveBeenCalledWith('Authentication callback failed:', expect.anything())
   })
 
   test('returns Boom errors with their intended HTTP status', async () => {

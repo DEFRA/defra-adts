@@ -25,9 +25,13 @@ All tables use on-demand billing (`PAY_PER_REQUEST`), which is the local equival
 
 | Key | Attribute | Notes |
 |-----|-----------|-------|
-| Partition key | `PK` (String) | The authenticated CI user identifier |
+| Partition key | `PK` (String) | The authenticated CI subject |
 
-Attributes: `ciID`, `limsId`. No indexes. The Backend uses this mapping to obtain the trusted LIMS practice ID for draft operations; a browser-supplied `pvsId` is not trusted.
+Attributes: `ciID` (customer ID), `organisationId`, `firstName`, `lastName`, `limsId`. New
+users are created with an empty `limsId` when they first authenticate. No
+indexes. The Backend uses this mapping to obtain the trusted LIMS practice ID
+for draft operations; a browser-supplied `pvsId` is not trusted. Users remain
+blocked until `limsId` is configured.
 
 ## Synthetic fixtures
 

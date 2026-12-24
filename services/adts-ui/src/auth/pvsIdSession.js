@@ -4,6 +4,12 @@ import { fetchFromBackend } from '../backend/auth.js'
 export const PVS_ID_SESSION_KEY = 'pvsId'
 const publicPaths = new Set(['/health', '/connection_health'])
 const practiceDetailsError = 'Unable to retrieve your practice details'
+const pvsIdErrors = {
+  LIMS_ID_NOT_CONFIGURED: {
+    title: 'Your organisation is not associated with a LIMS practice',
+    message: 'Please contact your organisation administrator for help.'
+  }
+}
 
 const shouldSkipPvsIdLookup = (request) => {
   const pathname = request.url.pathname
@@ -40,7 +46,8 @@ const fetchPvsId = async (request) => {
   )
 
   if (response.status === constants.HTTP_STATUS_FORBIDDEN) {
-    return { forbidden: true }
+    const forbiddenBody = await response.json()
+    return { forbidden: true, code: forbiddenBody?.code }
   }
   if (!response.ok) {
     throw new Error(`LIMS ID lookup failed with status: ${response.status}`)
@@ -69,13 +76,20 @@ export const createPvsIdSessionHook = (getAuthSession) => async (request, h) => 
     lookup = await fetchPvsId(request)
   } catch (error) {
     console.error('Error retrieving LIMS ID for authenticated user:', error.message)
-    return h.response({ error: practiceDetailsError })
+    return h.view('pvs-id-error.njk', {
+      title: practiceDetailsError,
+      message: 'There was a problem retrieving your practice details. Try again later.'
+    })
       .code(constants.HTTP_STATUS_BAD_GATEWAY)
       .takeover()
   }
 
   if (lookup.forbidden) {
-    return h.response({ error: 'Your account is not associated with a LIMS practice' })
+    const error = pvsIdErrors[lookup.code] ?? {
+      title: 'Your account is not associated with a LIMS practice',
+      message: 'Please contact your organisation administrator for help.'
+    }
+    return h.view('pvs-id-error.njk', error)
       .code(constants.HTTP_STATUS_FORBIDDEN)
       .takeover()
   }

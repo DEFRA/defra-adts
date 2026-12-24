@@ -262,6 +262,48 @@ describe('backend OIDC authentication', () => {
     await expect(verifyAccessToken(token, [provider])).rejects.toThrow(error)
   })
 
+  test('rejects a token with a matching relationship string that is not a well-formed id:org value', async () => {
+    const { token, provider } = await createSignedToken({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: ['relationship-123']
+    })
+
+    await expect(verifyAccessToken(token, [provider]))
+      .rejects.toThrow('Organisation ID is missing for current relationship relationship-123')
+  })
+
+  test('rejects a whitespace-only organisation ID with a TypeError', async () => {
+    const { token, provider } = await createSignedToken({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: '   '
+      }]
+    })
+
+    await expect(verifyAccessToken(token, [provider])).rejects.toThrow(TypeError)
+    await expect(verifyAccessToken(token, [provider]))
+      .rejects.toThrow('Organisation ID is missing for current relationship relationship-123')
+  })
+
+  test('defaults roles to an empty array when the claim is omitted', async () => {
+    const { token, provider } = await createSignedToken({
+      id: 'customer-123',
+      email: 'alex.morgan@example.test',
+      currentRelationshipId: 'relationship-123',
+      relationships: [{
+        relationshipId: 'relationship-123',
+        organisationId: 'organisation-456'
+      }]
+    })
+
+    await expect(verifyAccessToken(token, [provider])).resolves.toMatchObject({ roles: [] })
+  })
+
   test('exposes the configured authentication mode to route handlers', async () => {
     const restoreEnvironment = setLiveAuthEnvironment()
     const fetchMock = mockDiscoveryFetch()

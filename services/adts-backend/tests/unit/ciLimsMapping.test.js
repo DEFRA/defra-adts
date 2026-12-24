@@ -129,4 +129,21 @@ describe('CI-to-LIMS mapping', () => {
       .rejects.toThrow('Authenticated customer ID is required to create a LIMS mapping')
     expect(docClient.send).toHaveBeenCalledTimes(1)
   })
+
+  test('ignores any limsId supplied on the identity when creating a new mapping record', async () => {
+  const docClient = { send: jest.fn().mockResolvedValue({}) }
+  const identity = {
+    subject: 'ci-user-unknown',
+    customerId: 'customer-456',
+    organisationId: 'organisation-789',
+    firstName: 'Alex',
+    lastName: 'Morgan',
+    limsId: 'INJECTED-LIMS-ID'
+  }
+
+  await expect(getLimsMappingForCiId(docClient, identity)).resolves.toEqual({
+    status: 'created'
+  })
+  expect(docClient.send.mock.calls[1][0].input.Item.limsId).toBe('')
+})
 })

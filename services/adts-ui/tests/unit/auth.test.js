@@ -188,6 +188,7 @@ describe('unauthenticated access', () => {
       }
     })
     jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('Unavailable', { status: 502 }))
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
     const login = await server.inject({ method: 'GET', url: '/auth/test-login' })
     const loginCookie = login.headers['set-cookie'].map((value) => value.split(';')[0]).join('; ')
 
@@ -196,6 +197,10 @@ describe('unauthenticated access', () => {
     expect(landing.statusCode).toBe(502)
     expect(landing.headers['content-type']).toContain('text/html')
     expect(landing.payload).toContain('Unable to retrieve your practice details')
+    expect(consoleError).toHaveBeenCalledWith(
+      'Error retrieving LIMS ID for authenticated user:',
+      'LIMS ID lookup failed with status: 502'
+    )
   })
 
   test.each([
@@ -355,12 +360,65 @@ describe('unauthenticated access', () => {
         throw new Error('token exchange exploded: secret-detail')
       }
     })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
 
     const response = await server.inject({ method: 'GET', url: '/auth/test/callback' })
 
     expect(response.statusCode).toBe(500)
     expect(response.payload).toContain('Sign in failed')
     expect(response.payload).not.toContain('secret-detail')
+    expect(consoleError).toHaveBeenCalledWith(
+      'Authentication callback failed:',
+      'token exchange exploded: secret-detail'
+    )
+  })
+
+  test('preserves the intended 4xx status for a Boom error on an auth callback path', async () => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/auth/test/callback',
+      handler: () => {
+        throw Boom.boomify(new Error('invalid state parameter'), { statusCode: 403 })
+      }
+    })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/auth/test/callback' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.payload).toContain('Sign in failed')
+    expect(response.payload).not.toContain('invalid state parameter')
+    expect(consoleError).toHaveBeenCalledWith('Authentication callback failed:', 'invalid state parameter')
+  })
+
+  test('does not treat a path merely containing /auth/ as an authentication callback', async () => {
+    setEnv({
+      AUTH_MODE: 'mock',
+      NODE_ENV: 'test',
+      SESSION_SECRET: liveEnv.SESSION_SECRET
+    })
+    server = await createServer()
+    server.route({
+      method: 'GET',
+      path: '/not-auth/x',
+      handler: () => {
+        throw Boom.boomify(new Error('unexpected failure'), { statusCode: 403 })
+      }
+    })
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {})
+
+    const response = await server.inject({ method: 'GET', url: '/not-auth/x' })
+
+    expect(response.statusCode).toBe(403)
+    expect(response.payload).toContain('You do not have access')
+    expect(response.payload).not.toContain('Sign in failed')
+    expect(consoleError).not.toHaveBeenCalledWith('Authentication callback failed:', expect.anything())
   })
 
   test('returns Boom errors with their intended HTTP status', async () => {

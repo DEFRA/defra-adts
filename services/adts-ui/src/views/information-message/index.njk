@@ -28,6 +28,7 @@
           name: "title",
           label: { text: "Title", classes: "govuk-label--s" },
           value: values.title,
+          attributes: { maxlength: titleMaxLength },
           errorMessage: { text: errors.byField.title } if errors.byField.title
         }) }}
 

@@ -116,7 +116,7 @@ jobs:
             MATRIX=$MATRIX"\"run-format-check\": false,"
             MATRIX=$MATRIX"\"run-tests\": true,"
             MATRIX=$MATRIX"\"run-sonarqube-scan\": true,"
-            MATRIX=$MATRIX"\"test-command\": \"npm run test:coverage && npm run test:integration\","
+            MATRIX=$MATRIX"\"test-command\": \"npm run test:coverage && npm run test:accessibility && npm run test:integration\","
             MATRIX=$MATRIX"\"build-command\": \"npm run build\","
             MATRIX=$MATRIX"\"sonar-token\": \"SONAR_TOKEN\","
             MATRIX=$MATRIX"\"sonarqube-scan-directory\": \".\","

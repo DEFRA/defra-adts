@@ -108,6 +108,10 @@
     margin-bottom: govuk-spacing(4);
   }
 
+  &__content {
+    white-space: pre-line;
+  }
+
   .govuk-body:last-child {
     margin-bottom: 0;
   }

@@ -28,14 +28,19 @@ const selectExampleFarmClient = async (page) => {
   await expect(page).toHaveURL(/\/submission-02-species$/)
 }
 
+const selectSpecies = async (page) => {
+  const species = page.getByLabel('Species')
+  await species.fill('Cattle')
+  await page.getByRole('option', { name: 'Cattle', exact: true }).click()
+}
+
 export const completeExistingClientJourney = async (page) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Sick animal submission', exact: true }).click()
   await expect(page).toHaveURL(/\/submission-01-client-details$/)
   await selectExampleFarmClient(page)
 
-  await page.getByRole('combobox', { name: 'Species' }).fill('Cattle')
-  await page.getByRole('option', { name: 'Cattle', exact: true }).click()
+  await selectSpecies(page)
   await page.getByRole('button', { name: 'Continue' }).click()
 
   await expect(page).toHaveURL(/\/submission-02-animal-details$/)
@@ -51,9 +56,7 @@ export const test = base.extend({
     await page.goto('/submission-01-client-details')
     await selectExampleFarmClient(page)
     await expect(page.getByText('Example Farm').first()).toBeVisible()
-    const species = page.getByRole('combobox', { name: 'Species' })
-    await species.fill('Cattle')
-    await page.getByRole('option', { name: 'Cattle', exact: true }).click()
+    await selectSpecies(page)
     await page.getByRole('button', { name: 'Continue' }).click()
     await expect(page).toHaveURL(/\/submission-02-animal-details$/)
     await use(page)

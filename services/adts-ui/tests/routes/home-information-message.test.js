@@ -41,6 +41,12 @@ describe('home page information message', () => {
     expect(html).toContain('a &amp; b')
   })
 
+  test('preserves line breaks in the displayed message', async () => {
+    const html = await home(message({ title: 'Outage', content: 'Line one\nLine two', messageType: 'Information' }))
+
+    expect(html).toContain('<p class="govuk-body app-message__content">Line one\nLine two</p>')
+  })
+
   test.each([
     ['no message is enabled', async () => new Response(null, { status: constants.HTTP_STATUS_NO_CONTENT })],
     ['the backend returns an error', message({ error: 'x' }, constants.HTTP_STATUS_BAD_GATEWAY)],

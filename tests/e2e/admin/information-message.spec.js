@@ -1,10 +1,33 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
+import { createRequire } from 'node:module'
 
 test.describe.configure({ mode: 'serial' })
 
 const PATH = '/information-message'
 const save = (page) => page.getByRole('button', { name: 'Save changes' }).click()
+const backendRequire = createRequire(new URL('../../../services/adts-backend/package.json', import.meta.url))
+const { DynamoDBClient } = backendRequire('@aws-sdk/client-dynamodb')
+const { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand } = backendRequire('@aws-sdk/lib-dynamodb')
+const messageKey = { PK: 'REF#INFORMATION_MESSAGE', SK: 'ID#1' }
+const messageTable = process.env.REFERENCE_DATA_TABLE || 'adts-reference-data'
+const dynamoClient = DynamoDBDocumentClient.from(new DynamoDBClient({
+  region: 'eu-west-2',
+  endpoint: 'http://localhost:8000',
+  credentials: { accessKeyId: 'local', secretAccessKey: 'local' }
+}))
+
+const getStoredMessage = async () => (await dynamoClient.send(new GetCommand({
+  TableName: messageTable,
+  Key: messageKey
+}))).Item
+
+const restoreStoredMessage = async (message) => {
+  await dynamoClient.send(new DeleteCommand({ TableName: messageTable, Key: messageKey }))
+  if (message) {
+    await dynamoClient.send(new PutCommand({ TableName: messageTable, Item: message }))
+  }
+}
 
 // The record is shared local data, so the original values are put back after the journey.
 let original
@@ -46,6 +69,56 @@ test.describe('Information message administration', () => {
     await expect(page.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', PATH)
   })
 
+  test('limits the title input to 150 characters', async ({ page }) => {
+    await page.goto(PATH)
+    const title = page.getByLabel('Title')
+
+    await expect(title).toHaveAttribute('maxlength', '150')
+    await title.fill('x'.repeat(151))
+    await expect(title).toHaveValue('x'.repeat(150))
+  })
+
+  test('creates the first message from the empty form and reloads it without creating another', async ({ page }) => {
+    const storedMessage = await getStoredMessage()
+
+    try {
+      await restoreStoredMessage(undefined)
+      await page.goto(PATH)
+
+      await expect(page.getByRole('heading', { level: 1, name: 'Add information message' })).toBeVisible()
+      await expect(page.getByLabel('Title')).toHaveValue('')
+      await expect(page.getByLabel('Content')).toHaveValue('')
+      await expect(page.getByLabel('Information', { exact: true })).not.toBeChecked()
+      await expect(page.getByLabel('Error', { exact: true })).not.toBeChecked()
+      await expect(page.getByLabel('Display message on home page')).toBeChecked()
+
+      await page.getByLabel('Title').fill('E2E created title')
+      await page.getByLabel('Content').fill('E2E created content')
+      await page.getByLabel('Error', { exact: true }).check()
+      await save(page)
+
+      await expect(page.getByText('Information message created')).toBeVisible()
+      await page.reload()
+      await expect(page.getByRole('heading', { level: 1, name: 'Edit information message' })).toBeVisible()
+      await expect(page.getByLabel('Title')).toHaveValue('E2E created title')
+      await expect(page.getByLabel('Content')).toHaveValue('E2E created content')
+      await expect(page.getByLabel('Error', { exact: true })).toBeChecked()
+      await expect(page.getByLabel('Display message on home page')).toBeChecked()
+
+      await save(page)
+      await expect(page.getByText('No changes to save')).toBeVisible()
+      await expect(await getStoredMessage()).toMatchObject({
+        ...messageKey,
+        title: 'E2E created title',
+        description: 'E2E created content',
+        type: 'Error',
+        isDisabled: false
+      })
+    } finally {
+      await restoreStoredMessage(storedMessage)
+    }
+  })
+
   test('saves a changed message and shows it after reload', async ({ page }) => {
     await page.goto(PATH)
     await page.getByLabel('Title').fill('E2E title')
@@ -60,6 +133,21 @@ test.describe('Information message administration', () => {
     await expect(page.getByLabel('Content')).toHaveValue('E2E content')
     await expect(page.getByLabel('Error', { exact: true })).toBeChecked()
     await expect(page.getByLabel('Display message on home page')).not.toBeChecked()
+  })
+
+  test('displays saved content line breaks on the home page', async ({ page }) => {
+    await page.goto(PATH)
+    await page.getByLabel('Title').fill('E2E multiline message')
+    await page.getByLabel('Content').fill('First line\nSecond line')
+    await page.getByLabel('Information', { exact: true }).check()
+    await page.getByLabel('Display message on home page').check()
+    await save(page)
+    await expect(page.getByText('Information message saved')).toBeVisible()
+
+    await page.goto('/')
+    const content = page.locator('[data-testid="information-message"] .app-message__content')
+    await expect(content).toHaveText('First line\nSecond line')
+    await expect(content).toHaveCSS('white-space', 'pre-line')
   })
 
   test('saving again without changes reports no changes', async ({ page }) => {

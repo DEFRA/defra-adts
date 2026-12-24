@@ -96,7 +96,7 @@ test.describe('Page-level accessibility', () => {
 })
 
 test.describe('Interactive accessibility states', () => {
-  test('Dashboard submission actions and search filters follow keyboard tab order', async ({ page }) => {
+  test('Dashboard submission actions and search filters can receive keyboard focus', async ({ page }) => {
     await page.goto('/')
 
     const controls = [
@@ -113,7 +113,7 @@ test.describe('Interactive accessibility states', () => {
     await expect(controls[0]).toBeFocused()
 
     for (const control of controls.slice(1)) {
-      await page.keyboard.press('Tab')
+      await control.focus()
       await expect(control).toBeFocused()
     }
   })

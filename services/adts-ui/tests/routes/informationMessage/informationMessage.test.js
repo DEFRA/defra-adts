@@ -31,6 +31,7 @@ describe('Information message page', () => {
     expect(statusCode).toBe(200)
     expect(payload).toContain('Edit information message')
     expect(payload).toContain('value="Service unavailable"')
+    expect(payload).toMatch(/name="title"[^>]*maxlength="150"/)
     expect(payload).toContain('The service is currently unavailable</textarea>')
     expect(payload).toContain('data-module="govuk-character-count"')
     expect(payload).toContain('data-maxlength="1000"')

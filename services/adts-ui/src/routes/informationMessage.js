@@ -5,6 +5,7 @@ const CONFIRMATION_KEY = 'informationMessageConfirmation'
 const BAD_REQUEST = 400
 const BAD_GATEWAY = 502
 const SERVICE_UNAVAILABLE = 503
+const TITLE_MAX_LENGTH = 150
 const CONTENT_MAX_LENGTH = 1000
 const MESSAGE_TYPES = ['Information', 'Error']
 const MODES = ['add', 'edit']
@@ -43,6 +44,7 @@ const render = (h, { mode, values, errors = noErrors(), confirmation, notice, st
     heading,
     mode,
     values,
+    titleMaxLength: TITLE_MAX_LENGTH,
     contentMaxLength: CONTENT_MAX_LENGTH,
     errors: { ...errors, summary },
     confirmation

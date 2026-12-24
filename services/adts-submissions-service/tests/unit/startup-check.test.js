@@ -37,3 +37,21 @@ describe('LIMS startup check', () => {
     expect(logged(logger, 'error').errorCategory).toBe('upstream_timeout')
   })
 })
+
+describe('LIMS startup check wiring', () => {
+  test('runs once when the server starts', async () => {
+    const { default: createServer } = await import('../../src/app.js')
+    const { loadConfig } = await import('../../src/config.js')
+    const request = jest.fn(async () => ({ ok: true, status: 200 }))
+    const info = jest.spyOn(console, 'info').mockImplementation(() => {})
+    process.env.PORT = '0'
+
+    const server = await createServer({ config: loadConfig(), limsClient: { request } })
+    await server.start()
+    await server.stop()
+
+    expect(request).toHaveBeenCalledWith('general/getpingOK')
+    expect(info).toHaveBeenCalledTimes(1)
+    info.mockRestore()
+  })
+})

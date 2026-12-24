@@ -10,6 +10,12 @@ const createClient = (fetchImpl, overrides = {}) => createLimsClient({
 })
 
 describe('LIMS client', () => {
+  test('resolves the full URL for a path including the prefix', () => {
+    const client = createClient(jest.fn())
+    expect(client.resolveUrl('general/getpingOK').href).toBe('https://lims.example.test/lims/api/general/getpingOK')
+    expect(() => client.resolveUrl('//evil.test')).toThrow(TypeError)
+  })
+
   afterEach(() => {
     jest.restoreAllMocks()
     jest.useRealTimers()

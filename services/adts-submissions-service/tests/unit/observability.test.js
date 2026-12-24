@@ -44,4 +44,19 @@ describe('diagnostic logging', () => {
     expect(record.event).toBe('service.operation')
     expect(record).not.toHaveProperty('correlationId')
   })
+
+  test('logs a plain URL but drops URLs carrying credentials or query strings', () => {
+    const logger = { info: jest.fn() }
+    const log = (url) => logDiagnosticEvent(logger, { event: 'lims.startup_check', url })
+
+    log('https://lims.example.test/api/ping')
+    log('https://user:pass@lims.example.test/api/ping')
+    log('https://lims.example.test/api/ping?token=secret')
+    log('not a url')
+    log('ftp://lims.example.test/ping')
+
+    const records = logger.info.mock.calls.map(([line]) => JSON.parse(line))
+    expect(records[0].url).toBe('https://lims.example.test/api/ping')
+    expect(records.slice(1).every((record) => !('url' in record))).toBe(true)
+  })
 })

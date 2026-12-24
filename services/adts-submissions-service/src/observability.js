@@ -19,15 +19,23 @@ const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
 const isCorrelationId = (value) => typeof value === 'string' && uuidPattern.test(value)
 const isStatusCode = (value) => Number.isInteger(value) && value >= MIN_HTTP_STATUS && value <= MAX_HTTP_STATUS
+const isDiagnosticUrl = (value) => {
+  if (typeof value !== 'string' || !URL.canParse(value)) {
+    return false
+  }
+  const url = new URL(value)
+  return ['http:', 'https:'].includes(url.protocol) && !(url.username || url.password || url.search || url.hash)
+}
 const isErrorCode = (value) => typeof value === 'string' && errorCodePattern.test(value)
 
 // Only values that pass their validator are copied, so unvalidated input never reaches the log.
-const optionalFields = ({ correlationId, statusCode, errorCategory, errorCode }) => {
+const optionalFields = ({ correlationId, statusCode, errorCategory, errorCode, url }) => {
   const candidates = [
     ['correlationId', correlationId, isCorrelationId],
     ['statusCode', statusCode, isStatusCode],
     ['errorCategory', errorCategory, (value) => errorCategories.has(value)],
-    ['errorCode', errorCode, isErrorCode]
+    ['errorCode', errorCode, isErrorCode],
+    ['url', url, isDiagnosticUrl]
   ]
 
   return Object.fromEntries(

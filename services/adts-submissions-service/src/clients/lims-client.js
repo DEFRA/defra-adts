@@ -98,7 +98,7 @@ export const createLimsClient = ({
     validateRelativePath(normalizedPrefix)
   }
 
-  const request = async (path, { method = 'GET', query, body, headers = {} } = {}) => {
+  const resolveUrl = (path) => {
     validateRelativePath(path)
 
     const normalizedPath = normalizePath(path)
@@ -109,6 +109,11 @@ export const createLimsClient = ({
       throw new TypeError('LIMS request must remain within the configured origin')
     }
 
+    return url
+  }
+
+  const request = async (path, { method = 'GET', query, body, headers = {} } = {}) => {
+    const url = resolveUrl(path)
     appendQuery(url, query)
 
     const requestHeaders = {
@@ -149,5 +154,5 @@ export const createLimsClient = ({
     }
   }
 
-  return { request }
+  return { request, resolveUrl }
 }

@@ -30,6 +30,7 @@ jobs:
       submissions_service: ${{ steps.filter.outputs.submissions_service }}
       any_service: ${{ steps.filter.outputs.any_service }}
       e2e_tests: ${{ steps.filter.outputs.e2e_tests }}
+      visual_tests: ${{ steps.filter.outputs.visual_tests }}
 
     steps:
       - name: Check out repository
@@ -79,6 +80,17 @@ jobs:
               - '.github/workflows/_e2e-tests.yml'
               - '.github/workflows/visual-baselines.yml'
 
+            # The visual suite runs the UI against a mocked backend, so only UI
+            # and visual test changes can affect screenshots.
+            visual_tests:
+              - 'services/adts-ui/**'
+              - 'tests/e2e/visual/**'
+              - 'playwright.visual.config.js'
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/_e2e-tests.yml'
+              - '.github/workflows/visual-baselines.yml'
+
       - name: Display change detection results
         shell: bash
         env:
@@ -87,6 +99,7 @@ jobs:
           SUBMISSIONS_CHANGED: ${{ steps.filter.outputs.submissions_service }}
           ANY_CHANGED: ${{ steps.filter.outputs.any_service }}
           E2E_CHANGED: ${{ steps.filter.outputs.e2e_tests }}
+          VISUAL_CHANGED: ${{ steps.filter.outputs.visual_tests }}
         run: |
           set -euo pipefail
 
@@ -95,6 +108,7 @@ jobs:
           echo "ADTS Submissions service changed: ${SUBMISSIONS_CHANGED}"
           echo "ADTS Any service changed: ${ANY_CHANGED}"
           echo "ADTS e2e service changes: ${E2E_CHANGED}"
+          echo "ADTS visual test changes: ${VISUAL_CHANGED}"
 
   set_service_matrix:
     runs-on: ubuntu-latest
@@ -233,6 +247,8 @@ jobs:
        }}
 
     uses: ./.github/workflows/_e2e-tests.yml
+    with:
+      run-visual-tests: ${{ needs.detect_changes.outputs.visual_tests == 'true' }}
 
   # Run container build for all services in the matrix
   build_containers:

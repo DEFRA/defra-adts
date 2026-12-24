@@ -2,6 +2,11 @@ name: End to End Testing
 
 on:
   workflow_call:
+    inputs:
+      run-visual-tests:
+        description: Run visual regression tests (only needed when UI or visual test files change)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -41,12 +46,12 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Install Firefox and WebKit for visual checks
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && inputs.run-visual-tests
         run: npx playwright install --with-deps firefox webkit
 
       - name: Check for complete Ubuntu visual baselines
         id: visual_baselines
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && inputs.run-visual-tests
         shell: bash
         run: |
           dashboard_snapshot_dir="tests/e2e/visual/dashboard-layout.spec.js-snapshots"
@@ -86,17 +91,17 @@ jobs:
 
       - name: Bootstrap Ubuntu visual baselines when missing
         id: visual_baseline_bootstrap
-        if: github.event_name == 'pull_request' && steps.visual_baselines.outputs.ready != 'true'
+        if: github.event_name == 'pull_request' && inputs.run-visual-tests && steps.visual_baselines.outputs.ready != 'true'
         run: npm run test:e2e:visual -- --update-snapshots
 
       - name: Require reviewed Ubuntu visual baselines
-        if: github.event_name == 'pull_request' && steps.visual_baseline_bootstrap.outcome == 'success'
+        if: github.event_name == 'pull_request' && inputs.run-visual-tests && steps.visual_baseline_bootstrap.outcome == 'success'
         run: |
           echo "::error::Review the visual baseline artifact, commit the Linux snapshots, and rerun CI."
           exit 1
 
       - name: Run visual regression tests
-        if: github.event_name == 'pull_request' && steps.visual_baselines.outputs.ready == 'true'
+        if: github.event_name == 'pull_request' && inputs.run-visual-tests && steps.visual_baselines.outputs.ready == 'true'
         run: npm run test:e2e:visual
 
       - name: Stop local DynamoDB containers

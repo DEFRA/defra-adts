@@ -1,0 +1,39 @@
+import { describe, expect, jest, test } from '@jest/globals'
+import { logLimsStartupCheck } from '../../src/startup-check.js'
+
+const logged = (logger, level) => JSON.parse(logger[level].mock.calls[0][0])
+
+describe('LIMS startup check', () => {
+  test('logs info when LIMS responds', async () => {
+    const logger = { info: jest.fn() }
+    await logLimsStartupCheck({ request: async () => ({ ok: true, status: 200 }) }, logger)
+
+    expect(logged(logger, 'info')).toMatchObject({ level: 'info', event: 'lims.startup_check', statusCode: 200 })
+  })
+
+  test('logs a warning with the status when LIMS responds with an error', async () => {
+    const logger = { warn: jest.fn() }
+    await logLimsStartupCheck({ request: async () => ({ ok: false, status: 503 }) }, logger)
+
+    expect(logged(logger, 'warn')).toMatchObject({ statusCode: 503, errorCategory: 'upstream_http_error' })
+  })
+
+  test('logs the error code without throwing when LIMS is unreachable', async () => {
+    const logger = { error: jest.fn() }
+    const error = new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })
+
+    await expect(logLimsStartupCheck({ request: async () => { throw error } }, logger)).resolves.toBeUndefined()
+
+    const record = logged(logger, 'error')
+    expect(record).toMatchObject({ errorCategory: 'upstream_transport_error', errorCode: 'ENOTFOUND' })
+    expect(JSON.stringify(record)).not.toMatch(/fetch failed/)
+  })
+
+  test('classifies timeouts', async () => {
+    const logger = { error: jest.fn() }
+    const error = Object.assign(new Error('x'), { name: 'TimeoutError' })
+    await logLimsStartupCheck({ request: async () => { throw error } }, logger)
+
+    expect(logged(logger, 'error').errorCategory).toBe('upstream_timeout')
+  })
+})

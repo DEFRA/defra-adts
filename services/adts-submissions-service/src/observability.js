@@ -1,5 +1,5 @@
 const levels = new Set(['debug', 'info', 'warn', 'error'])
-const events = new Set(['service.operation', 'lims.unavailable', 'request.failed'])
+const events = new Set(['service.operation', 'lims.unavailable', 'lims.startup_check', 'request.failed'])
 const errorCategories = new Set([
   'validation_error',
   'unauthenticated',
@@ -14,6 +14,7 @@ const errorCategories = new Set([
 ])
 const MIN_HTTP_STATUS = 100
 const MAX_HTTP_STATUS = 599
+const errorCodePattern = /^[A-Z][A-Z0-9_]{1,63}$/
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
 export const logDiagnosticEvent = (logger, {
@@ -21,7 +22,8 @@ export const logDiagnosticEvent = (logger, {
   event,
   correlationId,
   statusCode,
-  errorCategory
+  errorCategory,
+  errorCode
 } = {}) => {
   const safeLevel = levels.has(level) ? level : 'info'
   const write = logger?.[safeLevel]
@@ -45,6 +47,10 @@ export const logDiagnosticEvent = (logger, {
 
   if (errorCategories.has(errorCategory)) {
     record.errorCategory = errorCategory
+  }
+
+  if (typeof errorCode === 'string' && errorCodePattern.test(errorCode)) {
+    record.errorCode = errorCode
   }
 
   write.call(logger, JSON.stringify(record))

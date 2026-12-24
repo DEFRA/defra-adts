@@ -46,7 +46,7 @@ describe('LIMS startup check wiring', () => {
     const info = jest.spyOn(console, 'info').mockImplementation(() => {})
     process.env.PORT = '0'
 
-    const server = await createServer({ config: loadConfig(), limsClient: { request } })
+    const server = await createServer({ config: loadConfig({ PORT: '0', LIMS_API_URL: 'https://lims.example.test', LIMS_PREFIX: 'api', LIMS_TIMEOUT_MS: '1000' }), limsClient: { request } })
     await server.start()
     await server.stop()
 

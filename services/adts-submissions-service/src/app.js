@@ -111,8 +111,10 @@ const createServer = async ({ config = loadConfig(), limsClient = createLimsClie
   })
 
   registerFailureLogging(server)
-  // The check must never delay or block the service starting, so its promise is deliberately not awaited.
-  server.events.on('start', () => { void logLimsStartupCheck(limsClient) })
+  // A start event listener runs after start() has begun, so the check cannot delay or block startup.
+  server.events.on('start', async () => {
+    await logLimsStartupCheck(limsClient)
+  })
 
   await server.register([Inert])
   server.route({

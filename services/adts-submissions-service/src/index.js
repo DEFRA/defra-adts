@@ -28,4 +28,4 @@ await server.start()
 
 console.log(`ADTS Submissions Service listening on ${server.info.uri}`)
 
-logLimsStartupCheck(limsClient)
+await logLimsStartupCheck(limsClient)

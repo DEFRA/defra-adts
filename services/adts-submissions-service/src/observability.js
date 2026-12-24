@@ -17,41 +17,35 @@ const MAX_HTTP_STATUS = 599
 const errorCodePattern = /^[A-Z][A-Z0-9_]{1,63}$/
 const uuidPattern = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
-export const logDiagnosticEvent = (logger, {
-  level = 'info',
-  event,
-  correlationId,
-  statusCode,
-  errorCategory,
-  errorCode
-} = {}) => {
+const isCorrelationId = (value) => typeof value === 'string' && uuidPattern.test(value)
+const isStatusCode = (value) => Number.isInteger(value) && value >= MIN_HTTP_STATUS && value <= MAX_HTTP_STATUS
+const isErrorCode = (value) => typeof value === 'string' && errorCodePattern.test(value)
+
+// Only values that pass their validator are copied, so unvalidated input never reaches the log.
+const optionalFields = ({ correlationId, statusCode, errorCategory, errorCode }) => {
+  const candidates = [
+    ['correlationId', correlationId, isCorrelationId],
+    ['statusCode', statusCode, isStatusCode],
+    ['errorCategory', errorCategory, (value) => errorCategories.has(value)],
+    ['errorCode', errorCode, isErrorCode]
+  ]
+
+  return Object.fromEntries(
+    candidates.filter(([, value, isValid]) => isValid(value)).map(([name, value]) => [name, value])
+  )
+}
+
+export const logDiagnosticEvent = (logger, { level = 'info', event, ...fields } = {}) => {
   const safeLevel = levels.has(level) ? level : 'info'
   const write = logger?.[safeLevel]
   if (typeof write !== 'function') {
     return
   }
 
-  const record = {
+  write.call(logger, JSON.stringify({
     timestamp: new Date().toISOString(),
     level: safeLevel,
-    event: events.has(event) ? event : 'service.operation'
-  }
-
-  if (typeof correlationId === 'string' && uuidPattern.test(correlationId)) {
-    record.correlationId = correlationId
-  }
-
-  if (Number.isInteger(statusCode) && statusCode >= MIN_HTTP_STATUS && statusCode <= MAX_HTTP_STATUS) {
-    record.statusCode = statusCode
-  }
-
-  if (errorCategories.has(errorCategory)) {
-    record.errorCategory = errorCategory
-  }
-
-  if (typeof errorCode === 'string' && errorCodePattern.test(errorCode)) {
-    record.errorCode = errorCode
-  }
-
-  write.call(logger, JSON.stringify(record))
+    event: events.has(event) ? event : 'service.operation',
+    ...optionalFields(fields)
+  }))
 }

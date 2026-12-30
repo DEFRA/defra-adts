@@ -247,7 +247,7 @@ for file in "${VALID_FILES[@]}"; do
         sleep "$delay"
 
     done
-    break  # Remove this break to process all files
+
 done
 
 ############################################################
